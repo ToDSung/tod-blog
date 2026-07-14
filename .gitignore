@@ -73,6 +73,7 @@ packages/tod-blog/next-env.d.ts
 # Storybbok
 
 packages/mui-with-linaria/storybook-static/*
+storybook-static/
 
 # agent governance backups
 .agents/backup/
