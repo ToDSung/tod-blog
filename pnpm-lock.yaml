@@ -188,6 +188,9 @@ importers:
       '@codesandbox/sandpack-react':
         specifier: 2.20.0
         version: 2.20.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@tod-workspace/ui':
+        specifier: workspace:*
+        version: link:../ui
       dedent:
         specifier: 1.7.2
         version: 1.7.2(babel-plugin-macros@3.1.0)
