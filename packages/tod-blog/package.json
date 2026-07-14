@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@codesandbox/sandpack-react": "2.20.0",
+    "@tod-workspace/ui": "workspace:*",
     "dedent": "1.7.2",
     "next": "^16.5.2",
     "next-sitemap": "4.2.3",
