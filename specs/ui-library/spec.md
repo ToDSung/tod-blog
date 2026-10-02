@@ -43,6 +43,7 @@ Status: Phase 1（腳手架、跨套件接線、主題系統、測試地基、CI
 | 類名合併 | `cn` | ^0.2.6 | shadcn 官方套件，取代 `clsx` + `tailwind-merge`；元件比照上游 registry 寫 `import { cn } from 'cn'`，不自建 wrapper |
 | 元件 | `shadcn`（CLI） | 4.13.0 | `init -b radix` 需可偵測的 framework，bare source package 會失敗（實測 2026-07-14）→ 手動寫 components.json 後 `add` 正常。CLI 4.x style 改為 preset 制（`radix-nova`，取代 new-york）；`shadcn` 須列 **runtime dependency**（元件 CSS import `shadcn/tailwind.css`） |
 | Primitive | `radix-ui` | ^1.6.2 | 統一包；React 19 OK |
+| 命令面板 | `cmdk` | ^1.1.1 | `command` 的底層；peer 支援 React 19（`pnpm view cmdk peerDependencies` 實測 2026-10-02） |
 | 動畫 | `motion` | ^12.42.2 | import 自 `motion/react`；client-only |
 | 動畫(CSS) | `tw-animate-css` | ^1.4.0 | 取代 tailwindcss-animate |
 | 展示 | `storybook` + `@storybook/react-vite` | 10.5.x | essentials/docs/interactions 已內建 core，勿另裝 |
@@ -146,6 +147,12 @@ Overlay 類：`dialog` `sheet` `popover` `tooltip` `dropdown-menu` `alert-dialog
 `table` 暫緩，Phase 2.c 先不做。
 
 `sonner` 的元件名與資料夾是 `Toaster`，同一個模組轉出 `sonner` 的 `toast()`：sonner 的 toast 狀態存在模組層，呼叫端自己裝一份 `sonner` 就會和 `Toaster` 訂閱到不同份，toast 不會出現。sonner 自己注入一份不在 layer 裡的樣式表，Tailwind class 蓋不過它，所以外觀只透過它的 CSS 變數調整：底色與文字用 `--popover` 一組，外框 `--normal-border` 設成 `color-mix(in oklab, var(--foreground) 10%, transparent)`，等同其他面板的 `ring-1 ring-foreground/10`，圓角 `var(--radius)` 等同浮出內容框的 `rounded-lg`。description 比照其他 Description 用 `text-muted-foreground`，但 sonner 把它寫死成 `#3f3f3f`（暗色主題 `hsl(0 0% 91%)`），沒有 CSS 變數可改，所以經 `toastOptions.classNames` 加 `text-muted-foreground!`；在 layer 裡的 important 宣告才蓋得過沒進 layer 的一般宣告。陰影、內距、字級與 focus ring 沒有對應的 CSS 變數，沿用 sonner 自己的值，不為了對齊其他面板再加 important class。不收上游的 `cn-toast` class 與 `toaster group` className，本 repo 沒有對應的樣式。
+
+`command` 底層是 `cmdk`，收 `Command`、`CommandDialog`、`CommandInput`、`CommandList`、`CommandEmpty`、`CommandGroup`、`CommandItem`、`CommandSeparator`。不收 `CommandShortcut`，也不收 `CommandItem` 尾端的勾選圖示（`data-checked`）：前者沒有快捷鍵要顯示，後者是 combobox 用法才需要。`Command` 外框照 ui-conventions 第六節第 6 條加 `ring-1 ring-foreground/10`；放進 `CommandDialog` 時這圈 ring 被 `DialogContent` 的 `overflow-hidden` 裁掉，不會疊成兩圈。列、群組標題與分隔線比照選單面板，不照上游另一組數值：`CommandItem` 用 `rounded-md px-1.5 py-1 gap-1.5`，選取態 `bg-accent text-accent-foreground`，在 dialog 裡也不放大圓角；群組標題 `px-1.5 py-1 text-xs`，不加粗；`CommandSeparator` 帶 `pointer-events-none`，但不加 `my-1`，上下間距由 `CommandGroup` 的 `p-1` 提供。`Command` 與 `CommandGroup` 各有一層 `p-1`，所以列離面板邊緣 8px，比選單的 4px 寬；這是上游的結構，拿掉 `CommandGroup` 那一層，分隔線就沒有上下間距。`CommandList` 的 `no-scrollbar` 與 `max-h-72` 照上游。
+
+`CommandInput` 把 `cmdk` 的輸入框放進 `md` 的 `InputGroup`，外框用 `border-input/30 bg-input/30`；前置圖示的內距改成 `pl-1.5`，讓搜尋圖示對齊下方各列的圖示。輸入框聚焦時不畫 focus ring：面板開著的時候焦點一直在輸入框，使用者要看的是哪一列被選到，那由列的底色表示。字級照第六節第 11 條用 `text-base md:text-sm`，placeholder 比照 Input 用 `text-muted-foreground`，右側內距補 `px-2.5`，長字串才不會貼到邊框。
+
+`CommandDialog` 不收 `showCloseButton`，固定不顯示關閉鈕，靠 Escape 或點遮罩關閉；也不收 `className`，寬度沿用 `DialogContent` 的 `sm:max-w-sm`，出現要調整內容框的使用情境再加。`title` 與 `description` 只給螢幕閱讀器，包在 `sr-only` 的 `DialogHeader` 裡並放進 `DialogContent`；上游放在 `DialogContent` 外面，dialog 關著時標題仍留在頁面上。內容框上緣固定在視窗三分之一處（`top-1/3 translate-y-0`），清單隨搜尋變長變短時輸入框不會跟著移動；`p-0` 讓 `Command` 貼滿內容框。
 
 `breadcrumb` 與 `pagination` 暫緩，Phase 2.d 先不做。
 
