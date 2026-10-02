@@ -1,6 +1,6 @@
 # Spec: `packages/ui` — 共用 UI Library（@tod-workspace/ui）
 
-Status: Phase 1（腳手架、跨套件接線、主題系統、測試地基、CI、元件規範）已完成並通過審查。Phase 2 進行中：2.a 表單批次已完成，2.b–2.d 只有 `Dialog`、`AlertDialog`、`Sheet`、`Popover`、`Tooltip`、`DropdownMenu`、`Separator` 已進場；Tier 2 的 `TextField` 已提前完成。Phase 3 起尚未開始。
+Status: Phase 1（腳手架、跨套件接線、主題系統、測試地基、CI、元件規範）已完成並通過審查。Phase 2 進行中：2.a 到 2.d 四批元件都已進場（`table`、`breadcrumb`、`pagination` 暫緩），只剩 2.R 審查尚未執行；Tier 2 的 `TextField` 已提前完成。Phase 3 起尚未開始。
 研究依據：[.agents/research/research-ui-stack.md](../../.agents/research/research-ui-stack.md)、[.agents/research/research-ui-tooling.md](../../.agents/research/research-ui-tooling.md)
 執行計畫：[plan.md](plan.md)
 
@@ -153,6 +153,8 @@ Overlay 類：`dialog` `sheet` `popover` `tooltip` `dropdown-menu` `alert-dialog
 `CommandInput` 把 `cmdk` 的輸入框放進 `md` 的 `InputGroup`，外框用 `border-input/30 bg-input/30`；前置圖示的內距改成 `pl-1.5`，讓搜尋圖示對齊下方各列的圖示。輸入框聚焦時不畫 focus ring：面板開著的時候焦點一直在輸入框，使用者要看的是哪一列被選到，那由列的底色表示。字級照第六節第 11 條用 `text-base md:text-sm`，placeholder 比照 Input 用 `text-muted-foreground`，右側內距補 `px-2.5`，長字串才不會貼到邊框。
 
 `CommandDialog` 不收 `showCloseButton`，固定不顯示關閉鈕，靠 Escape 或點遮罩關閉；也不收 `className`，寬度沿用 `DialogContent` 的 `sm:max-w-sm`，出現要調整內容框的使用情境再加。`title` 與 `description` 只給螢幕閱讀器，包在 `sr-only` 的 `DialogHeader` 裡並放進 `DialogContent`；上游放在 `DialogContent` 外面，dialog 關著時標題仍留在頁面上。內容框上緣固定在視窗三分之一處（`top-1/3 translate-y-0`），清單隨搜尋變長變短時輸入框不會跟著移動；`p-0` 讓 `Command` 貼滿內容框。
+
+`spinner` 收上游，圖示用 lucide 的 `Loader2Icon`。`role='status'` 與 `aria-label='Loading'` 是預設值，呼叫端可覆寫。沒有 `size` prop：預設 `size-4`，要改大小由呼叫端傳 `size-*` class。它自己帶著 `size-4`，所以父層替圖示定尺寸的 `:not([class*='size-'])` 選擇器不會套到它身上，放進 `sm` 的 Button 時要自己傳 `size-3.5`。
 
 `breadcrumb` 與 `pagination` 暫緩，Phase 2.d 先不做。
 
