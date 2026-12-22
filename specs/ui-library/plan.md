@@ -20,7 +20,10 @@
 - 順帶修復 root `eslint.config.mjs` 既有問題（out/.docusaurus 未 ignore、disableTypeChecked 被 languageOptions 覆蓋、spec/test 檔 type-aware 解析失敗）。
 - 驗證：eslint 乾淨、leetcode 72/72、tod-blog build + sitemap、articles build 全過。
 
-## Phase 1 — 腳手架與跨套件接線（難度：高）
+## Phase 1 — 腳手架與跨套件接線（難度：高） ✅（2026-09-04 完成）
+
+- 1.1 到 1.6 都已落地：套件骨架、tod-blog 接線、Storybook、主題系統與測試地基、CI、元件規範。
+- 驗證：1.R 審查通過；審查發現 react-hooks 的 lint 規則沒有生效，已移到 root 設定。
 
 > 高難度原因：tsconfig 專案參照、Tailwind `@source`、transpilePackages、兩份 components.json 的一致性 — 跨 3+ 檔案/套件的一致推理。
 
@@ -34,7 +37,11 @@
 | 1.6 | **元件規範落地**（spec D13）：寫 `.agents/docs/ui-conventions.md` + AGENTS.md 路由列；`packages/ui/eslint.config.mjs` 加 `react/function-component-definition`；既有 Button/DropdownMenu/ThemeProvider/ThemeToggle 遷成資料夾結構並改 arrow + `export default`；package.json exports 改指 `*/index.ts` | `pnpm exec eslint .` 乾淨；ui typecheck 過；`pnpm -F @tod-workspace/ui test` 全綠；`pnpm -F tod-blog build` 成功 |
 | 1.R | 審查（新 context）：逐條驗收 1.1–1.6 | 每條附實跑證據 |
 
-## Phase 2 — Tier 1 primitives 批次進場（難度：低）
+## Phase 2 — Tier 1 primitives 批次進場（難度：低） ✅（2026-12-22 完成）
+
+- 四批共 30 個元件進場，另加 `IconButton`；`table`、`breadcrumb`、`pagination` 暫緩。Tier 2 的 `TextField` 也已完成。
+- 2.R 驗證：109 個 story 在 theme × mode 四種組合下都能渲染，靜態文字對比都在 4.5:1 以上；ui 測試 324 個全過，leetcode 72/72，articles build 通過。
+- 測試品質只用 probe 抽查了 Select、Slider、DropdownMenu、Popover、Tabs、Toaster。34 個 probe 漏接 24 個，缺口已補；其餘 25 個元件家族與 `TextField` 還沒驗過。
 
 > 模式已被 Phase 1 驗證後，屬「已解模式批次複製」，可分批執行。每批一個 subagent、一個 commit。
 
@@ -50,6 +57,8 @@
 
 ## Phase 3 — Markdown 管線（難度：高，本專案核心）
 
+進度：尚未開始，是主線的下一步。
+
 | # | 任務 | 驗收 |
 | --- | --- | --- |
 | 3.1 | `CopyButton`（中） | `CopyButton.test.tsx`：點擊後 clipboard 內容正確、視覺回饋出現 |
@@ -63,7 +72,11 @@
 
 本階段不做登入功能。原任務內容（zod schemas、PasswordInput、Login/Register/Otp 表單、AuthCard）與 RHF+zod+useMutation 模式保留在 research-ui-tooling.md §2/§4，復啟時以該研究 + spec §9 的版本標註直接開新 Phase，毋須重新研究。編號保留不重排，避免既有引用失效。
 
-## Phase 5 — Motion 展示元件（難度：高）
+## Phase 5 — Motion 展示元件（難度：高） ✅（2026-12-22 完成）
+
+- `FadeIn`、`Stagger`、`MotionTabs`、`MotionDialog`、`MotionToast` 都已進場。
+- 5.R 驗證：Playwright 實測 toast 連續開關都會自動關閉，焦點會回到觸發按鈕，console 無錯誤。觸控滑動與 Chromium 以外的瀏覽器沒有測。
+- 動畫觀感待 owner 在 Storybook 驗收。
 
 | # | 任務 | 驗收 |
 | --- | --- | --- |
@@ -73,6 +86,8 @@
 | 5.R | 審查（新 context）：重點查雙軌動畫與 focus 管理 | 逐條附證據 |
 
 ## Phase 6 — 整合驗收（難度：中）
+
+進度：等 Phase 3。第 1 項已有部分內容：`/ui-showcase` 掛了 ThemeToggle，但只展示 `Button` 與 `IconButton`；root layout 還沒掛 `MotionConfig`。`packages/tod-blog` 的 `globals.css` 把頁面底色與文字寫死成深色，亮色模式下 Outline 與 Link 按鈕的字幾乎看不見，要在這個 Phase 改成跟著主題 token。
 
 1. `/ui-showcase` 頁完整化：分區展示 Tier 1/2/3，**頁首掛 ThemeToggle**，root layout 掛 `MotionConfig reducedMotion='user'`（spec §5 Tier 3）。驗收：頁面包含 spec §5 三個 Tier 各至少 3 個元件實例；`pnpm -F tod-blog build` 過且輸出 HTML 含對應區塊；靜態輸出頁上實際切換主題無 FOUC、token 生效（FR4）。
 2. `storybook:build` 產物供 owner 逐元件驗收；owner 簽核清單 = spec §5 全元件 + **professional 主題觀感簽核（D10 微調在此收斂）**（主觀視覺品質在此關把守）。
