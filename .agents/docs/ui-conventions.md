@@ -75,7 +75,7 @@ CLI 一律只用 `--dry-run` 與 `--view` 跑，拿它印出的原始碼當範�
 1. 元件測試放 `<PascalCase>.test.tsx`，與元件同資料夾，用 React Testing Library 跑 jsdom。查詢走 role 與可及名稱（`getByRole`），不加 test id；沒有 role 的版面 slot（Header、Footer 這類 `div`）用元件本來就有的 `data-slot` 查。家族子元件不各自建測試檔，斷言寫在主元件的測試檔裡，用真實組合渲染。
 2. 需要真實 CSS 的測試（讀 computed style、驗 token 落點）改名 `<名稱>.browser.test.tsx`，會被分到 browser project 用 Playwright 跑；純邏輯模組用 `<名稱>.test.ts`，跑 node 環境。三種檔名對應 `vitest.config.ts` 的三個 project，`pnpm -F @tod-workspace/ui test` 一次跑完。
 3. 每個元件都有 `<PascalCase>.stories.tsx`，與元件同資料夾，家族子元件由主元件的那一份涵蓋，至少要有一個 `Default`。story 不寫 play function、不放斷言，展示的是這個元件自己的 props：一個 variant、一個狀態各一個 story，沒有 variant 的元件就只有 `Default`。`size` 不另開 story：在 meta 的 `argTypes` 設成 `select` 控制項（`options` 列出該元件的全部尺寸），`args` 給預設值 `md`，讓每個 story 都能從選單切換尺寸。尺寸在子元件上時（例如 `SelectTrigger`），meta 的型別另宣告一個 `interface` 把子元件的 `size` 併進來，render 再轉給子元件。不為了讓某段樣式看得見而硬湊跟別的元件的組合，那種組合展示留給真正的組合元件。沒有畫面的 provider 類元件不寫 story。
-4. jsdom 缺的瀏覽器 API（Pointer Events、`matchMedia`、`ResizeObserver`）集中補在 `vitest.setup.dom.ts`，不要在個別測試檔重複 stub。
+4. jsdom 缺的瀏覽器 API（Pointer Events、`matchMedia`、`ResizeObserver`、`IntersectionObserver`）集中補在 `vitest.setup.dom.ts`，不要在個別測試檔重複 stub。`IntersectionObserver` 的 stub 把每個被觀察的元素都回報成已進入視窗，因為 jsdom 沒有版面。
 5. Radix 的選單在同一個測試裡重開之前，先等前一個選單從 DOM 卸載，否則下一次點擊會被吞掉。範例見 [ThemeToggle.test.tsx](../../packages/ui/src/theme/ThemeToggle/ThemeToggle.test.tsx) 的 `selectItem`。
 6. 本階段不做自動化 a11y 檢查（D11e），`@storybook/addon-a11y` 已移除，不要再裝回來。
 7. 測試只證明這個元件自己的程式碼：class、預設值、prop 的對應與轉傳、子元件的組合方式。Radix 提供的行為（開關、焦點管理、Escape、點外部關閉、aria 屬性）、瀏覽器與 jsdom 的原生語意、Tailwind class 換算出來的數值，由它們自己的測試負責，這裡不重測。例外是每個包裝 primitive 的家族留一條接線測試：把 primitive 換成裸元素後會紅，證明元件真的接上了它。
