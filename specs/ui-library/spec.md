@@ -95,7 +95,7 @@ Token 層結構（D9/D10，全部集中在 `globals.css`，單一來源）：
 - **shadcn CLI 用法**：元件一律 `shadcn add -c packages/ui`（實測正常）；aliases 用套件名（`@tod-workspace/ui/*`）配 tsconfig paths 解析，產出直接落在 `src/components/`。
 - **兩份 `components.json`**：ui 與 tod-blog 各一份，`style`/`baseColor`/`iconLibrary` 必須一致；app 端 alias 指向 `@tod-workspace/ui/components`。
 - **TypeScript**：ui 的 tsconfig extends base 後需**明確覆寫 `"composite": false`**（`tsconfig.base.json` 預設 `true`，不覆寫就會與本條設計矛盾）；root `tsconfig.base.json` 的 `references` 陣列需加入 `packages/ui` — eslint 的 `packages/*/tsconfig.json` glob 與 TS 專案參照圖是兩套機制，都要接上。驗證用 `tsc --noEmit`（包成 `typecheck` script，見 §8.2）。
-- **ESLint**：ui 的 `eslint.config.mjs` 比照 leetcode 模式 extends root，且**必須**為 tsconfig include 之外的檔案（`.storybook/*.ts`、vitest setup 等）加 `disableTypeChecked` carve-out — Phase 0 已在 leetcode 的 `jest.config.ts` 修過同類 bug；缺這條會從 Phase 1.3 起讓 `npx eslint .` 與 pre-commit hook 全數卡死。
+- **ESLint**：ui 的 `eslint.config.mjs` 比照 leetcode 模式 extends root，且**必須**為 tsconfig include 之外的檔案（`.storybook/*.ts`、vitest setup 等）加 `disableTypeChecked` carve-out — Phase 0 已在 leetcode 的 `jest.config.ts` 修過同類 bug；缺這條會從 Phase 1.3 起讓 `pnpm exec eslint .` 與 pre-commit hook 全數卡死。
 - **Workspace 解析**：以 `pnpm-workspace.yaml` 為準；root `package.json` 的 `workspaces` 欄位是 npm 式遺留欄位，pnpm 會忽略，勿以它為依據。
 - **static export 安全**：禁用 Server Actions / Route Handlers / next/image 預設 loader；互動元件一律 `'use client'`。研究已確認 shadcn + motion 在 `output: 'export'` 下天然安全。
 
@@ -137,7 +137,7 @@ Overlay 類：`dialog` `sheet` `popover` `tooltip` `dropdown-menu` `alert-dialog
 
 ## 7. 非功能需求
 
-- TS strict（承襲 tsconfig.base.json）、`npx eslint .` 全倉乾淨（含 import/order、consistent-type-imports）。
+- TS strict（承襲 tsconfig.base.json）、`pnpm exec eslint .` 全倉乾淨（含 import/order、consistent-type-imports）。
 - Bundle 紀律：Shiki 一律 fine-grained import；motion 元件集中在 `src/motion/` 讓未使用者可被 tree-shake；subpath exports；每個元件一個 `index.ts` re-export（D13），但不做把所有元件收進單一入口的套件級 barrel。
 - a11y：語意正確性由 Radix primitive 提供，本階段不做自動化 a11y 檢查（D11e）。
 - 測試紀律：**元件沒有測試 = 元件不存在** — 任何新增匯出元件的 commit 必須同時帶 `<元件名>.test.tsx` 與 `<元件名>.stories.tsx`，兩者都是驗收條件。
@@ -145,7 +145,7 @@ Overlay 類：`dialog` `sheet` `popover` `tooltip` `dropdown-menu` `alert-dialog
 
 ## 8. 驗收標準（機械可查）
 
-1. `pnpm install` 後 workspace 解析無誤；`npx eslint .` 乾淨。
+1. `pnpm install` 後 workspace 解析無誤；`pnpm exec eslint .` 乾淨。
 2. `pnpm -F @tod-workspace/ui typecheck`（`tsc --noEmit`）通過（`typecheck` script 於 plan Phase 1.1 建立）。
 3. `pnpm -F @tod-workspace/ui storybook:build` 成功，所有 story 可渲染（`storybook:build` script 於 plan Phase 1.3 建立）。
 4. `pnpm -F @tod-workspace/ui test` 全綠（unit + dom + browser 三個 project；`test` script 於 plan Phase 1.4 建立）。

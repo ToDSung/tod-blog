@@ -8,7 +8,7 @@
 
 - 委派 prompt 必含目標動機、機械可查驗收、報告格式（模板照抄）。
 - 每個 Phase 結束跑一次**新 context 審查**（model-dispatch §5）：審查者只拿驗收標準與產出位置。
-- 驗證底線：`npx eslint .` 乾淨、相關 build/測試通過、Storybook story 可渲染；Phase 1.4 之後一律加 `pnpm -F @tod-workspace/ui test` 全綠。
+- 驗證底線：`pnpm exec eslint .` 乾淨、相關 build/測試通過、Storybook story 可渲染；Phase 1.4 之後一律加 `pnpm -F @tod-workspace/ui test` 全綠。
 - **測試紀律（spec D11）**：新增匯出元件的 commit 必同時帶 `<元件名>.test.tsx`（vitest + Testing Library）與 `<元件名>.stories.tsx`（至少一個 `Default`，只展示該元件自己的 props，不寫 play function）。委派 prompt 必須把「測試通過」寫進驗收，不接受「元件完成、測試待補」的回報。
 - 產碼 skills 已安裝供所有 agent 使用（2026-07-14）：`vercel-react-best-practices`、`vercel-composition-patterns`（React/Next 模式）、`shadcn`（官方，讀 components.json 注入專案 context）。委派實作任務時在 prompt 中提示 agent 觸發對應 skill。
 - 每個 Phase 的 .R 審查**必附迴歸快檢**：`pnpm -F @tod-workspace/leetcode test` 與 `pnpm -F articles build` 不退步 — 不要等到 Phase 6 才發現根層設定（tsconfig/eslint）壞了其他套件。
@@ -26,12 +26,12 @@
 
 | # | 任務 | 驗收 |
 | --- | --- | --- |
-| 1.1 | 建 `packages/ui` 骨架：package.json（name、subpath exports、**`typecheck` script = `tsc --noEmit`**）、tsconfig（**明確 `composite: false`**）、**root `tsconfig.base.json` references 加入 `packages/ui`**、eslint.config.mjs（比照 leetcode 模式，**含 `.storybook/**`/vitest setup 的 `disableTypeChecked` carve-out**）、`shadcn init -b radix`（或手動 components.json）、globals.css theme、`cn()`、安裝 spec §3 依賴 | `pnpm install` 成功；`pnpm -F @tod-workspace/ui typecheck` 過；`npx eslint .` 乾淨 |
+| 1.1 | 建 `packages/ui` 骨架：package.json（name、subpath exports、**`typecheck` script = `tsc --noEmit`**）、tsconfig（**明確 `composite: false`**）、**root `tsconfig.base.json` references 加入 `packages/ui`**、eslint.config.mjs（比照 leetcode 模式，**含 `.storybook/**`/vitest setup 的 `disableTypeChecked` carve-out**）、`shadcn init -b radix`（或手動 components.json）、globals.css theme、`cn()`、安裝 spec §3 依賴 | `pnpm install` 成功；`pnpm -F @tod-workspace/ui typecheck` 過；`pnpm exec eslint .` 乾淨 |
 | 1.2 | tod-blog 接線：transpilePackages、app 端 components.json、`@source` 接線、首個 Button import 進一個頁面 | `pnpm -F tod-blog build` 成功且頁面 HTML 含 button 樣式 |
-| 1.3 | Storybook 進駐 `packages/ui`：react-vite、preview 載入 globals.css、**`storybook:build` script**、Button story | `pnpm -F @tod-workspace/ui storybook:build` 成功；Button story 渲染；`npx eslint .` 乾淨（`.storybook/*.ts` 落在 carve-out 內） |
+| 1.3 | Storybook 進駐 `packages/ui`：react-vite、preview 載入 globals.css、**`storybook:build` script**、Button story | `pnpm -F @tod-workspace/ui storybook:build` 成功；Button story 渲染；`pnpm exec eslint .` 乾淨（`.storybook/*.ts` 落在 carve-out 內） |
 | 1.4 | **主題系統 + 測試地基**（spec D9/D10/D11）：globals.css 依 spec §4.1 token 層結構建 `professional`（預設，tweakcn 中性 preset 起點）與對照主題 × 亮/暗；`ThemeProvider`/`ThemeToggle`（`src/theme/`）；Storybook globalTypes toolbar（theme + mode 兩個切換器，decorator 掛到 preview）；vitest 三個 project（unit/dom/browser）與 Testing Library 地基、**`test` script**；`ThemeToggle.test.tsx` 與 `theme-tokens.browser.test.tsx` | `pnpm -F @tod-workspace/ui test` 全綠；theme × mode 四種組合下 primary token 的 computed color 各不相同；vitest 版本相容結論回寫 spec §3/§10 |
-| 1.5 | **CI workflow**（spec D12）：`.github/workflows/ci.yml` — push/PR 觸發，跑 `npx eslint .`、ui typecheck、ui test（含 Playwright chromium 安裝）、`storybook:build`、`pnpm -F tod-blog build`、leetcode test、articles build；pnpm + Playwright 快取 | 分支上 CI 全綠；故意弄壞一個 story 驗證 CI 會紅（驗證閘門真的有牙齒後還原） |
-| 1.6 | **元件規範落地**（spec D13）：寫 `.agents/docs/ui-conventions.md` + AGENTS.md 路由列；`packages/ui/eslint.config.mjs` 加 `react/function-component-definition`；既有 Button/DropdownMenu/ThemeProvider/ThemeToggle 遷成資料夾結構並改 arrow + `export default`；package.json exports 改指 `*/index.ts` | `npx eslint .` 乾淨；ui typecheck 過；`pnpm -F @tod-workspace/ui test` 全綠；`pnpm -F tod-blog build` 成功 |
+| 1.5 | **CI workflow**（spec D12）：`.github/workflows/ci.yml` — push/PR 觸發，跑 `pnpm exec eslint .`、ui typecheck、ui test（含 Playwright chromium 安裝）、`storybook:build`、`pnpm -F tod-blog build`、leetcode test、articles build；pnpm + Playwright 快取 | 分支上 CI 全綠；故意弄壞一個 story 驗證 CI 會紅（驗證閘門真的有牙齒後還原） |
+| 1.6 | **元件規範落地**（spec D13）：寫 `.agents/docs/ui-conventions.md` + AGENTS.md 路由列；`packages/ui/eslint.config.mjs` 加 `react/function-component-definition`；既有 Button/DropdownMenu/ThemeProvider/ThemeToggle 遷成資料夾結構並改 arrow + `export default`；package.json exports 改指 `*/index.ts` | `pnpm exec eslint .` 乾淨；ui typecheck 過；`pnpm -F @tod-workspace/ui test` 全綠；`pnpm -F tod-blog build` 成功 |
 | 1.R | 審查（general-purpose/sonnet，新 context）：逐條驗收 1.1–1.6 | 每條附實跑證據 |
 
 ## Phase 2 — Tier 1 primitives 批次進場（難度：低）

@@ -51,7 +51,7 @@ General rule: a verification command failing to run because the **environment is
 
 Before delivering any change:
 
-1. **Changed JS/TS** → `npx eslint .` is clean for that scope; changed leetcode → the relevant tests pass.
+1. **Changed JS/TS** → `pnpm exec eslint .` is clean for that scope; changed leetcode → the relevant tests pass.
 2. **Changed a tod-blog page** → `pnpm -F tod-blog build` succeeds (the static export has zero tolerance for server-only APIs; the build is the only cheap behavioral verification).
 3. **Changed articles content** → `pnpm -F articles build` succeeds (Docusaurus will catch broken links).
 4. **Changed a `.agents/` governance file** → follow [maintenance.md](maintenance.md): clean tree before, read-back after.

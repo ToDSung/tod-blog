@@ -1,4 +1,4 @@
-npx lint-staged
+pnpm exec lint-staged
 
 # Get staged files
 staged_files=$(git diff --cached --name-only)

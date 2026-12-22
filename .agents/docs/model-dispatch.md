@@ -39,7 +39,7 @@ When you do delegate, this is who gets what:
 Every subagent prompt must include:
 
 1. **Goal and motivation** — what to do and why (so it can make the right call in edge cases on its own).
-2. **Acceptance criteria** — a mechanically checkable definition of done (tests pass, `npx eslint .` is clean, a given file exists and contains a given section).
+2. **Acceptance criteria** — a mechanically checkable definition of done (tests pass, `pnpm exec eslint .` is clean, a given file exists and contains a given section).
 3. **Report format** — an explicit required output shape (see §3).
 
 Templates are in [delegation-templates.md](delegation-templates.md) — copy them directly, don't improvise.
