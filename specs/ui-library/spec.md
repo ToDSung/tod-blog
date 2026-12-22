@@ -1,6 +1,6 @@
 # Spec: `packages/ui` — 共用 UI Library（@tod-workspace/ui）
 
-Status: Phase 1（腳手架、跨套件接線、主題系統、測試地基、CI、元件規範）已完成並通過審查。Phase 2 進行中：2.a 到 2.d 四批元件都已進場（`table`、`breadcrumb`、`pagination` 暫緩），只剩 2.R 審查尚未執行；Tier 2 的 `TextField` 已提前完成。Phase 5 的五個 motion 元件已完成並通過 5.R 審查，動畫觀感待 owner 在 Storybook 確認。Phase 3 尚未開始。
+Status: Phase 1（腳手架、跨套件接線、主題系統、測試地基、CI、元件規範）已完成並通過審查。Phase 2 的四批元件都已進場（`table`、`breadcrumb`、`pagination` 暫緩），並通過 2.R 審查；Tier 2 的 `TextField` 已提前完成。Phase 5 的五個 motion 元件已完成並通過 5.R 審查，動畫觀感待 owner 在 Storybook 確認。Phase 3 尚未開始。
 研究依據：[.agents/research/research-ui-stack.md](../../.agents/research/research-ui-stack.md)、[.agents/research/research-ui-tooling.md](../../.agents/research/research-ui-tooling.md)
 執行計畫：[plan.md](plan.md)
 
@@ -242,4 +242,4 @@ motion 家族的 spring 一律是 `bounce: 0.2`、`duration: 0.35`（指示條�
 ## 10. 未決事項（實作時決定並回寫此文件）
 
 - `@tailwindcss/typography` vs shadcn `typeset`：Phase 3 實作 MarkdownRenderer 時兩者各出一個 story 比較後定案。
-- professional 主題的具體 token 值：graphite/slate 起點已於 Phase 1.4 落地（對照主題定名 **`ocean`**）；owner 目視簽核微調方向仍待 Phase 6。注意：`--destructive` 亮色已因 a11y 對比門檻（4.5:1，destructive button 的 /10 tint 底）壓到 `oklch(0.5 0.19 25)`，微調時勿回淺。
+- professional 主題的具體 token 值：graphite/slate 起點已於 Phase 1.4 落地（對照主題定名 **`ocean`**）；owner 目視簽核微調方向仍待 Phase 6。注意：`--destructive` 亮色已因 a11y 對比門檻（4.5:1，destructive button 的 /10 tint 底）壓到 `oklch(0.5 0.19 25)`，微調時勿回淺。同一門檻也決定了另外四個值：`--destructive` 暗色 `oklch(0.706 0.16 25)`、`ocean` 暗色 `oklch(0.75 0.18 25)`，微調時勿調暗；`ocean` 亮色的 `--primary` `oklch(0.543 0.15 240)`，微調時勿回淺；未選中的 tab 文字 `text-foreground/64`，微調時勿降低不透明度。四種主題組合下所有 story 的靜態文字都在 4.5:1 以上（實測 2026-12-22，停用控制項不計）；hover 態還沒達標，暗色的 destructive 按鈕約 3.7 到 4.2，`ocean` 亮色的 primary 按鈕約 3.3，留到 Phase 6 一起定。
