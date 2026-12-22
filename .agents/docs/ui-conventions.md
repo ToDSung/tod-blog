@@ -56,15 +56,15 @@ CLI 一律只用 `--dry-run` 與 `--view` 跑，拿它印出的原始碼當範�
 3. 複合元件（CLI 一個檔塞十幾個子元件）按第一節第二條拆開：每個子元件一個巢狀資料夾，`'use client'` 與該子元件真正用到的 import 逐檔補齊，主元件的 `index.ts` 當家族 barrel。
 4. 補 `index.ts`、`<PascalCase>.test.tsx` 與 `<PascalCase>.stories.tsx`。
 
-驗收前用 `git status --porcelain` 確認只有新元件資料夾底下的檔案，`packages/ui/package.json` 與 `pnpm-lock.yaml` 沒被動到。`npx eslint . --fix` 會修掉第二節裡機械可修的部分（見第四節），其餘手動改。驗收：`npx eslint .` 無輸出，`pnpm -F @tod-workspace/ui typecheck` 與 `pnpm -F @tod-workspace/ui test` 全綠。
+驗收前用 `git status --porcelain` 確認只有新元件資料夾底下的檔案，`packages/ui/package.json` 與 `pnpm-lock.yaml` 沒被動到。`pnpm exec eslint . --fix` 會修掉第二節裡機械可修的部分（見第四節），其餘手動改。驗收：`pnpm exec eslint .` 無輸出，`pnpm -F @tod-workspace/ui typecheck` 與 `pnpm -F @tod-workspace/ui test` 全綠。
 
 ## 四、強制力現況
 
 有 lint 防線的規則全部設在 root [eslint.config.mjs](../../eslint.config.mjs) 針對 `packages/ui/src/**` 的區塊：`func-style` 與 `react/function-component-definition` 管 arrow function，`no-restricted-syntax` 的四個 selector 擋 `import * as React`、`React.` 前綴與檔尾匯出區塊，`react/jsx-sort-props`（`callbacksLast`、`ignoreCase`、`reservedFirst: ['key', 'ref']`）管 JSX 上的 props 順序。同區塊把 `@typescript-eslint/no-empty-object-type` 放寬為 `allowInterfaces: 'with-single-extends'`，讓純轉發的空 props 介面合法。
 
-同一個區塊還掛了 `eslint-plugin-react` 的 recommended 與 jsx-runtime、`eslint-plugin-react-hooks` 的 `recommended-latest`：`rules-of-hooks` 與 `exhaustive-deps` 之外，也含 React Compiler 那組（`set-state-in-effect`、`purity`、`immutability`、`refs` 等）。`exhaustive-deps` 在 preset 裡是 warning，這裡另外覆寫成 error，因為 `npx eslint .` 不會因為 warning 非零退出。條件式呼叫 hook、依賴陣列漏寫、在 effect 裡同步 setState，都會讓 lint 非零退出。要把外部狀態（localStorage、DOM 屬性）讀進元件時用 `useSyncExternalStore`，不要用 effect 把它抄進 state — 範例見 [ThemeProvider.tsx](../../packages/ui/src/theme/ThemeProvider/ThemeProvider.tsx)。
+同一個區塊還掛了 `eslint-plugin-react` 的 recommended 與 jsx-runtime、`eslint-plugin-react-hooks` 的 `recommended-latest`：`rules-of-hooks` 與 `exhaustive-deps` 之外，也含 React Compiler 那組（`set-state-in-effect`、`purity`、`immutability`、`refs` 等）。`exhaustive-deps` 在 preset 裡是 warning，這裡另外覆寫成 error，因為 `pnpm exec eslint .` 不會因為 warning 非零退出。條件式呼叫 hook、依賴陣列漏寫、在 effect 裡同步 setState，都會讓 lint 非零退出。要把外部狀態（localStorage、DOM 屬性）讀進元件時用 `useSyncExternalStore`，不要用 effect 把它抄進 state — 範例見 [ThemeProvider.tsx](../../packages/ui/src/theme/ThemeProvider/ThemeProvider.tsx)。
 
-規則必須放在 root 而不是 `packages/ui/eslint.config.mjs`：flat config 只讀取 cwd 的那一份設定檔，而 `npx eslint .`、lint-staged 與 CI 都從 repo 根目錄跑，放在套件層的規則對它們形同不存在（`npx eslint --print-config` 實測，2026-09-02）。`packages/ui/eslint.config.mjs` 因此只留從套件目錄跑時才用得到的 parser 接線，不放任何規則。更不要從 `packages/ui` 目錄跑 `npx eslint --fix`：那份設定把 `@tod-workspace/ui/*` 判成不同的 import 群組，一次 `--fix` 就會把整棵 `src/` 的 import 順序改成 root 設定不接受的樣子，連你沒碰過的檔案一起改。lint 一律從 repo 根目錄跑。
+規則必須放在 root 而不是 `packages/ui/eslint.config.mjs`：flat config 只讀取 cwd 的那一份設定檔，而 `pnpm exec eslint .`、lint-staged 與 CI 都從 repo 根目錄跑，放在套件層的規則對它們形同不存在（`npx eslint --print-config` 實測，2026-09-02）。`packages/ui/eslint.config.mjs` 因此只留從套件目錄跑時才用得到的 parser 接線，不放任何規則。更不要從 `packages/ui` 目錄跑 `pnpm exec eslint --fix`：那份設定把 `@tod-workspace/ui/*` 判成不同的 import 群組，一次 `--fix` 就會把整棵 `src/` 的 import 順序改成 root 設定不接受的樣子，連你沒碰過的檔案一起改。lint 一律從 repo 根目錄跑。
 
 只靠本檔與 review 把關的有五處：第一節的檔案佈局、第一節第七條的呼叫點門檻、第二節第五條的 `interface` 命名與位置、型別宣告與解構參數的排序（`react/jsx-sort-props` 只看 JSX），以及第五節的測試檔是否存在。介面成員排序要機械化得裝 `eslint-plugin-perfectionist`，目前不加這個相依。檔案佈局若日後漏網次數變多，升級選項是 `eslint-plugin-check-file` 的 `filename-naming-convention` 與 `folder-naming-convention`。呼叫點門檻沒有 lint 可接：`knip` 只抓零使用的匯出，ESLint 沒有「只被呼叫一次」的規則，所以這條由 `code-review` skill 的 Speculative Generality 與 Middle Man 兩個 smell 把關。第五節第 7 至 10 條的測試判準與第六節第 4、5 條的視覺基準同樣沒有 lint，由第七節的審查把關；視覺基準靠 `ui-component-review/scripts/class-inventory.mjs` 列出每一類 class 被哪些元件使用，同一類出現兩個值就會被看到。
 
