@@ -11,8 +11,13 @@ if [ -n "$leetcode_files" ]; then
     echo "Running relevant tests for leetcode..."
     
     # We use pnpm to execute jest to ensure we use the local version
-    # Note: --findRelatedTests works best when given exact file paths
-    pnpm -F leetcode test --findRelatedTests $leetcode_files
+    # A change outside src/ is config that can affect every test, so run the whole suite
+    if echo "$staged_files" | grep "^packages/leetcode/" | grep -qv "^packages/leetcode/src/"; then
+        pnpm -F leetcode test
+    else
+        # Note: --findRelatedTests works best when given exact file paths
+        pnpm -F leetcode test --findRelatedTests $leetcode_files
+    fi
 
     if [ $? -ne 0 ]; then
         echo "Pre-commit test failed in leetcode package. Please fix the issues and try again."
