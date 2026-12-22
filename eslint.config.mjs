@@ -29,6 +29,7 @@ export default tseslint.config(
       'import/resolver': {
         typescript: {
           project: ['./packages/*/tsconfig.json'],
+          noWarnOnMultipleProjects: true,
         },
         node: true,
       },
@@ -113,6 +114,7 @@ export default tseslint.config(
       '**/out/**',
       '**/.docusaurus/**',
       '**/coverage/**',
+      '**/next-env.d.ts',
     ],
   }
 );

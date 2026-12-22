@@ -8,7 +8,8 @@
     "lib": ["ES2018", "DOM"],
     "declaration": true,
     "sourceMap": true,
-    "esModuleInterop": true
+    "esModuleInterop": true,
+    "types": ["node", "jest"]
   },
   "include": ["**/*.ts", "src/lib/0228SummaryRanges/index.mts"],
   "exclude": ["jest.config.ts", "**/*.spec.ts", "**/*.test.ts"]
