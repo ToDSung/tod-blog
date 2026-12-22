@@ -1,6 +1,6 @@
+import { FaCss3Alt } from 'react-icons/fa';
 import {
-  SiCss3,
-  SiD3Dotjs,
+  SiD3,
   SiDocker,
   SiGit,
   SiHtml5,
@@ -24,7 +24,7 @@ export const FRONT_END_SKILLS = [
   {
     name: 'CSS/Scss',
     icon: {
-      component: SiCss3,
+      component: FaCss3Alt,
       color: '#016CB4',
     },
   },
@@ -67,7 +67,7 @@ export const FRONT_END_SKILLS = [
   {
     name: 'D3.js',
     icon: {
-      component: SiD3Dotjs,
+      component: SiD3,
       color: '#EF8648',
     },
   },

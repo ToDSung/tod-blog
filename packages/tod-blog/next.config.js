@@ -3,9 +3,9 @@
  */
 const nextConfig = {
   output: 'export',
-
-  eslint: {
-    ignoreDuringBuilds: true,
+  agentRules: false,
+  experimental: {
+    agentUpgrade: false,
   },
 };
 

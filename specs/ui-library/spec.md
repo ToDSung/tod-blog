@@ -162,7 +162,7 @@ Overlay 類：`dialog` `sheet` `popover` `tooltip` `dropdown-menu` `alert-dialog
 - **Auth 元件全系列（D8 取消）**：PasswordInput、LoginForm、RegisterForm、OtpForm、AuthCard，及 `react-hook-form@^7.81` / `zod@^4.4` / `@hookform/resolvers@^5.4` / `@tanstack/react-query@^5.101` / `input-otp@^1.4` 等依賴。復啟時直接沿用 research-ui-tooling.md §2（版本）與 §4（RHF+zod+useMutation 組合模式），不必重新研究。
 - 實際 auth 後端、token 儲存策略（見 backend-roadmap.md）。
 - Docusaurus 消費 ui 元件（articles 內容未來直接遷回 tod-blog）。
-- major 版本升級（Next 16、ESLint 10、Jest 30、TS 7、Cypress 15 等 — plan.md Phase D 列管）。
+- major 版本升級（ESLint 10、TypeScript 7 等 — plan.md Phase D 列管）。
 
 ### 9.1 已評估不採用
 

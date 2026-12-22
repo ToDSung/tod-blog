@@ -38,10 +38,20 @@ const files = {
   `,
 };
 
+// The template defaults to React 19, which removed the ReactDOM.render call used in /index.js.
+const customSetup = {
+  dependencies: { react: '^18.0.0', 'react-dom': '^18.0.0' },
+};
+
 const ReactLivePage = () => {
   return (
     <div className='my-4 w-full'>
-      <SandpackProvider files={files} template='react' theme='dark'>
+      <SandpackProvider
+        customSetup={customSetup}
+        files={files}
+        template='react'
+        theme='dark'
+      >
         <SandpackLayout>
           <SandpackFileExplorer />
           <SandpackCodeEditor closableTabs showTabs showLineNumbers />

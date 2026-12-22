@@ -8,10 +8,6 @@
     "rootDir": ".",
     "strict": true,
     "target": "ES2020",
-    "baseUrl": ".",
-    "paths": {
-      "*": ["node_modules"]
-    },
     "forceConsistentCasingInFileNames": true,
     "noImplicitOverride": true,
     "noPropertyAccessFromIndexSignature": true,

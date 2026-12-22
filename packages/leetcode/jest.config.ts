@@ -1,7 +1,7 @@
 /* eslint-disable */
 const baseConfig = require('../../jest.config.base.js');
 
-export default {
+module.exports = {
   ...baseConfig,
   displayName: 'leetcode',
   coverageDirectory: '../../coverage/packages/leetcode',

@@ -85,15 +85,11 @@
 
 | 項目 | 現況 → 目標 | 風險備註 |
 | --- | --- | --- |
-| react-icons 4→5、typed.js 2→3、dedent、next-sitemap 2→4 | tod-blog 局部 | 低；改 import 與 config 即可 |
-| lint-staged 15→17、commitlint 19→21 | hooks | 低 |
-| eslint-plugin 生態（cypress 6、jest 29、tailwindcss 4、import-resolver 4） | root flat config | 中 |
-| Jest 29→30（含 @types/jest、babel-jest、jsdom） | leetcode 測試 | 中 |
-| ESLint 9→10 + @eslint/js 10 | config lookup 行為變更（from-file 成預設） | 中 |
-| Cypress 13→15 | 目前無 e2e spec 實際在跑，先確認是否直接移除 | 中 |
-| Next 15→16 + eslint-config-next | static export 行為需全驗 | 高 |
-| TypeScript 5.7→7（Go 原生） | 等生態（ts-jest/typescript-eslint）宣告支援後再動 | 高 |
-| @types/node 20→26 | 跟 Node 版本策略一起定 | 低 |
+| `packages/ui` 的 TypeScript 5.7→6 | 與根層的 6.0.3 對齊 | 低；`packages/ui/tsconfig.json` 的 `baseUrl` 要刪，TypeScript 6 已棄用 |
+| `@types/node` 24→26 | 跟著 `.node-version` 的 major 走 | 低 |
+| ESLint 9→10 + `@eslint/js` 10 | 等 `eslint-plugin-react`、`eslint-plugin-import`、`eslint-plugin-jsx-a11y` 的 peer 範圍納入 10 | 中；config lookup 改成 from-file |
+| TypeScript 6→7（Go 原生） | 等 `typescript-eslint`（目前上限 `<6.1.0`）與 `ts-jest`（目前上限 `<7`）支援 | 高 |
+| typed.js 2→3 | 3.0.0 改為 GPL 或商用授權，本 repo 是 MIT | 高；授權問題，不是技術問題 |
 
 ## 里程碑與依賴
 
