@@ -15,7 +15,7 @@ Two reviewers who did not write the component do the checking, because the autho
 
 ## When to run
 
-- A component (with its family) is written and `npx eslint .`, `pnpm -F @tod-workspace/ui typecheck` and `pnpm -F @tod-workspace/ui test` are green, and you are about to report it to the owner.
+- A component (with its family) is written and `pnpm exec eslint .`, `pnpm -F @tod-workspace/ui typecheck` and `pnpm -F @tod-workspace/ui test` are green, and you are about to report it to the owner.
 - The owner asks to review or sweep an existing component. Review one component per run: the owner reviews one component at a time, and a batch of findings across five components loses their attention.
 
 In the AlertDialog pilot each reviewer took 12–19 minutes and about 170–190k Sonnet tokens. Launch them in the background and keep working; you are notified when they finish.
