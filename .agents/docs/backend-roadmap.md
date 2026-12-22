@@ -19,7 +19,7 @@ Status: **not started**. The user has flagged that a backend may be adopted in t
 **C. BaaS (Supabase / Firebase)** — when the requirement is only single-table-level, like "store survey form data" or "add comments," don't build it yourself.
 - Cost: external service dependency + key management (keys must never go into git; under static export, only an anon/public key can be used, protected by RLS).
 
-## Needs user confirmation (must ask before starting, see judgment-rubrics §4b/4c)
+## Needs user confirmation (must ask before starting)
 
 1. What exactly is the first backend requirement? (determines A/B/C)
 2. Where will it be deployed? (Cloudflare Workers / Vercel / VPS — affects framework and runtime choice)
@@ -29,7 +29,7 @@ Status: **not started**. The user has flagged that a backend may be adopted in t
 
 1. `packages/api/package.json`: name it `@tod-workspace/api`, add it to the pnpm workspace (`pnpm-workspace.yaml` already covers `packages/*`, no change needed there).
 2. `tsconfig.json` extends `../../tsconfig.base.json`, composite; if referenced by other packages, add a project reference on the referencing side.
-3. `eslint.config.mjs` follows `packages/leetcode/eslint.config.mjs`'s pattern of extending the root config.
-4. Tests follow the leetcode pattern: Jest + `jest.config.base.js`; note the pre-commit hook currently only runs related tests for `packages/leetcode/` — whether the new package should be included requires changing `.husky/pre-commit` (ask the user before touching hooks, see maintenance.md §1).
+3. `eslint.config.mjs` follows `packages/leetcode/eslint.config.mjs`'s pattern of extending the root config. Rules that must gate commits go in the root `eslint.config.mjs`, because ESLint run from the repo root ignores package-level configs.
+4. Tests follow the leetcode pattern: Jest + `jest.config.base.js`; note the pre-commit hook currently only runs tests for `packages/leetcode/` — whether the new package should be included requires changing `.husky/pre-commit` (ask the user before touching hooks).
 5. Use `api` as the Conventional Commit scope (e.g. `feat(api): add survey endpoint`).
 6. Environment variables: confirm `.env*` is in `.gitignore`; the frontend can only read `NEXT_PUBLIC_*`, and those get baked into the static output — secrets belong on the backend only, always.
