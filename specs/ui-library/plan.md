@@ -74,7 +74,7 @@
 
 ## Phase 6 — 整合驗收（難度：中）
 
-1. `/ui-showcase` 頁完整化：分區展示 Tier 1/2/3，**頁首掛 ThemeToggle**。驗收：頁面包含 spec §5 三個 Tier 各至少 3 個元件實例；`pnpm -F tod-blog build` 過且輸出 HTML 含對應區塊；靜態輸出頁上實際切換主題無 FOUC、token 生效（FR4）。
+1. `/ui-showcase` 頁完整化：分區展示 Tier 1/2/3，**頁首掛 ThemeToggle**，root layout 掛 `MotionConfig reducedMotion='user'`（spec §5 Tier 3）。驗收：頁面包含 spec §5 三個 Tier 各至少 3 個元件實例；`pnpm -F tod-blog build` 過且輸出 HTML 含對應區塊；靜態輸出頁上實際切換主題無 FOUC、token 生效（FR4）。
 2. `storybook:build` 產物供 owner 逐元件驗收；owner 簽核清單 = spec §5 全元件 + **professional 主題觀感簽核（D10 微調在此收斂）**（主觀視覺品質在此關把守）。
 3. 全套驗證：spec §8 八條全跑，含 CI 綠。
 4. 收尾：`/code-review` 跑本分支；更新 AGENTS.md 路由表加入 specs/ 一行（**需 owner 同意**）。

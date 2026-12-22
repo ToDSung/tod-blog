@@ -1,6 +1,6 @@
 # Spec: `packages/ui` — 共用 UI Library（@tod-workspace/ui）
 
-Status: Phase 1（腳手架、跨套件接線、主題系統、測試地基、CI、元件規範）已完成並通過審查。Phase 2 進行中：2.a 到 2.d 四批元件都已進場（`table`、`breadcrumb`、`pagination` 暫緩），只剩 2.R 審查尚未執行；Tier 2 的 `TextField` 已提前完成。Phase 3 起尚未開始。
+Status: Phase 1（腳手架、跨套件接線、主題系統、測試地基、CI、元件規範）已完成並通過審查。Phase 2 進行中：2.a 到 2.d 四批元件都已進場（`table`、`breadcrumb`、`pagination` 暫緩），只剩 2.R 審查尚未執行；Tier 2 的 `TextField` 已提前完成。Phase 5 的五個 motion 元件已完成並通過 5.R 審查，動畫觀感待 owner 在 Storybook 確認。Phase 3 尚未開始。
 研究依據：[.agents/research/research-ui-stack.md](../../.agents/research/research-ui-stack.md)、[.agents/research/research-ui-tooling.md](../../.agents/research/research-ui-tooling.md)
 執行計畫：[plan.md](plan.md)
 
@@ -24,7 +24,7 @@ Status: Phase 1（腳手架、跨套件接線、主題系統、測試地基、CI
 | D4 | Markdown 範圍：**GFM + Shiki 語法高亮 + 複製按鈕 + 標題錨點 + Callout**；KaTeX / mermaid 列為未來擴充 | 先做核心、用現成套件組裝 |
 | D5 | 套件名 `@tod-workspace/ui`，跟隨 `@tod-workspace/leetcode` 慣例 | monorepo 命名一致性 |
 | D6 | 樣式基準：`new-york` style、`cssVariables: true`、OKLCH、`tw-animate-css` | shadcn Tailwind v4 現行預設 |
-| D7 | 動畫所有權規則：每個元件**只選一種**進出場機制 —— 一般 overlay（tooltip/popover/dropdown）用 `tw-animate-css` 的 `data-state` CSS；展示型元件（MotionDialog/MotionTabs/MotionToast）用 motion 的 `AnimatePresence` + `forceMount`。禁止同一元素雙軌動畫 | 研究確認兩機制無官方共用指南，混用會雙重動畫 |
+| D7 | 動畫所有權規則：每個元件**只選一種**進出場機制 —— 一般 overlay（tooltip/popover/dropdown）用 `tw-animate-css` 的 `data-state` CSS；`src/motion/` 的展示型元件用 motion，有退場動畫的（MotionDialog、MotionToast）以 `AnimatePresence` 包住 `open` 時才渲染的內容，MotionDialog 的 Portal 與 MotionToast 的 Root 另加 `forceMount`。禁止同一元素雙軌動畫 | 研究確認兩機制無官方共用指南，混用會雙重動畫 |
 | D8 | **Auth 元件本階段取消**（LoginForm/RegisterForm/OtpForm/AuthCard/PasswordInput、input-otp，及其依賴 react-hook-form/zod/resolvers/TanStack Query 一併延後） | 本階段不做登入功能，這些元件與其相依套件都沒有消費者；研究結論（research-ui-tooling.md §2/§4）保留，復啟時直接沿用 |
 | D9 | **主題系統**：token 全走 CSS variables 單一機制；多主題以 `[data-theme="<name>"]` 屬性選擇器覆蓋 `:root` token 區塊；dark mode 維持 `.dark` class，與主題**正交**（theme × mode 矩陣，任一主題皆有亮暗兩態）。App 端用 `next-themes`（attribute 模式）掛切換；ui 匯出 `ThemeProvider` 薄包裝 + `ThemeToggle`。Storybook 用 globalTypes toolbar 切換 theme 與 mode | shadcn 官方 theming 模式（cssVariables: true）天然支援多主題覆蓋；next-themes 是 shadcn 官方 dark mode 建議且支援任意 attribute 值、無 FOUC |
 | D10 | **預設主題 = `professional`**：低飽和中性色（graphite/slate 系）、OKLCH、克制的 radius 與陰影、明確 foreground/background 對比。以 tweakcn 的中性系 preset（如 Graphite）為起點微調；另附至少一個對照主題（名稱實作時定）證明切換機制成立 | tweakcn 產出即為 `:root` / `.dark` 變數塊，與 D9 架構零轉換成本；中性系起點對內容型網站的長文閱讀最不干擾 |
@@ -69,7 +69,7 @@ packages/ui/                        # @tod-workspace/ui
 ├── components.json                 # style: new-york, cssVariables: true, base: radix
 ├── .storybook/                     # main.ts (react-vite), preview.ts (載入 globals.css)
 ├── vitest.config.ts                # 三個 project：unit(node) / dom(jsdom) / browser(playwright)
-├── vitest.setup.dom.ts             # jest-dom matchers + jsdom 缺的 API（Pointer Events、matchMedia、ResizeObserver）
+├── vitest.setup.dom.ts             # jest-dom matchers + jsdom 缺的 API（Pointer Events、matchMedia、ResizeObserver、IntersectionObserver）
 ├── vitest.setup.browser.ts         # jest-dom matchers + globals.css
 └── src/
     ├── components/                 # shadcn primitives，一元件一資料夾（Button/Button.tsx + Button.test.tsx + Button.stories.tsx + index.ts，見 D13）；複合元件的子元件巢狀在家族資料夾底下（DropdownMenu/DropdownMenuItem/）
@@ -174,7 +174,25 @@ Overlay 類：`dialog` `sheet` `popover` `tooltip` `dropdown-menu` `alert-dialog
 
 ### Tier 3 — motion 展示元件（高難度）
 
-`MotionDialog`、`MotionTabs`、`MotionToast`：依 motion.dev Radix 指南（`asChild` + 受控 open state + `AnimatePresence` + `forceMount`）。共用 `FadeIn` / `Stagger` 輔助元件。遵守 D7 動畫所有權規則。
+`FadeIn`、`Stagger`、`MotionTabs`、`MotionDialog`、`MotionToast` 都放在 `src/motion/`，每個檔案都標 `'use client'`，直接用 `motion/react` 的 `motion.*`，遵守 D7。
+
+motion 家族只收行為與原家族不同的子元件，其餘直接用原家族的那一份：`MotionDialog` 的 Trigger、Header、Title、Description、Footer、Close 都從 `Dialog` 匯入。motion 家族的主元件組合原家族的主元件（`MotionTabs` 組合 `Tabs`，`MotionDialog` 組合 `Dialog`），外觀只有一個來源。
+
+Radix 不對外提供目前的 `value` 或 `open`，所以 `MotionTabs` 與 `MotionDialog` 的主元件另外鏡射一份：受控時取 prop，非受控時跟著 `onValueChange`、`onOpenChange` 更新，再經 context 交給子元件。`value`、`defaultValue`、`open`、`defaultOpen` 原樣轉給 Radix；把非受控的 Radix 中途改成受控，它會在 console 警告。
+
+motion 家族的 spring 一律是 `bounce: 0.2`、`duration: 0.35`（指示條的滑動、內容框與 toast 的進場），退場一律是 0.15 秒的 `easeIn`。
+
+`FadeIn` 是一個 `motion.div`，進入視窗時（`whileInView`，只觸發一次）從 `opacity: 0`、`y: 16` 淡入歸位，歷時 0.4 秒。它沒有自己的 prop，props 原樣轉給 `motion.div`，呼叫端傳的 `initial`、`transition` 會蓋掉預設值。`Stagger` 是容器，進入視窗時讓裡面的 `FadeIn` 依序出現，間隔 0.08 秒。`FadeIn` 經 `useStagger` 得知自己在 `Stagger` 裡，就不設自己的 `initial` 與 `whileInView`，改由 `Stagger` 的 variant 標籤（`hidden`、`visible`）帶動。
+
+`MotionTabs` 收 `MotionTabs`、`MotionTabsList`、`MotionTabsTrigger`、`MotionTabsContent`。選中態的底色不畫在 trigger 上，改成 trigger 裡一個帶 `layoutId` 的 `motion.span`（`data-slot='motion-tabs-indicator'`）：只有選中的 trigger 渲染它，切換時 motion 的 layout 動畫讓它從舊位置滑到新位置。`layoutId` 取自主元件的 `useId`，同一頁的多組 tabs 不會共用指示條。指示條在 `default` variant 是填滿 trigger 的圓角底，數值同 `TabsTrigger` 的選中態；在 `line` variant 是 trigger 下方 2px 的底線。`MotionTabsList` 是 `TabsList` 加 `isolate`：指示條用 `-z-10` 墊在所有 tab 的文字底下，滑過中間的 tab 時才不會蓋住文字，`isolate` 則讓這個負的 z-index 不會掉到列表底色後面。`MotionTabsContent` 把內容包進 `TabsContent` 裡的一層 `motion.div`，面板本身不換成 `motion.div`：沒選中的面板才會留在 DOM，各個 tab 的 `aria-controls` 都指得到元素。它只做進場動畫（`opacity` 與 `y: 8`，0.2 秒），不做退場，所以用不到 `AnimatePresence` 與 `forceMount`：複合元件的每個 Content 各自獨立，退場動畫會讓新舊兩個面板同時佔位，用方向鍵連續切換時也得等退場跑完。
+
+`MotionDialog` 收 `MotionDialog` 與 `MotionDialogContent`。`MotionDialogContent` 依 motion.dev 的 Radix 指南：`AnimatePresence` 包住 `open` 時才渲染的 `Portal forceMount`，遮罩與內容框都以 `asChild` 換成 `motion.div`。內容框的 class 與 `DialogContent` 相同（D16 的遮罩與陰影、`ring-1 ring-foreground/10`），只拿掉 `tw-animate-css` 那一組。置中用 Tailwind 的 `translate` 屬性，motion 動的是 `transform`，兩者互不覆蓋。進場從 `opacity: 0`、`scale: 0.95`、`y: 8` 開始，退場回到同一組值。關閉鈕同 `DialogContent`（含 `data-slot='dialog-close'`），但不收 `showCloseButton`，一律顯示。關閉後元素留在 DOM，退場動畫結束才卸載，焦點在卸載時回到 trigger。
+
+`MotionToast` 底層是 Radix 的 `Toast`，收 `MotionToast`、`MotionToastProvider`、`MotionToastTitle`、`MotionToastDescription`，不收 `Action`。它和 `Toaster`（sonner）是兩種用法：`Toaster` 用 `toast()` 呼叫，`MotionToast` 是宣告式，由呼叫端控制 `open`。`open` 必填，不支援非受控，因為 `AnimatePresence` 靠它決定何時開始退場。每次開啟都以新的 key 掛載一份新的 Radix Root，退場中重開時舊的那份繼續退場，新的那份有自己的計時與滑動狀態。Root 帶 `forceMount`，退場期間的 `open` 是 false。`MotionToastProvider` 包 Radix 的 `Provider`，並固定放一個 `Viewport` 在視窗右下角（`right-4 bottom-4`、寬 `w-89`，與 sonner 的預設位置和 356px 寬度相同），`z-100` 高於模態框的 `z-50`。toast 面板用 `bg-popover`、`rounded-lg`、`shadow-lg`、`ring-1 ring-foreground/10`、`p-4`；標題 `font-medium`，說明 `text-muted-foreground`，都是 `text-sm`，兩者間距 `gap-1`。右上角固定一顆與 `DialogContent` 相同的關閉鈕（`data-slot='motion-toast-close'`）。滑動關閉沿用 Radix 的手勢，位移用 `translate-x-(--radix-toast-swipe-*)` 接它的 CSS 變數，走的是 `translate` 屬性，不和 motion 的 `transform` 重疊。手勢只支援預設的向右，`MotionToastProvider` 不收 `swipeDirection`。
+
+關閉最後一則 toast 時，焦點若在 toast 區域內，就還給進入區域前的那個元素，該元素不在或不能聚焦時改為移除焦點；還有其他 toast 開著時，焦點留在區域內，移到 viewport。退場中的 toast 設為 `inert`，viewport 帶 `pointer-events-none`，只有開著的 toast 接收指標。兩者都在退場一開始就讓焦點與指標離開區域，因為 Radix 在最後一則 toast 卸載後就不再監聽離開事件，暫停狀態會留到下一則，讓它不自動關閉。
+
+`prefers-reduced-motion` 不在各元件裡處理，由 app 在根部掛一次 `MotionConfig reducedMotion='user'`：依 motion 文件，這會停掉位移與 layout 動畫，保留淡入淡出。
 
 ## 6. 功能需求
 
@@ -219,6 +237,7 @@ Overlay 類：`dialog` `sheet` `popover` `tooltip` `dropdown-menu` `alert-dialog
 - `tailwindcss-animate`：已由 `tw-animate-css` 取代（D6），不要再裝。
 - Storybook play function 與 `@storybook/addon-vitest` 的「story 即測試」：斷言改由 vitest + Testing Library 承擔（D11），兩者已從 story 與相依中移除。
 - `@storybook/addon-a11y` 的自動化 a11y 檢查：本階段不做，addon 已解除安裝。
+- motion 的 `LazyMotion` 加 `m` 元件：`MotionTabs` 的 `layoutId` 需要 `domMax`，而 `m` 加 `domMax` 與直接用 `motion.*` 一樣大（48.4 kB 對 48.3 kB），只有不含 layout 動畫的 `domAnimation` 降到 33.6 kB（Vite library build、minify 後 gzip、React 外部化，實測 2026-10-02）。代價是每個元件都要包 `LazyMotion`，或要求 app 自己掛一個；漏掛時 `m` 元件不報錯，只是不動。
 
 ## 10. 未決事項（實作時決定並回寫此文件）
 
