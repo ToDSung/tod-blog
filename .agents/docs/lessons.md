@@ -80,3 +80,9 @@ Format and pruning rules are in [maintenance.md](maintenance.md) §3–§4. New 
 - Mistake: Radix 的 `RadioGroup.Indicator` 本身就是一個 `span`，所以 `[&_span]:size-2` 同時套到 Indicator 與圓點，把 Indicator 的盒子縮成 8px 卡在左上角。圓點當時是 `absolute` 加 `-translate-x-1/2 -translate-y-1/2`，位置不受 Indicator 的盒子影響，所以畫面正常、八條 browser 測試也全綠；只有在試著把定位簡化成 flex 置中時，圓點跑成月牙形才露出來。
 - Fix: 給圓點自己的 `data-slot='radio-group-dot'`，選擇器改成 `[&_[data-slot=radio-group-dot]]:size-*`（`Switch` 的 `[&_[data-slot=switch-thumb]]` 已經是這個寫法）。Indicator 盒子正確之後，`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2` 那串整組可刪。抓法是在 browser project 寫一支暫時的測試，用 `page.screenshot({ path })` 把元件放大渲染成 PNG 直接看，看完刪掉。
 - Codified?: proposed（ui-conventions.md §三 加一條：cva 的後代選擇器一律命中 `data-slot`，不要用元素名）
+
+## 2026-12-22 npm 11.21.3 的 `npx` 在 Windows 上找不到 pnpm 安裝的指令
+- Context: `.node-version` 升到 24.24.0（內附 npm 11.21.3）後重跑檢查。
+- Mistake: `npx eslint .`、`npx lint-staged`、`npx next-sitemap` 都以 `MODULE_NOT_FOUND` 失敗，路徑從目前目錄的上一層算起，例如 `Cannot find module '…\.claude\worktrees\eslint\bin\eslint.js'`。repo 外的獨立副本也重現；同一份 `node_modules` 用 Node 24.11.1（npm 11.6.2）跑則正常。
+- Fix: 專案內的指令改用 `pnpm exec <bin>`，package.json 的 script 直接寫 `<bin>`。
+- Codified?: 指令已改在 `.husky/pre-commit`、`packages/tod-blog/package.json` 與 `.agents/docs/` 的驗收指令。

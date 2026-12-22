@@ -31,7 +31,7 @@ Spec: {inputs/outputs/edge cases, itemized}.
 Follow: AGENTS.md's lint and commit rules; use import type for type-only imports; do not add new dependencies (if a new dependency is needed, stop and report, STATUS: blocked).
 Acceptance criteria (all must pass to count as done):
 - {test command, e.g., pnpm -F @tod-workspace/leetcode test src/lib/XXXX} passes; paste the last 10 lines of output.
-- npx eslint . has no errors within the changed scope.
+- pnpm exec eslint . has no errors within the changed scope.
 - {if pages are involved} pnpm -F tod-blog build succeeds.
 Do not: do not commit; do not modify files outside the spec; if you find a contradiction in the spec, stop and report it instead of deciding on your own.
 ```
@@ -46,7 +46,7 @@ Step constraints: one kind of transformation at a time (move first, then rename,
 Acceptance criteria:
 - The baseline command's result matches before and after (paste both for comparison).
 - git diff contains no behavior changes (adding new if statements/logic branches counts as a violation — report it).
-- npx eslint . is clean.
+- pnpm exec eslint . is clean.
 Do not: do not "opportunistically" fix bugs or change anything beyond formatting — if you find a bug, note its location and report it as a separate task.
 ```
 

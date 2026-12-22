@@ -5,7 +5,7 @@
   "license": "MIT",
   "scripts": {
     "build": "next build",
-    "postbuild": "npx next-sitemap",
+    "postbuild": "next-sitemap",
     "dev": "next dev",
     "eslint:fix": "eslint --fix .",
     "start": "next start"
