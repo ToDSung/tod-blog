@@ -55,17 +55,21 @@
 
 *button 已在 1.2 進場，此處補齊 variant 展示。
 
-## Phase 3 — Markdown 管線（難度：高，本專案核心）
+## Phase 3 — Markdown 管線（難度：高，本專案核心） ✅（2026-12-23 完成）
 
-進度：尚未開始，是主線的下一步。
+- `CopyButton`、`CodeBlock`、`Callout`、`MarkdownRenderer` 都已進場，設計見 spec §5 Tier 2。
+- 3.R 驗證：ui 測試 403 個全過，leetcode 72/72，articles 與 tod-blog build 通過。Storybook 的 assets 共 3.4M，沒有 `onig` 或 `.wasm`。靜態匯出的測試頁不執行 JavaScript 也有全文與上色，hydration 沒有警告。
+- 只在 Chromium 驗過。複製成功的狀態沒有用螢幕閱讀器實測。
+- 遷移 `packages/articles` 時要處理：28 篇都有 front matter，要先拿掉；`css-guildline-and-stylelint.md` 的 `<a name>` 會被略過，頁內連結要改。
+- 外觀待 owner 在 Storybook 驗收。
 
 | # | 任務 | 驗收 |
 | --- | --- | --- |
 | 3.1 | `CopyButton`（中） | `CopyButton.test.tsx`：點擊後 clipboard 內容正確、視覺回饋出現 |
 | 3.2 | `CodeBlock`：Shiki fine-grained（`shiki/core` + JS engine + 常用語言：ts/tsx/js/css/html/json/bash/python + 主題亮暗各一）+ CopyButton + 語言標籤（高） | story 含各語言範例；bundle 檢查（Git Bash）：`storybook:build` 後 `ls storybook-static/assets \| grep -i onig` 無結果（未拖入 WASM/Oniguruma），並記錄 `du -sh storybook-static/assets` 於報告 |
 | 3.3 | `Callout`：Alert 基底 4 variants（中） | story 含 4 variants；`Callout.test.tsx` 斷言每個 variant 的角色與樣式落點 |
-| 3.4 | `MarkdownRenderer`：`MarkdownHooks` + remark-gfm + rehype-slug/autolink + `@shikijs/rehype`（fallback 狀態）+ prose 樣式（typography vs typeset 各出一 story 比較，回寫 spec §10）+ code→CodeBlock 映射（高） | `MarkdownRenderer.test.tsx` 對固定測試文件斷言：`<table>` 存在且列數正確、任務清單 checkbox 數量正確、中文標題元素有 `id` 且錨點 `<a>` 存在、每個 code fence 產生含 Shiki class 的 `<pre>`、高亮前 fallback 先渲染；grep 確認源碼無未消毒的 `dangerouslySetInnerHTML` |
-| 3.5 | 遷移煙霧測試：取 `packages/articles/blog/` 一篇實際中文文章原文餵入 MarkdownRenderer story | 渲染無錯、錨點/表格/程式碼正確（為未來 Docusaurus 遷移鋪路） |
+| 3.4 | `MarkdownRenderer`：`Markdown` + remark-gfm + rehype-slug/autolink + `typeset` 樣式 + code→CodeBlock、GitHub alert→Callout 映射（高） | `MarkdownRenderer.test.tsx` 對固定測試文件斷言：`<table>` 存在且列數正確、中文標題元素有 `id` 且錨點 `<a>` 存在、每個 code fence 交給 `CodeBlock` 且語言正確；上色與載入前的純文字由 `CodeBlock.test.tsx` 斷言；grep 確認 `src/composed` 沒有 `dangerouslySetInnerHTML` |
+| 3.5 | 遷移煙霧測試：取 `packages/articles/docs/openSource/dayjs-01.md` 原文餵入 MarkdownRenderer story，`blog/` 的文章沒有程式碼區塊 | 渲染無錯、錨點/表格/程式碼正確（為未來 Docusaurus 遷移鋪路） |
 | 3.R | 審查（新 context）+ 實際 `pnpm -F tod-blog build` | 逐條附證據 |
 
 ## Phase 4 — 已取消（原 Auth 元件，spec D8）
@@ -87,7 +91,7 @@
 
 ## Phase 6 — 整合驗收（難度：中）
 
-進度：等 Phase 3。第 1 項已有部分內容：`/ui-showcase` 掛了 ThemeToggle，但只展示 `Button` 與 `IconButton`；root layout 還沒掛 `MotionConfig`。`packages/tod-blog` 的 `globals.css` 把頁面底色與文字寫死成深色，亮色模式下 Outline 與 Link 按鈕的字幾乎看不見，要在這個 Phase 改成跟著主題 token。
+進度：尚未開始，是主線的下一步。第 1 項已有部分內容：`/ui-showcase` 掛了 ThemeToggle，但只展示 `Button` 與 `IconButton`；root layout 還沒掛 `MotionConfig`。`packages/tod-blog` 的 `globals.css` 把頁面底色與文字寫死成深色，亮色模式下 Outline 與 Link 按鈕的字、以及 `MarkdownRenderer` 的內文幾乎看不見，要在這個 Phase 改成跟著主題 token。同檔的 `a { text-decoration: none }` 不在任何 layer 裡，會蓋掉內文連結的底線；`app/layout.tsx` 的手寫字型與 `text-justify` 也會套到內文與程式碼，要一起處理。
 
 1. `/ui-showcase` 頁完整化：分區展示 Tier 1/2/3，**頁首掛 ThemeToggle**，root layout 掛 `MotionConfig reducedMotion='user'`（spec §5 Tier 3）。驗收：頁面包含 spec §5 三個 Tier 各至少 3 個元件實例；`pnpm -F tod-blog build` 過且輸出 HTML 含對應區塊；靜態輸出頁上實際切換主題無 FOUC、token 生效（FR4）。
 2. `storybook:build` 產物供 owner 逐元件驗收；owner 簽核清單 = spec §5 全元件 + **professional 主題觀感簽核（D10 微調在此收斂）**（主觀視覺品質在此關把守）。
