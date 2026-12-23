@@ -209,7 +209,7 @@ motion 家族的 spring 一律是 `bounce: 0.2`、`duration: 0.35`（指示條�
 
 - **FR1 Markdown**：給任意 Markdown 字串（含中文），client-side 渲染出 GFM 完整結果；程式碼區塊有 Shiki 高亮（載入中顯示純文字）與複製按鈕；標題自動 id + 錨點連結；靜態匯出的 HTML 就包含全文；不使用 `dangerouslySetInnerHTML`，Markdown 裡的 HTML 標籤不輸出。
 - **FR2 Storybook**：Storybook 是元件的展示目錄，讓 owner 逐一檢視每個元件；每個元件一份 story，至少含一個 `Default`，有 variant 或狀態的再各補一個，展示範圍限於該元件自己的 props，不硬湊跟別的元件的組合；沒有畫面的 provider 類元件不寫；story 不含 play function 與測試斷言；`storybook build` 可產出靜態站供 owner 驗收。
-- **FR3 消費驗證**：tod-blog 建立 `/ui-showcase` 頁（或等值展示頁）實際 import 使用，`pnpm -F tod-blog build` 通過即為整合驗證。
+- **FR3 消費驗證**：tod-blog 的頁面在功能需要時才匯入 ui 元件，不另設展示頁，因為逐一檢視元件由 Storybook 負責（FR2）。目前使用的是 root layout 的 `ThemeProvider` 與 Navbar 的 `ThemeToggle`，`pnpm -F tod-blog build` 通過即為整合驗證。
 - **FR4 主題切換**：ui 匯出 `ThemeProvider`/`ThemeToggle`；切換 `data-theme` 後所有元件的顏色 token 即時生效（無需 re-render hack）；任一主題皆支援亮/暗；static export 下無 FOUC（next-themes 注入 script）；Storybook toolbar 可獨立切換 theme 與 mode，所有 story 在 theme × mode 矩陣下皆可渲染。
 - **FR5 測試防線**（D11）：`pnpm -F @tod-workspace/ui test` 單一指令跑完 unit、dom、browser 三個 vitest project；任何斷言失敗或 render 錯誤都讓該指令非零退出。
 
@@ -228,7 +228,7 @@ motion 家族的 spring 一律是 `bounce: 0.2`、`duration: 0.35`（指示條�
 3. `pnpm -F @tod-workspace/ui storybook:build` 成功，所有 story 可渲染（`storybook:build` script 於 plan Phase 1.3 建立）。
 4. `pnpm -F @tod-workspace/ui test` 全綠（unit + dom + browser 三個 project；`test` script 於 plan Phase 1.4 建立）。
 5. 主題矩陣：`src/styles/theme-tokens.browser.test.tsx` 證明 `professional` 與 `ocean` × 亮/暗四種組合下，primary token 解析出四個不同的 computed color；`ThemeToggle.test.tsx` 證明切換後 document 上的 `data-theme`/`.dark` 正確變化。
-6. `pnpm -F tod-blog build` 成功且 showcase 頁包含 ui 元件輸出與 ThemeToggle。
+6. `pnpm -F tod-blog build` 成功，且輸出的每一頁 Navbar 都有 ThemeToggle。
 7. 既有驗證不退步：leetcode 72 tests、articles build。
 8. CI workflow（D12）在分支上全綠。
 
