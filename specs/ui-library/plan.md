@@ -91,12 +91,17 @@
 
 ## Phase 6 — 整合驗收（難度：中）
 
-進度：尚未開始，是主線的下一步。第 1 項已有部分內容：`/ui-showcase` 掛了 ThemeToggle，但只展示 `Button` 與 `IconButton`；root layout 還沒掛 `MotionConfig`。`packages/tod-blog` 的 `globals.css` 把頁面底色與文字寫死成深色，亮色模式下 Outline 與 Link 按鈕的字、以及 `MarkdownRenderer` 的內文幾乎看不見，要在這個 Phase 改成跟著主題 token。同檔的 `a { text-decoration: none }` 不在任何 layer 裡，會蓋掉內文連結的底線；`app/layout.tsx` 的手寫字型與 `text-justify` 也會套到內文與程式碼，要一起處理。
+進度：第 1 項已完成，頁面底色與文字改用主題 token，ThemeToggle 掛在 Navbar。第 2 項之後尚未開始。
 
-1. `/ui-showcase` 頁完整化：分區展示 Tier 1/2/3，**頁首掛 ThemeToggle**，root layout 掛 `MotionConfig reducedMotion='user'`（spec §5 Tier 3）。驗收：頁面包含 spec §5 三個 Tier 各至少 3 個元件實例；`pnpm -F tod-blog build` 過且輸出 HTML 含對應區塊；靜態輸出頁上實際切換主題無 FOUC、token 生效（FR4）。
+1. tod-blog 接上主題系統：頁面底色與文字跟著主題 token，Navbar 掛 ThemeToggle。驗收：`pnpm -F tod-blog build` 通過；靜態輸出頁上切換主題後 token 生效，載入時不閃爍（FR4）。
 2. `storybook:build` 產物供 owner 逐元件驗收；owner 簽核清單 = spec §5 全元件 + **professional 主題觀感簽核（D10 微調在此收斂）**（主觀視覺品質在此關把守）。
 3. 全套驗證：spec §8 八條全跑，含 CI 綠。
 4. 收尾：`/code-review` 跑本分支；更新 AGENTS.md 路由表加入 specs/ 一行（**需 owner 同意**）。
+
+tod-blog 沒有元件展示頁，其他元件等功能需要時才匯入。以下兩類元件第一次用在 tod-blog 時，要先處理：
+
+- motion 元件：在 root layout 掛 `MotionConfig reducedMotion='user'`（spec §5 Tier 3），並替 tod-blog 加上 motion 相依套件。
+- `MarkdownRenderer`：`globals.css` 的 `a { text-decoration: none }` 不在任何 layer 裡，會蓋掉內文連結的底線；`app/layout.tsx` 的手寫字型與 `text-justify` 會套到內文與程式碼。
 
 ## Phase D — 延後的 major 升級（獨立任務池，與主線解耦）
 
