@@ -9,6 +9,7 @@ import Navbar from '@/app/components/Navbar';
 
 export const generateMetadata = async () => {
   return {
+    metadataBase: new URL('https://tod-blog.vercel.app'),
     title: "Tod's personal blog",
     description: 'This is a personal blog created by tod sung from Taiwan',
     openGraph: {
@@ -34,7 +35,7 @@ interface RootLayoutProps {
 
 const RootLayout = ({ children }: RootLayoutProps) => {
   return (
-    <html suppressHydrationWarning lang='en'>
+    <html suppressHydrationWarning lang='zh-Hant-TW'>
       <head />
       <body className={caveat.className}>
         <ThemeProvider>

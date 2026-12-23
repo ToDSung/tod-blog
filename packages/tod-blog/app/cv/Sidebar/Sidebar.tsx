@@ -20,7 +20,7 @@ const Sidebar = ({ skills = [] }: SidebarProps) => {
       className='flex flex-col items-start gap-4 rounded bg-sidebar px-4 py-2 text-sidebar-foreground md:px-8'
     >
       <div className='flex flex-col'>
-        <Typography variant='h3'>宋明謙 Tod Sung</Typography>
+        <h1 className='text-3xl'>宋明謙 Tod Sung</h1>
         <Typography variant='h6'>前端工程師</Typography>
       </div>
       <div className='flex flex-col md:w-full'>

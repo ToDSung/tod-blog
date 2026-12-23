@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState } from 'react';
 import Typed from 'typed.js';
 
+const TITLE = 'This is Tod From Taiwan';
+
 const TYPED_OPTIONS = {
   typeSpeed: 50,
   showCursor: false,
@@ -22,7 +24,7 @@ const EntryContent = () => {
     }
 
     const options = {
-      strings: ['This is Tod From Taiwan'],
+      strings: [TITLE],
       onComplete: () => setIsTitleFinished(true),
       ...TYPED_OPTIONS,
     };
@@ -62,6 +64,7 @@ const EntryContent = () => {
       >
         <h1
           ref={titleElement}
+          aria-label={TITLE}
           className='mb-4 text-6xl text-primary sm:text-8xl'
         />
         <div ref={subtitleElement} className='text-2xl sm:text-3xl' />

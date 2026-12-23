@@ -14,7 +14,7 @@ Status: **not started**. The user has flagged that a backend may be adopted in t
 
 **B. Convert tod-blog to server mode** — remove `output: 'export'`, use Next.js route handlers / server actions.
 - Only worth it when backend functionality is tightly coupled to pages (e.g. personalized pages behind login).
-- List of costs (weak models take note — these will break in a chain reaction): the current static host can no longer be used, a Node deployment target is needed instead; the `next-sitemap` postbuild config needs changing; the `out/` directory disappears, and every script/CI assumption about it needs to be checked.
+- List of costs (weak models take note — these will break in a chain reaction): the current static host can no longer be used, a Node deployment target is needed instead; the `out/` directory disappears, and every script/CI assumption about it needs to be checked.
 
 **C. BaaS (Supabase / Firebase)** — when the requirement is only single-table-level, like "store survey form data" or "add comments," don't build it yourself.
 - Cost: external service dependency + key management (keys must never go into git; under static export, only an anon/public key can be used, protected by RLS).
