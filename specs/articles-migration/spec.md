@@ -1,6 +1,6 @@
 # Spec: articles 內容遷入 tod-blog
 
-Status: Approved（2026-12-23，尚未實作；packages/ui 的 Phase 3 已在 main，開工還要等 Phase 6 的配色修改合併）
+Status: Approved（2026-12-23，實作中）
 執行計畫：[plan.md](plan.md)
 
 ## 1. 目標與定位
@@ -154,6 +154,9 @@ google-console.md:13 指向更早的網域 tod-blog-wlunareve.vercel.app 的 seo
 | 網站 | next | 16.5.3 | 2026-12-23 實測安裝版本，output 是 export |
 | Markdown | @tod-workspace/ui 的 MarkdownRenderer | workspace | 內含 react-markdown ^10.1.0 與 remark-gfm ^4.0.1 |
 | frontmatter | vfile-matter | 5.0.1 | 2026-12-23 查 npm，新增的相依套件 |
+| frontmatter | vfile | 6.0.3 | vfile-matter 要傳入 VFile 物件，所以列為直接相依 |
+| 檢查腳本 | node-html-parser | 見 package.json | devDependency，check-articles.mjs 用它解析匯出的 HTML |
+| 檢查腳本 | marked | 見 package.json | devDependency，check-articles.mjs 用它取出來源的文字，與 MarkdownRenderer 的 parser 互相獨立 |
 | sitemap | Next.js 內建的 app/sitemap.ts | 隨 next | 取代 next-sitemap 4.2.3 |
 | 移除 | Docusaurus 相關套件 | ^3.10.2 | 隨 packages/articles 一起刪除 |
 
@@ -229,7 +232,7 @@ lib/articles.ts 是唯一讀取 content 的地方。列表頁、文章頁與 sit
 - FR1：/articles 列出 27 篇文章，開頭顯示 docs/README.md 的三段文字。
 - FR2：`/articles/<slug>` 顯示文章全文，標題、內文、圖片與程式碼都與原文一致，只有第 3 節的 C1 到 C9 除外。
 - FR3：每個文章頁有自己的 title、description、canonical、og:title、og:description、og:url、`og:type=article` 與 article:published_time。
-- FR4：正式站的 /sitemap.xml 列出 `/`、/cv、/articles 與 27 篇文章，共 30 個網址。/survey/react-live 與 /ui-showcase 是實驗頁，不列入。
+- FR4：正式站的 /sitemap.xml 列出 `/`、/cv、/articles 與 27 篇文章，共 30 個網址。/survey/react-live 是實驗頁，不列入。
 - FR5：舊站關閉後，repo 裡沒有 packages/articles，CI 與工具設定也不再引用它。
 - FR6：frontmatter 不符合第 5 節格式時，pnpm -F tod-blog build 失敗，錯誤訊息包含檔名與欄位名稱。
 - FR7：Navbar 的「文章清單」連到 /articles，全站不再有指向 tod-blog-docusaurus.vercel.app 的連結。
@@ -238,13 +241,13 @@ lib/articles.ts 是唯一讀取 content 的地方。列表頁、文章頁與 sit
 
 - NFR1：文章頁不執行 JavaScript 也能讀到全文。
 - NFR2：內文在淺色與深色主題的對比都不低於 4.5:1。
-- NFR3：頁面語言標示為 zh-Hant-TW，因為現在的 `<html lang='en'>` 與內容不符。
+- NFR3：頁面語言標示為 zh-Hant-TW，因為 `<html lang='en'>` 與內容不符。瀏覽器會依語言挑選系統的繁體中文字型，所以首頁與履歷頁的中文字型與標點位置也會改變。
 - NFR4：匯出檔不包含內容檔裡的 HTML 註解文字。
 - NFR5：文章內文與程式碼不使用 Caveat 字型，靠左對齊，內文連結有底線。
 
 ## 7. 驗收標準
 
-第 1 到 4 條由 packages/tod-blog/scripts/check-articles.mjs 檢查。執行方式是先跑 pnpm -F tod-blog build，再跑 node packages/tod-blog/scripts/check-articles.mjs，任何一條不符就以非 0 結束。檢查「內文」時，只看 MarkdownRenderer 輸出的段落、清單、標題與引言，不看程式碼區塊、script 與 Suspense 用的隱藏 div，因為程式碼裡本來就有 `/**` 這類文字。
+第 1 到 4 條由 packages/tod-blog/scripts/check-articles.mjs 檢查。執行方式是先跑 pnpm -F tod-blog build，再跑 node packages/tod-blog/scripts/check-articles.mjs，任何一條不符就以非 0 結束。腳本從 content 推算應有的文章、圖片與 sitemap 網址，所以之後新增文章不必改腳本；27 篇與 41 張這兩個固定數字由 compare-articles.mjs 檢查。檢查「內文」時，只看 MarkdownRenderer 輸出的段落、清單、標題與引言，不看程式碼區塊、script 與 Suspense 用的隱藏 div，因為程式碼裡本來就有 `/**` 這類文字。
 
 1. out/articles 底下剛好有第 3 節表格的 27 個 html 檔。out/articles.html 剛好一個 h1，連到每一篇，分組與排序符合第 5 節，並含有 articles-intro.md 的三段文字。預期順序由檢查腳本自己從 frontmatter 計算，不使用 lib/articles.ts 的結果。
 2. 每個文章頁符合以下各項：
@@ -253,6 +256,7 @@ lib/articles.ts 是唯一讀取 content 的地方。列表頁、文章頁與 sit
    - 每個 src 是 /article-images/ 的圖片都存在於 out，全部文章合計 41 張。
    - 不含 i.imgur.com、tod-blog-docusaurus.vercel.app 與 tod-blog-wlunareve.vercel.app。
    - 內文沒有殘留的 `**`。
+   - 去掉空白後，頁面文字與來源的全文完全相同，每個程式碼區塊逐行相同，只有 HTML 註解可以不出現。來源有註解以外的原始 HTML 時失敗，因為 MarkdownRenderer 會略過它。
    - 有 FR3 列出的全部 metadata，canonical 是 `https://tod-blog.vercel.app/articles/<slug>`。
 3. out/sitemap.xml 剛好有 FR4 的 30 個網址。
 4. content 裡 HTML 註解的每一行非空白文字，在 out 的 html 與 txt 檔都搜尋不到。要逐行搜尋，並先還原 HTML 與 JSON 的跳脫字元，因為跨行的註解在 RSC 資料裡會變成帶 `\n` 的一行。
