@@ -6,7 +6,7 @@ const Content = () => {
   return (
     <div
       id='cv-content'
-      className='mx-0 w-full gap-4 overflow-y-auto rounded bg-slate-800 px-4 pt-2 md:px-4'
+      className='mx-0 w-full gap-4 overflow-y-auto rounded bg-card px-4 pt-2 text-card-foreground md:px-4'
     >
       <section className='mb-2 flex flex-col'>
         <Typography variant='h3'>Profile</Typography>

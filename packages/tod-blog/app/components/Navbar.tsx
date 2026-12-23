@@ -26,7 +26,7 @@ const Navbar = () => (
     title='ToD'
     tabs={TABS}
     socialMedias={SOCIAL_MEDIAS}
-    className='border-default-border bg-default-canvas'
+    className='bg-background'
   />
 );
 

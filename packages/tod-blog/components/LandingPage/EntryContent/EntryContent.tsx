@@ -62,7 +62,7 @@ const EntryContent = () => {
       >
         <h1
           ref={titleElement}
-          className='mb-4 text-6xl text-amber-200 sm:text-8xl'
+          className='mb-4 text-6xl text-primary sm:text-8xl'
         />
         <div ref={subtitleElement} className='text-2xl sm:text-3xl' />
       </div>
