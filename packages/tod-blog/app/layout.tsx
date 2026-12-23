@@ -40,7 +40,7 @@ const RootLayout = ({ children }: RootLayoutProps) => {
         <ThemeProvider>
           <main
             id='app'
-            className='bg-default-canvas text-default-text flex min-h-screen justify-center px-2 text-justify'
+            className='flex min-h-screen justify-center px-2 text-justify'
           >
             <Navbar />
             <div className='relative mt-[3.2rem] flex w-full justify-center sm:w-[80vw]'>
