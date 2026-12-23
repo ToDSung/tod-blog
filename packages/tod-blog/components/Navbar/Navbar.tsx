@@ -1,3 +1,4 @@
+import ThemeToggle from '@tod-workspace/ui/theme/ThemeToggle';
 import Link from 'next/link';
 
 import type { IconType } from 'react-icons/lib';
@@ -42,7 +43,7 @@ const IconSide = ({
   tabs: Tab[];
   socialMedias: IconLink[];
 }) => (
-  <div className='flex gap-4'>
+  <div className='flex items-center gap-4'>
     {tabs.map(({ link, icon: Icon }) => (
       <Link href={link} key={link}>
         <Icon className='block text-2xl sm:hidden' />
@@ -53,6 +54,7 @@ const IconSide = ({
         <Icon className='text-2xl' />
       </a>
     ))}
+    <ThemeToggle />
   </div>
 );
 
