@@ -1,6 +1,6 @@
 # Spec: `packages/ui` — 共用 UI Library（@tod-workspace/ui）
 
-Status: Phase 1（腳手架、跨套件接線、主題系統、測試地基、CI、元件規範）已完成並通過審查。Phase 2 的四批元件都已進場（`table`、`breadcrumb`、`pagination` 暫緩），並通過 2.R 審查；Tier 2 的 `TextField` 已提前完成。Phase 5 的五個 motion 元件已完成並通過 5.R 審查，動畫觀感待 owner 在 Storybook 確認。Phase 3 尚未開始。
+Status: Phase 1（腳手架、跨套件接線、主題系統、測試地基、CI、元件規範）已完成並通過審查。Phase 2 的四批元件都已進場（`table`、`breadcrumb`、`pagination` 暫緩），並通過 2.R 審查；Tier 2 的 `TextField` 已提前完成。Phase 5 的五個 motion 元件已完成並通過 5.R 審查，動畫觀感待 owner 在 Storybook 確認。Phase 3 的 Markdown 管線（`CopyButton`、`CodeBlock`、`Callout`、`MarkdownRenderer`）已完成並通過 3.R 審查，外觀待 owner 在 Storybook 確認。主線的下一步是 Phase 6。
 研究依據：[.agents/research/research-ui-stack.md](../../.agents/research/research-ui-stack.md)、[.agents/research/research-ui-tooling.md](../../.agents/research/research-ui-tooling.md)
 執行計畫：[plan.md](plan.md)
 
@@ -10,7 +10,7 @@ Status: Phase 1（腳手架、跨套件接線、主題系統、測試地基、CI
 
 長期方向（影響設計優先序）：
 
-1. **Docusaurus (`packages/articles`) 的內容將遷回 tod-blog** — 因此 `MarkdownRenderer` 不只是展示元件，而是未來內容遷移的基礎設施，必須完整支援中文內容與 articles 現有的 Markdown 慣例（GFM 表格、程式碼區塊、標題錨點）。
+1. **Docusaurus (`packages/articles`) 的內容將遷回 tod-blog** — 因此 `MarkdownRenderer` 不只是展示元件，而是未來內容遷移的基礎設施，必須完整支援中文內容、articles 現有的程式碼區塊與標題錨點，以及 GFM。
 2. 服務對象：**Next.js apps**（tod-blog 與未來新增的 app）。articles (Docusaurus) 不是消費者。
 3. **品質防線是自動化測試，不是人工 review** — 此專案的程式碼不會被逐行人工 review。因此每個元件的正確性必須由機器可跑的測試證明（render 與互動），review 只看驗收證據。這影響所有 Phase 的驗收設計（見 D11/D12）。
 
@@ -47,11 +47,12 @@ Status: Phase 1（腳手架、跨套件接線、主題系統、測試地基、CI
 | 動畫 | `motion` | ^12.42.2 | import 自 `motion/react`；client-only |
 | 動畫(CSS) | `tw-animate-css` | ^1.4.0 | 取代 tailwindcss-animate |
 | 展示 | `storybook` + `@storybook/react-vite` | 10.5.x | essentials/docs/interactions 已內建 core，勿另裝 |
-| Markdown | `react-markdown` | ^10.1.0 | 用 `MarkdownHooks`（支援 async plugin） |
+| Markdown | `react-markdown` | ^10.1.0 | 用同步的 `Markdown`，不用 `MarkdownHooks`（見 §9.1） |
 | Markdown | `remark-gfm` | ^4.0.1 | 表格/任務清單/刪除線/footnotes |
-| Markdown | `rehype-slug` + `rehype-autolink-headings` | latest | 標題錨點 |
-| 高亮 | `shiki` + `@shikijs/rehype` | shiki ^4.3.1；`@shikijs/rehype` 版本獨立，取與 shiki 同 major 的最新（安裝時以 registry 為準） | **必須用 fine-grained import**（`shiki/core` + JS engine + 個別語言/主題），否則 bundle 過大 |
-| 排版 | `@tailwindcss/typography` | ^0.5.20 | peerDeps 支援 v4；備選：shadcn `typeset`（實作時比較後擇一） |
+| Markdown | `rehype-slug` + `rehype-autolink-headings` | ^6.0.0 / ^7.1.0 | 標題錨點 |
+| Markdown | `hast-util-to-string` + `unist-util-visit` | ^3.0.1 / ^5.2.0 | 取程式碼與標題的純文字、改寫 GitHub alert |
+| 高亮 | `shiki` | ^4.8.2 | **必須用 fine-grained import**（`shiki/core` + JS engine + 個別語言/主題），否則 bundle 過大 |
+| 排版 | shadcn `typeset` | 無套件 | 原始碼放在 `src/styles/typeset.css`，與上游不同的地方在檔內標 `Local:` |
 | Icons | `lucide-react` | ^1.24.0 | CLI 4.13 nova preset 實際產出（實測回寫 2026-07-14；注意已進 1.x，非舊 0.x 系列） |
 | 主題 | `next-themes` | ^0.4.6 | attribute 模式掛 `data-theme` + class 模式掛 `.dark`；無 FOUC script；client-only |
 | 測試 | `vitest` + `jsdom` + `@testing-library/react` + `@testing-library/user-event` + `@testing-library/jest-dom` + `@testing-library/dom` | vitest ^4.1.10、jsdom ^30.0.1、RTL ^16.3.2、user-event ^14.6.7、jest-dom ^7.0.1、dom ^10.4.1（安裝實測 2026-09-03） | 元件測試主力；jest-dom 的 matcher 型別靠 `src/vitest.d.ts` 讓 `tsc` 認得 |
@@ -73,10 +74,10 @@ packages/ui/                        # @tod-workspace/ui
 ├── vitest.setup.browser.ts         # jest-dom matchers + globals.css
 └── src/
     ├── components/                 # shadcn primitives，一元件一資料夾（Button/Button.tsx + Button.test.tsx + Button.stories.tsx + index.ts，見 D13）；複合元件的子元件巢狀在家族資料夾底下（DropdownMenu/DropdownMenuItem/）
-    ├── composed/                   # 自組元件（markdown/、auth/、code-block…）
+    ├── composed/                   # 自組元件（TextField、CodeBlock、MarkdownRenderer…）
     ├── motion/                     # motion 展示元件（MotionDialog…）
     ├── theme/                      # ThemeProvider（next-themes 薄包裝）、ThemeToggle
-    ├── styles/                     # globals.css（token 層，見下）+ theme-tokens.browser.test.tsx
+    ├── styles/                     # globals.css（token 層，見下）+ typeset.css（內文樣式）+ theme-tokens.browser.test.tsx
     └── vitest.d.ts                  # 只為 tsc 註冊 jest-dom matcher 型別
 ```
 
@@ -163,12 +164,22 @@ Overlay 類：`dialog` `sheet` `popover` `tooltip` `dropdown-menu` `alert-dialog
 | 元件 | 組裝方式 | 難度 |
 | --- | --- | --- |
 | `TextField` | Field + FieldLabel + Input + FieldDescription + FieldError；以 `useId` 自動接上 `htmlFor`、`aria-describedby`、`aria-invalid`，對外只給 `label`、`description`、`error`；`error` 出現時取代 `description`，輸入框下方固定保留一行高度，避免錯誤出現或消失時版面跳動 | 低 |
-| `CopyButton` | Button + `navigator.clipboard` + 成功狀態回饋 | 中 |
+| `CopyButton` | IconButton + `navigator.clipboard` + 成功狀態回饋 | 中 |
 | `CodeBlock` | Shiki（fine-grained）輸出 + CopyButton + 語言標籤 | 高 |
 | `Callout` | Alert 為基底，info/warning/danger/tip variants | 中 |
-| `MarkdownRenderer` | `MarkdownHooks` + remark-gfm + rehype-slug/autolink + `@shikijs/rehype` + prose 樣式 + 元件映射（code→CodeBlock、blockquote→Callout 語法擴充） | **高（本專案核心）** |
+| `MarkdownRenderer` | `Markdown` + remark-gfm + rehype-slug/autolink + `typeset` 樣式 + 元件映射（code→CodeBlock、GitHub alert→Callout） | **高（本專案核心）** |
 | `ThemeProvider` | next-themes 薄包裝（attribute=`data-theme` + class=`.dark` 雙軌設定收斂於此） | 中 |
 | `ThemeToggle` | DropdownMenu 裡兩組 RadioItem：切 theme 與 light/dark/system | 中 |
+
+`CopyButton` 的內容由 `value` 傳入。寫入剪貼簿成功後，圖示換成勾號、可及名稱換成 `Copied`，2 秒後還原；期間再按一次會重新計時。寫入失敗或頁面沒有剪貼簿權限時維持原樣，避免看起來像成功。
+
+`CodeBlock` 收 `code` 與 `language`。支援的語言是 ts、tsx、js、jsx、css、scss、html、json、bash、python 與它們的常用別名，比對時不分大小寫，標籤照作者寫的原文顯示。每種語言的 grammar 與兩個主題各自動態載入，用到才下載；shiki 的核心與 JavaScript 引擎固定匯入，用到 `CodeBlock` 的頁面都會下載，gzip 後約 62 KB（esbuild 實測 2026-12-23）；載入前、語言不在清單內、載入失敗，三種情況都顯示純文字。配色是 `github-light-default` 與 `github-dark-default`，兩組顏色寫成每個 token 的 CSS 變數，切換亮暗不必重新上色。上色的部分是只給內部用的 `HighlightedCode`，獨立成元件是因為 `<Suspense>` 只接得住子元件的等待；它不從 `index.ts` 轉出。每種語言各一個 story，讓 owner 檢視配色。
+
+`Callout` 以 `Alert` 為底，`role` 預設 `note`，`title` 必填，`variant` 是 `info`、`tip`、`warning`、`danger`，預設 `info`。標題與圖示用 variant 的顏色，內文用 `text-foreground`，底色是同色的 10%。前三個 variant 各有自己的 token（`--info`、`--tip`、`--warning`），`danger` 用 `--destructive`。內文裡的清單、表格與行內程式碼由 `Callout` 自己定樣式，因為 `typeset` 不作用在它裡面。
+
+`MarkdownRenderer` 的 `children` 是 Markdown 字串。Markdown 裡的 HTML 標籤一律略過：行內標籤之間的文字保留；獨立成塊的 HTML 連同內容都不顯示，但區塊裡用空行隔開的段落仍是 Markdown，會照常顯示。`> [!NOTE]`、`> [!TIP]`、`> [!IMPORTANT]`、`> [!WARNING]`、`> [!CAUTION]` 轉成 `Callout`，其中 `IMPORTANT` 用 `info`，`CAUTION` 用 `danger`。標題後面有一個 `#` 錨點，滑鼠移上去或鍵盤聚焦時才出現，自動產生的註腳標題沒有錨點。程式碼區塊的語言取 `=` 之前的部分，因為 HackMD 用 `js=` 表示要顯示行號。表格放在可水平捲動的外框裡，內文儲存格最寬 `20em`，超過就換行，表頭不換行。帶 `data-slot` 的元件只從 `typeset` 得到上方間距，其餘樣式不受影響。取代原生元素的三個子元件是 `MarkdownBlockquote`、`MarkdownPre`、`MarkdownTable`，各自一個資料夾，只給內部用，不從 `index.ts` 轉出。除了 `Default`，另有 `Article` 與 `Tables` 兩個 story，因為 `children` 是它唯一的輸入，實際文章與長表格要靠內容才看得到。
+
+呼叫端要先拿掉 front matter，否則它會被當成內文顯示。同一頁只放一個 `MarkdownRenderer`：標題與註腳的 `id` 只在單一份 Markdown 裡不重複。
 
 （Auth 相關元件 — PasswordInput / LoginForm / RegisterForm / OtpForm / AuthCard — 依 D8 取消，見 §9。）
 
@@ -196,7 +207,7 @@ motion 家族的 spring 一律是 `bounce: 0.2`、`duration: 0.35`（指示條�
 
 ## 6. 功能需求
 
-- **FR1 Markdown**：給任意 Markdown 字串（含中文），client-side 渲染出 GFM 完整結果；程式碼區塊有 Shiki 高亮（載入中顯示 fallback）與複製按鈕；標題自動 id + 錨點連結；不使用 `dangerouslySetInnerHTML` 注入未消毒 HTML。
+- **FR1 Markdown**：給任意 Markdown 字串（含中文），client-side 渲染出 GFM 完整結果；程式碼區塊有 Shiki 高亮（載入中顯示純文字）與複製按鈕；標題自動 id + 錨點連結；靜態匯出的 HTML 就包含全文；不使用 `dangerouslySetInnerHTML`，Markdown 裡的 HTML 標籤不輸出。
 - **FR2 Storybook**：Storybook 是元件的展示目錄，讓 owner 逐一檢視每個元件；每個元件一份 story，至少含一個 `Default`，有 variant 或狀態的再各補一個，展示範圍限於該元件自己的 props，不硬湊跟別的元件的組合；沒有畫面的 provider 類元件不寫；story 不含 play function 與測試斷言；`storybook build` 可產出靜態站供 owner 驗收。
 - **FR3 消費驗證**：tod-blog 建立 `/ui-showcase` 頁（或等值展示頁）實際 import 使用，`pnpm -F tod-blog build` 通過即為整合驗證。
 - **FR4 主題切換**：ui 匯出 `ThemeProvider`/`ThemeToggle`；切換 `data-theme` 後所有元件的顏色 token 即時生效（無需 re-render hack）；任一主題皆支援亮/暗；static export 下無 FOUC（next-themes 注入 script）；Storybook toolbar 可獨立切換 theme 與 mode，所有 story 在 theme × mode 矩陣下皆可渲染。
@@ -238,8 +249,9 @@ motion 家族的 spring 一律是 `bounce: 0.2`、`duration: 0.35`（指示條�
 - Storybook play function 與 `@storybook/addon-vitest` 的「story 即測試」：斷言改由 vitest + Testing Library 承擔（D11），兩者已從 story 與相依中移除。
 - `@storybook/addon-a11y` 的自動化 a11y 檢查：本階段不做，addon 已解除安裝。
 - motion 的 `LazyMotion` 加 `m` 元件：`MotionTabs` 的 `layoutId` 需要 `domMax`，而 `m` 加 `domMax` 與直接用 `motion.*` 一樣大（48.4 kB 對 48.3 kB），只有不含 layout 動畫的 `domAnimation` 降到 33.6 kB（Vite library build、minify 後 gzip、React 外部化，實測 2026-10-02）。代價是每個元件都要包 `LazyMotion`，或要求 app 自己掛一個；漏掛時 `m` 元件不報錯，只是不動。
+- `MarkdownHooks` 與 `@shikijs/rehype`：`MarkdownHooks` 在 effect 裡才產生內容，靜態匯出的 HTML 只會有 fallback，沒有文章內文。改用同步的 `Markdown`，上色交給 `CodeBlock`。
+- `@tailwindcss/typography`：`typeset` 直接讀本 repo 的主題 token，也會跳過帶 `data-slot` 的元件，不必另外防止內文樣式蓋到 `Callout` 與 `CodeBlock`。
 
 ## 10. 未決事項（實作時決定並回寫此文件）
 
-- `@tailwindcss/typography` vs shadcn `typeset`：Phase 3 實作 MarkdownRenderer 時兩者各出一個 story 比較後定案。
-- professional 主題的具體 token 值：graphite/slate 起點已於 Phase 1.4 落地（對照主題定名 **`ocean`**）；owner 目視簽核微調方向仍待 Phase 6。注意：`--destructive` 亮色已因 a11y 對比門檻（4.5:1，destructive button 的 /10 tint 底）壓到 `oklch(0.5 0.19 25)`，微調時勿回淺。同一門檻也決定了另外四個值：`--destructive` 暗色 `oklch(0.706 0.16 25)`、`ocean` 暗色 `oklch(0.75 0.18 25)`，微調時勿調暗；`ocean` 亮色的 `--primary` `oklch(0.543 0.15 240)`，微調時勿回淺；未選中的 tab 文字 `text-foreground/64`，微調時勿降低不透明度。四種主題組合下所有 story 的靜態文字都在 4.5:1 以上（實測 2026-12-22，停用控制項不計）；hover 態還沒達標，暗色的 destructive 按鈕約 3.7 到 4.2，`ocean` 亮色的 primary 按鈕約 3.3，留到 Phase 6 一起定。
+- professional 主題的具體 token 值：graphite/slate 起點已於 Phase 1.4 落地（對照主題定名 **`ocean`**）；owner 目視簽核微調方向仍待 Phase 6。注意：`--destructive` 亮色已因 a11y 對比門檻（4.5:1，destructive button 的 /10 tint 底）壓到 `oklch(0.5 0.19 25)`，微調時勿回淺。同一門檻也決定了另外四個值：`--destructive` 暗色 `oklch(0.706 0.16 25)`、`ocean` 暗色 `oklch(0.75 0.18 25)`，微調時勿調暗；`ocean` 亮色的 `--primary` `oklch(0.543 0.15 240)`，微調時勿回淺；未選中的 tab 文字 `text-foreground/64`，微調時勿降低不透明度。`--info`、`--tip`、`--warning` 也受同一門檻限制，微調時亮色勿調淺，暗色勿調暗。四種主題組合下所有 story 的靜態文字都在 4.5:1 以上（實測 2026-12-22，停用控制項不計）；hover 態還沒達標，暗色的 destructive 按鈕約 3.7 到 4.2，`ocean` 亮色的 primary 按鈕約 3.3，留到 Phase 6 一起定。
