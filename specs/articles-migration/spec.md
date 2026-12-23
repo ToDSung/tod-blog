@@ -1,0 +1,283 @@
+# Spec: articles 內容遷入 tod-blog
+
+Status: Approved（2026-12-23，尚未實作；packages/ui 的 Phase 3 已在 main，開工還要等 Phase 6 的配色修改合併）
+執行計畫：[plan.md](plan.md)
+
+## 1. 目標與定位
+
+把 packages/articles 的文章搬進 packages/tod-blog，讓讀者在同一個網站看到首頁、履歷與文章，之後只維護一套 Next.js 靜態站。
+
+目前文章在 Docusaurus 站 `https://tod-blog-docusaurus.vercel.app/`，主站 `https://tod-blog.vercel.app/` 的導覽列以外部連結指過去（packages/tod-blog/app/components/Navbar.tsx:10）。兩個站的外觀、導覽與 SEO 設定各自獨立。
+
+三件事影響設計優先序：
+
+- 文章搬完後關閉舊站，舊網址不轉址。新站不必為了相容舊網址而保留舊的路徑或設定。
+- 文章內容要逐字保留。這次只改語法與連結，不改寫文章。
+- 正確性由機器檢查。與 packages/ui 相同，這個 repo 的程式碼不做逐行人工審查，見 specs/ui-library/spec.md 第 1 節。
+
+## 2. Decision Log
+
+| # | 決策 | 理由 |
+| --- | --- | --- |
+| D1 | 新網址一律是 `/articles/<slug>`，不含分類。slug 等於舊網址的最後一段，大小寫不變 | 分類寫在 frontmatter，日後改分類不會改變網址。27 個 slug 目前沒有重複 |
+| D2 | 舊網址不轉址，文章搬完後關閉舊站 | 舊站不再需要維護，Docusaurus 與它的 Vercel 專案可以整個移除。舊站 sitemap 裡的 42 個網址會失效，外部連結與搜尋結果不會帶讀者到新站 |
+| D3 | 27 篇文章全部搬。docs/README.md 不是文章，它的三段自我介紹放到 /articles 列表頁的開頭 | README.md 是舊站首頁，沒有 title，也沒有日期 |
+| D4 | 文章放在 packages/tod-blog/content/articles，檔名就是 slug，frontmatter 不寫 slug | 檔案系統保證 slug 不重複，也不會有檔名與 slug 不一致的情況 |
+| D5 | frontmatter 固定五個欄位：title、description、date、category、tags，全部必填。欄位缺少、型別錯誤或 category 不在清單內時，建置失敗並印出檔名 | 列表、SEO 與 sitemap 都依賴這些欄位。舊站允許缺漏，結果 8 篇沒有日期、6 篇的搜尋摘要只是一個小標題 |
+| D6 | 頁面用 title 產生唯一的 h1，內文不寫 H1。Navbar 的站名改成非標題元素 | 目前 28 個檔案中 16 個的內文有 H1、12 個沒有，css-guildline-and-stylelint 有 4 個；Navbar 也是 h1（components/Navbar/Navbar.tsx:24）。照原樣輸出時，每頁 h1 的數量從 1 到 5 不等 |
+| D7 | 不相容的語法在內容端改掉，不擴充 MarkdownRenderer | 會掉的標籤只有 `<b>` 8 對與 `<a name>` 18 個，集中在 4 篇。開放 raw HTML 需要多一個 parser 與 sanitizer，而且違反 specs/ui-library/spec.md 的 FR1 |
+| D8 | 41 張 imgur 圖片下載進 packages/tod-blog/public/article-images，以 slug 分資料夾 | 合計約 1.4 MB，最大一張 121 KB，放進 repo 的成本低，文章也不再依賴第三方圖床。不放在 public/articles，因為匯出時 Next.js 會在 out/articles 建立同名資料夾放 RSC 檔案 |
+| D9 | MarkdownRenderer 只在 server component 裡使用 | HTML 註解在這個條件下不會進入匯出檔。改由 client component 傳入字串時，原始 Markdown 會連同註解送到瀏覽器，2023-result 的註解裡有沒公開的段落 |
+| D10 | frontmatter 用 vfile-matter 解析 | 它以 yaml 2 解析，與 react-markdown 同屬 unified 生態。gray-matter 停在 4.0.3，依賴舊版 js-yaml |
+| D11 | sitemap 改用 app/sitemap.ts，移除 next-sitemap、它的設定檔與 postbuild | next-sitemap 在 out 產生之後才寫進 public，所以乾淨建置的 out 沒有 sitemap，正式站的 /sitemap.xml 是 404。兩者並存時還會互相覆蓋 |
+| D12 | 不做標籤頁，標籤只顯示在列表與文章頁 | 27 篇用一頁列表就能瀏覽。不做標籤頁，也就不必處理中文檔名與 sitemap 裡的中文網址 |
+| D13 | 沿用舊站的 Google Analytics ID G-XZM21RRKT4，用 next/script 掛在 app/articles/layout.tsx | 流量資料可以前後連續比較，直接進入首頁或履歷頁時不載入追蹤碼。next/script 是 Next.js 內建，不必新增套件 |
+| D14 | 關閉舊站後刪除整個 packages/articles | 舊站關閉後沒有任何東西使用它，同一份文章留兩份會各自被修改 |
+| D15 | 新站先上線並驗證，再關閉舊站、刪除 packages/articles，分成兩個 PR | 兩個站都從 main 部署（2026-12-23 查 GitHub deployments）。先關舊站會有一段時間讀不到文章 |
+| D16 | 文章區域在 app/articles/layout.tsx 設定自己的字型與靠左對齊，不沿用 root layout 的 Caveat 與 text-justify | 手寫字型與左右對齊會套到內文與程式碼。只改文章區域時，首頁與履歷頁的外觀不變 |
+
+## 3. 現況盤點
+
+以下數字在 2026-12-23 以腳本掃過全部 Markdown 檔取得，檔案清單與 `git ls-files 'blog/*.md' 'docs/*.md'` 一致，共 28 個。舊網址與線上 sitemap 比對，28 個全部相符。
+
+### 舊網址的產生規則
+
+- docs 的 routeBasePath 是 `/`（docusaurus.config.mjs:47），所以網址是 `/<資料夾>/<檔名或 slug>`。檔名開頭的數字會被去掉：docs/css/30-css-best-practice.md 的網址是 `/css/css-best-practice`。frontmatter 有寫 slug 時以 slug 為準。
+- blog 的網址是 `/blog/<slug>`，不含資料夾名稱。three-years.md 的 slug 自己寫了 experience/，所以網址是 `/blog/experience/three-years`。
+- sidebars.js 只設定自動產生側欄，不影響網址。
+- 線上 sitemap 有 42 個網址：28 個內容頁、4 個 blog 與標籤索引頁、10 個標籤頁。索引頁是 /blog、/blog/archive、/blog/tags、/tags。標籤頁是 /blog/tags/experience，以及 `/tags/` 底下的 bath、component、css、experience、frontend、心理學、情感、療癒、阿德勒。
+
+### 文章清單與新舊對照
+
+原始檔路徑省略 packages/articles/。日期欄標 git 的 8 篇，原本沒有 date，填的是檔案首次 commit 的日期。「修改」欄的代號見下一小節，C1 每篇都有，不重複列出。
+
+| 原始檔 | 舊網址 | 新網址 | category | date | 修改 |
+| --- | --- | --- | --- | --- | --- |
+| blog/experience/talk-to-myself.md | /blog/talk-to-myself | /articles/talk-to-myself | experience | 2023-08-09 | 無 |
+| blog/experience/three-years.md | /blog/experience/three-years | /articles/three-years | experience | 2022-08-21 | C2 C6 C8 |
+| blog/experience/workspace-and-interpersonal.md | /blog/workspace-and-interpersonal | /articles/workspace-and-interpersonal | experience | 2023-05-05 | 無 |
+| blog/memory/mother.md | /blog/mother | /articles/mother | memory | 2023-10-09 | 無 |
+| blog/murmur/2023-result.md | /blog/2023-result | /articles/2023-result | murmur | 2023-10-22 | 無 |
+| docs/bath-thinking/001-what-is-purpose-in-my-life.md | /bath-thinking/001-what-is-purpose-in-my-life | /articles/001-what-is-purpose-in-my-life | bath-thinking | 2022-03-27 | 無 |
+| docs/bath-thinking/002-plz-stop-tasking-salary.md | /bath-thinking/002-plz-stop-tasking-salary | /articles/002-plz-stop-tasking-salary | bath-thinking | 2022-09-12 | 無 |
+| docs/bath-thinking/003-do-not-eager-to-do-something.md | /bath-thinking/003-do-not-eager-to-do-something | /articles/003-do-not-eager-to-do-something | bath-thinking | 2023-02-11 | 無 |
+| docs/bath-thinking/004-avoid-complain.md | /bath-thinking/004-avoid-complain | /articles/004-avoid-complain | bath-thinking | 2023-03-05 | 無 |
+| docs/bath-thinking/005-age-and-ability.md | /bath-thinking/005-age-and-ability | /articles/005-age-and-ability | bath-thinking | 2023-03-13 | 無 |
+| docs/bath-thinking/006-what-is-the-target.md | /bath-thinking/006-what-is-the-target | /articles/006-what-is-the-target | bath-thinking | 2024-05-08 | 無 |
+| docs/books/adeler-in-life.md | /books/adeler-in-life | /articles/adeler-in-life | books | 2025-02-17 | C2 |
+| docs/books/the-season-of-blooming-youth.md | /books/the-season-of-blooming-youth | /articles/the-season-of-blooming-youth | books | 2025-03-23 | C2 |
+| docs/books/there-is-a-kind-of-work-called-life.md | /books/there-is-a-kind-of-work-called-life | /articles/there-is-a-kind-of-work-called-life | books | 2023-09-04（git） | C2 C4 |
+| docs/common/mental-model.md | /common/mental-model | /articles/mental-model | common | 2024-06-30 | C2 |
+| docs/common/scrum.md | /common/scrum | /articles/scrum | common | 2024-09-30 | C2 |
+| docs/common/web-developer-roadmap-2020.md | /common/web-developer-roadmap-2020 | /articles/web-developer-roadmap-2020 | common | 2021-01-01 | C2 C7 C9 |
+| docs/css/30-css-best-practice.md | /css/css-best-practice | /articles/css-best-practice | css | 2022-01-13（git） | C2 |
+| docs/css/css-guildline-and-stylelint.md | /css/css-guildline-and-stylelint | /articles/css-guildline-and-stylelint | css | 2022-01-13（git） | C2 C3 C5 |
+| docs/css/css-in-js-through-analysis.md | /css/css-in-js-through-analysis | /articles/css-in-js-through-analysis | css | 2022-01-13（git） | C2 C7 |
+| docs/experience/component-development.md | /experience/component-development | /articles/component-development | experience | 2024-01-31 | C2 |
+| docs/interview/interview-2022.md | /interview/interview-2022 | /articles/interview-2022 | interview | 2022-08-28 | C2 C6 C8 |
+| docs/interview/interview-2024.md | /interview/interview-2024 | /articles/interview-2024 | interview | 2024-09-24 | 無 |
+| docs/openSource/dayjs-01.md | /openSource/dayjs-01 | /articles/dayjs-01 | openSource | 2022-01-13（git） | C2 C4 C7 |
+| docs/openSource/lodash-IsEmpty.md | /openSource/lodash-IsEmpty | /articles/lodash-IsEmpty | openSource | 2022-05-24（git） | C2 C4 |
+| docs/seo/google-console.md | /seo/google-console | /articles/google-console | seo | 2022-04-29（git） | C2 C7 C8 |
+| docs/seo/seo-basic.md | /seo/seo-basic | /articles/seo-basic | seo | 2022-01-13（git） | C2 C9 |
+| docs/README.md | / | /articles 的開頭 | 無 | 無 | 只留內文三段 |
+
+舊網址欄用來核對文章是否都搬到，不是轉址表。其餘 14 個舊網址是 4 個索引頁與 10 個標籤頁，新站沒有對應的頁面。舊站另有 /blog/rss.xml 與 /blog/atom.xml，不在 sitemap 裡。
+
+### frontmatter 現況
+
+- title：27 篇都有，README.md 沒有。interview-2024.md 的 title 結尾多一個空白。
+- date：19 篇有，8 篇沒有。
+- tags：18 篇有，值共 9 種。
+- slug：14 篇有。
+- sidebar_position：只有 README.md 有。
+- description：沒有任何檔案有。舊站取內文第一段當摘要，因此 three-years、workspace-and-interpersonal、adeler-in-life、there-is-a-kind-of-work-called-life、dayjs-01、seo-basic 的摘要分別是「起源」「原文」「觀瞻」「觀瞻」「筆者小牢騷」「Origin」。
+
+### 內容修改清單
+
+除了下列修改，文章內容必須與原檔逐字相同。行號是 packages/articles 裡原始檔的行號。
+
+| 代號 | 修改 | 數量與位置 |
+| --- | --- | --- |
+| C1 | frontmatter 改寫成第 5 節的格式 | 27 篇 |
+| C2 | 刪除內文第一個 H1，標題改由 title 提供。three-years、interview-2022 與 books 三篇的 H1 與 title 用字不同，以 title 為準 | 16 篇各 1 行 |
+| C3 | 從第 19 行起，每個標題降一級 | css-guildline-and-stylelint.md 27 行 |
+| C4 | `<b>文字</b>` 改成 `**文字**` | 8 對：dayjs-01.md:37、38、39、56、143；lodash-IsEmpty.md:70、166；there-is-a-kind-of-work-called-life.md:16 |
+| C5 | 刪除 `<a name="…"></a>`，第 81 行的連結改成 `#oocss-和-bem` | css-guildline-and-stylelint.md 18 個標籤、1 個連結 |
+| C6 | 刪除 `<!--truncate-->` | 2 個：three-years.md:18、interview-2022.md:11 |
+| C7 | 圖片網址改成 `/article-images/<slug>/<原檔名>` | 41 張：web-developer-roadmap-2020 29、google-console 7、dayjs-01 4、css-in-js-through-analysis 1 |
+| C8 | 站內連結改成新網址 | 3 個：three-years.md:21、interview-2022.md:15、google-console.md:13 |
+| C9 | 修正原本就顯示錯誤的語法 | 3 處，修改後的文字見下方 |
+
+C9 修改後的文字：
+
+```text
+web-developer-roadmap-2020.md:28   語意化版本：<https://semver.org/lang/zh-TW/>，
+web-developer-roadmap-2020.md:128  樣板字面值 Template literals `` `${}` ``
+seo-basic.md:45                    ```html
+```
+
+第 28 行原本把全形逗號吃進連結，第 128 行的反引號不成對，htmlembedded 不是 CodeBlock 支援的語言。行首的縮排與清單符號不變。
+
+google-console.md:13 指向更早的網域 tod-blog-wlunareve.vercel.app 的 seo_basic，改指 /articles/seo-basic。
+
+其餘 7 個 HTML 註解原樣保留：web-developer-roadmap-2020.md 5 個、2023-result.md 2 個。依 D9，它們不會出現在匯出檔。
+
+28 個檔案都沒有 admonition、import、JSX 元件、mermaid、自訂標題 id、表格、註腳、任務清單與數學式。程式碼以外的大括號只出現在 lodash-IsEmpty.md:60 與 web-developer-roadmap-2020.md:128，舊站的 MDX 會把它們當成運算式而不顯示，MarkdownRenderer 會照原字顯示。
+
+### MarkdownRenderer 實測
+
+2026-12-23 在 commit f65f485 加上 Phase 3 未提交檔案的複本裡，用真的元件把 28 個檔案匯出成靜態頁，再與原始檔比對：
+
+- 可見文字、41 張圖片與 53 個程式碼區塊全部保留，內文沒有殘留的 `**`。
+- 行內 HTML 標籤會被移除，標籤之間的文字保留。獨立成塊的 HTML 會連同文字一起消失，例如 `<div>文字</div>` 輸出空字串。這 28 個檔案裡獨立成塊的 HTML 只有註解與空的 `<a name>`，所以目前沒有遺失文字。
+- css-guildline-and-stylelint.md:81 的 `#oocss-and-bem` 確實失效。它指向第 132 行的 `<a name>`，這個標籤被移除，而第 134 行標題的 id 是 oocss-和-bem。這是 28 個檔案裡唯一失效的頁內連結。
+- 169 個標題裡，h2 到 h6 的 150 個 id 與 Docusaurus 相同，內文的 H1 在 Docusaurus 沒有 id。C3 只改層級，不影響 id。
+- 「```javascript=」這類帶等號的語言標記會正確上色，不必修改。
+
+### tod-blog 現有版面的影響
+
+同一次實測裡，現有的版面有五個問題：
+
+- 系統設為淺色時，內文對比只有 1.07，幾乎看不見，因為頁面底色固定是深色，文字顏色卻跟著主題變。
+- 英數字套用手寫字型 Caveat。
+- 內文與程式碼都繼承 text-justify。
+- 點擊頁內連結後，標題會被 52px 高的固定 Navbar 蓋住。
+- styles/globals.css 的 `a { text-decoration: none }` 不在任何 layer 裡，會蓋掉內文連結的底線。
+
+第一項由 packages/ui 的 Phase 6 處理，本案的開工條件會檢查它是否已經修好。其餘四項由本案處理。
+
+## 4. 技術棧與版本
+
+| 用途 | 套件 | 版本 | 備註 |
+| --- | --- | --- | --- |
+| 網站 | next | 16.5.3 | 2026-12-23 實測安裝版本，output 是 export |
+| Markdown | @tod-workspace/ui 的 MarkdownRenderer | workspace | 內含 react-markdown ^10.1.0 與 remark-gfm ^4.0.1 |
+| frontmatter | vfile-matter | 5.0.1 | 2026-12-23 查 npm，新增的相依套件 |
+| sitemap | Next.js 內建的 app/sitemap.ts | 隨 next | 取代 next-sitemap 4.2.3 |
+| 移除 | Docusaurus 相關套件 | ^3.10.2 | 隨 packages/articles 一起刪除 |
+
+## 5. 架構
+
+### 目錄
+
+```text
+packages/tod-blog/
+├── app/
+│   ├── articles/
+│   │   ├── layout.tsx          # Google Analytics、字型與對齊
+│   │   ├── page.tsx            # 列表
+│   │   └── [slug]/page.tsx     # 文章
+│   └── sitemap.ts
+├── content/
+│   ├── articles-intro.md       # 列表頁開頭，來自 docs/README.md
+│   └── articles/<slug>.md      # 27 個檔案
+├── lib/articles.ts             # 讀檔、解析、驗證、排序
+├── public/article-images/<slug>/
+└── scripts/check-articles.mjs  # 檢查 out，CI 會執行
+```
+
+### frontmatter
+
+```yaml
+---
+title: 簡單閱讀 dayjs
+description: 內文第一段文字，最多 120 個字元
+date: '2022-01-13'
+category: openSource
+tags: []
+---
+```
+
+- description 由遷移腳本產生：取第一個不是標題、圖片、引言、清單或 HTML 註解的段落，去掉 Markdown 語法、把換行換成空格，再截到 120 個字元。例如 web-developer-roadmap-2020.md 要跳過第 8 行的註解，從第 10 行開始取。
+- title 沿用舊值，去掉前後空白。
+- date 是加引號的 YYYY-MM-DD 字串，讓 YAML parser 不會轉成日期物件。
+- category 只能是這 10 個值：bath-thinking、books、common、css、experience、interview、memory、murmur、openSource、seo。它們沿用現有資料夾名稱，blog 與 docs 的 experience 合併。
+- tags 沿用舊值，沒有標籤時寫空陣列。
+
+lib/articles.ts 是唯一讀取 content 的地方。列表頁、文章頁與 sitemap 都從它取得資料，不各自讀檔。
+
+### 靜態匯出的限制
+
+以下都在 2026-12-23 以 Next.js 16.5.3 實測：
+
+- `[slug]` 路由必須有 generateStaticParams，而且不能回傳空陣列，否則建置失敗。dynamicParams 不能設成 true。
+- app/sitemap.ts 必須寫 `export const dynamic = 'force-static'`，否則建置失敗。
+- 文章輸出成 `out/articles/<slug>.html`，列表輸出成 out/articles.html。
+- 每篇可以有自己的 generateMetadata，輸出包含 title、description、canonical 與 Open Graph。
+- next.config.js 的 redirects 不會套用，但建置只印警告，仍然成功。因此日後需要站內轉址時，不能用建置結果判斷是否有效。
+- 不執行 JavaScript 時，HTML 就有全文與程式碼。大部分程式碼的顏色由行內 script 換上。
+
+### 導覽
+
+- Navbar 的「文章清單」改成站內連結 /articles。
+- 列表頁依 category 分組，分組順序照 frontmatter 小節列出的順序，組內依日期由新到舊排列，同日期時依 slug 的字母順序。每篇顯示標題、日期、摘要與標籤。
+- 列表頁的 h1 是「文章清單」，與 Navbar 的連結文字相同。
+- 文章頁顯示標題、日期、分類、標籤，並有一個回到 /articles 的連結。
+- html 的 scroll-padding-top 大於 Navbar 高度，頁內連結跳轉後標題不會被蓋住。
+
+### 關閉舊站
+
+- 舊站與新站是兩個 Vercel 專案，都連到這個 repo。關閉舊站是在 Vercel 後台刪除 tod-blog-docusaurus 專案，由 owner 操作。
+- 新站上線到舊站關閉之間，同一篇文章會在兩個網域各有一份。新站的 canonical 指向自己，搜尋引擎可能暫時收錄兩份，所以兩個步驟之間不要拖長。
+- 舊文章的完整歷史留在 git，刪除 packages/articles 後仍可取回。
+
+## 6. 需求
+
+### 功能需求
+
+- FR1：/articles 列出 27 篇文章，開頭顯示 docs/README.md 的三段文字。
+- FR2：`/articles/<slug>` 顯示文章全文，標題、內文、圖片與程式碼都與原文一致，只有第 3 節的 C1 到 C9 除外。
+- FR3：每個文章頁有自己的 title、description、canonical、og:title、og:description、og:url、`og:type=article` 與 article:published_time。
+- FR4：正式站的 /sitemap.xml 列出 `/`、/cv、/articles 與 27 篇文章，共 30 個網址。/survey/react-live 與 /ui-showcase 是實驗頁，不列入。
+- FR5：舊站關閉後，repo 裡沒有 packages/articles，CI 與工具設定也不再引用它。
+- FR6：frontmatter 不符合第 5 節格式時，pnpm -F tod-blog build 失敗，錯誤訊息包含檔名與欄位名稱。
+- FR7：Navbar 的「文章清單」連到 /articles，全站不再有指向 tod-blog-docusaurus.vercel.app 的連結。
+
+### 非功能需求
+
+- NFR1：文章頁不執行 JavaScript 也能讀到全文。
+- NFR2：內文在淺色與深色主題的對比都不低於 4.5:1。
+- NFR3：頁面語言標示為 zh-Hant-TW，因為現在的 `<html lang='en'>` 與內容不符。
+- NFR4：匯出檔不包含內容檔裡的 HTML 註解文字。
+- NFR5：文章內文與程式碼不使用 Caveat 字型，靠左對齊，內文連結有底線。
+
+## 7. 驗收標準
+
+第 1 到 4 條由 packages/tod-blog/scripts/check-articles.mjs 檢查。執行方式是先跑 pnpm -F tod-blog build，再跑 node packages/tod-blog/scripts/check-articles.mjs，任何一條不符就以非 0 結束。檢查「內文」時，只看 MarkdownRenderer 輸出的段落、清單、標題與引言，不看程式碼區塊、script 與 Suspense 用的隱藏 div，因為程式碼裡本來就有 `/**` 這類文字。
+
+1. out/articles 底下剛好有第 3 節表格的 27 個 html 檔。out/articles.html 剛好一個 h1，連到每一篇，分組與排序符合第 5 節，並含有 articles-intro.md 的三段文字。預期順序由檢查腳本自己從 frontmatter 計算，不使用 lib/articles.ts 的結果。
+2. 每個文章頁符合以下各項：
+   - 剛好一個 h1，文字等於 title。
+   - 每個 `href="#…"` 都有對應的 id。
+   - 每個 src 是 /article-images/ 的圖片都存在於 out，全部文章合計 41 張。
+   - 不含 i.imgur.com、tod-blog-docusaurus.vercel.app 與 tod-blog-wlunareve.vercel.app。
+   - 內文沒有殘留的 `**`。
+   - 有 FR3 列出的全部 metadata，canonical 是 `https://tod-blog.vercel.app/articles/<slug>`。
+3. out/sitemap.xml 剛好有 FR4 的 30 個網址。
+4. content 裡 HTML 註解的每一行非空白文字，在 out 的 html 與 txt 檔都搜尋不到。要逐行搜尋，並先還原 HTML 與 JSON 的跳脫字元，因為跨行的註解在 RSC 資料裡會變成帶 `\n` 的一行。
+5. 內容比對腳本列出的內文差異全部屬於 C2 到 C9，每一類的數量等於第 3 節的數字。每篇的 title 等於原檔去掉前後空白後的值，tags 等於原檔，原檔沒有 tags 時是空陣列。每篇的 date 與 category 等於第 3 節的對照表，description 等於依第 5 節規則算出的值，articles-intro.md 等於 docs/README.md 的內文。
+6. 正式站：`curl -s -o /dev/null -w '%{http_code}' https://tod-blog.vercel.app/sitemap.xml` 輸出 200。
+7. 舊站：`curl -s -o /dev/null -w '%{http_code}' https://tod-blog-docusaurus.vercel.app/` 輸出 404，packages/articles 資料夾不存在。
+8. pnpm exec eslint . 沒有輸出，CI 全綠。
+9. 列表頁與文章頁的視覺由 owner 驗收。
+
+## 8. 範圍外
+
+- 側欄、上一篇與下一篇、文章目錄、閱讀時間、編輯連結與站內搜尋。舊站有前五項，由 Docusaurus 主題提供。
+- 舊網址轉址。日後要補時，舊網域必須重新掛到一個 Vercel 專案，再用 vercel.json 的 redirects 設定；對照表見第 3 節。
+- RSS 與 Atom。舊站的 /blog/rss.xml 與 /blog/atom.xml 會隨舊站關閉。
+- 從文章頁用站內連結換到 /cv 時，追蹤碼仍在頁面上，GA4 可能記錄這次換頁。本案不另外阻擋。
+- 圖片的 alt。41 張圖的 alt 現在全部空白，補寫需要逐張理解內容，屬於內容編輯。
+- 改寫文章、修正錯字，包含 slug 裡的 guildline。
+- 自訂網域。
+
+### 已評估不採用
+
+- 沿用舊路徑，文章直接放在網站 root：`[...slug]` 會與 /cv 等頁面共用第一層網址，新增頁面時要檢查是否與文章分類同名。
+- next-sitemap 改輸出到 out：實測會寫入索引檔，並蓋掉 app/sitemap.ts 的結果。
+- 在 next.config.js 寫 redirects 接住舊網址：靜態匯出不套用，而且舊網域屬於另一個部署，tod-blog 收不到那些請求。
+
+## 9. 未決事項
+
+- 8 篇補上的日期。其中 5 篇是 2022-01-13，很可能是整批匯入 repo 的日期，實際寫作時間會更早。owner 記得正確日期時，實作前改第 3 節的對照表。
