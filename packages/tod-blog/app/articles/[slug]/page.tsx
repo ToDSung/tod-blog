@@ -100,10 +100,10 @@ const ArticlePage = async ({ params }: ArticlePageProps) => {
                   {article.title}
                 </Link>
                 <time
-                  className='text-sm text-muted-foreground tabular-nums'
+                  className='text-sm text-muted-foreground shrink-0 tabular-nums'
                   dateTime={article.date}
                 >
-                  {article.date.slice(0, 4)}
+                  {article.date}
                 </time>
               </li>
             ))}
