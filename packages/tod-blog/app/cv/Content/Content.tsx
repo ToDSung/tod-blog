@@ -53,7 +53,7 @@ const Content = () => {
             '使用 D3.js 繪製各式氣象資訊圖表，提升資料視覺化效果。',
             '除了前端工作，亦使用 Node.js 維護氣象局 Open Data 前台網站，並擴充功能。',
             '導入 Vue I18n 提供網站多國語言功能，友善他國使用者體驗。',
-            '調整 webpack 參數，自主導入 Vite, ESlint, Stylelint, Jest，確保程式碼支援度、開發速度和品質。',
+            '調整 webpack 參數，自主導入 Vite, ESLint, Stylelint, Jest，確保程式碼支援度、開發速度和品質。',
             '工作兩年半間，於組內分享超過十篇技術討論，涵蓋語言深度細節、框架的語法糖、最佳實踐、單元測試、瀏覽器渲染、functional programming。',
             '輔以 Python, Django，能操作 Docker，了解 Compose 與 Swarm：與後端工程師的溝通相對快速、有效。',
           ]}
