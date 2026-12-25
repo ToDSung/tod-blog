@@ -11,10 +11,10 @@ export const generateMetadata = async () => {
   return {
     metadataBase: new URL('https://tod-blog.vercel.app'),
     title: "Tod's personal blog",
-    description: 'This is a personal blog created by tod sung from Taiwan',
+    description: 'This is a personal blog created by Tod Sung from Taiwan',
     openGraph: {
       title: "Tod's personal blog",
-      description: 'This is a personal blog created by tod sung from Taiwan',
+      description: 'This is a personal blog created by Tod Sung from Taiwan',
       type: 'website',
       emails: 'wlunareve@gmail.com',
       locale: 'zh-tw',

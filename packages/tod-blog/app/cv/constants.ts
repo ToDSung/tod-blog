@@ -22,7 +22,7 @@ export const FRONT_END_SKILLS = [
     },
   },
   {
-    name: 'CSS/Scss',
+    name: 'CSS/SCSS',
     icon: {
       component: FaCss3Alt,
       color: '#016CB4',

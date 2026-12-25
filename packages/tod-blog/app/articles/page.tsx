@@ -17,7 +17,7 @@ const TITLE = '文章清單';
 
 export const metadata = getListMetadata({
   title: TITLE,
-  description: 'Tod Sung 的個人筆記',
+  description: 'Tod Sung 的個人文章',
   path: '/articles',
 });
 
