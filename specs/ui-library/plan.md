@@ -11,7 +11,7 @@
 - 驗證底線：`pnpm exec eslint .` 乾淨、相關 build/測試通過、Storybook story 可渲染；Phase 1.4 之後一律加 `pnpm -F @tod-workspace/ui test` 全綠。
 - **測試紀律（spec D11）**：新增匯出元件的 commit 必同時帶 `<元件名>.test.tsx`（vitest + Testing Library）與 `<元件名>.stories.tsx`（至少一個 `Default`，只展示該元件自己的 props，不寫 play function）。委派 prompt 必須把「測試通過」寫進驗收，不接受「元件完成、測試待補」的回報。
 - 產碼 skills 已安裝供所有 agent 使用（2026-07-14）：`vercel-react-best-practices`、`vercel-composition-patterns`（React/Next 模式）、`shadcn`（官方，讀 components.json 注入專案 context）。委派實作任務時在 prompt 中提示 agent 觸發對應 skill。
-- 每個 Phase 的 .R 審查**必附迴歸快檢**：`pnpm -F @tod-workspace/leetcode test` 與 `pnpm -F articles build` 不退步 — 不要等到 Phase 6 才發現 root 層設定（tsconfig/eslint）壞了其他套件。
+- 每個 Phase 的 .R 審查**必附迴歸快檢**：`pnpm -F @tod-workspace/leetcode test`，以及 `pnpm -F tod-blog build` 後的 `node packages/tod-blog/scripts/check-articles.mjs` 不退步 — 不要等到 Phase 6 才發現 root 層設定（tsconfig/eslint）壞了其他套件。
 - commit 用 Conventional Commits，每個 Phase 至少一個 commit；不可 `--no-verify`。
 
 ## Phase 0 — 套件安全更新 ✅（2026-07-13 完成）
@@ -33,7 +33,7 @@
 | 1.2 | tod-blog 接線：transpilePackages、app 端 components.json、`@source` 接線、首個 Button import 進一個頁面 | `pnpm -F tod-blog build` 成功且頁面 HTML 含 button 樣式 |
 | 1.3 | Storybook 進駐 `packages/ui`：react-vite、preview 載入 globals.css、**`storybook:build` script**、Button story | `pnpm -F @tod-workspace/ui storybook:build` 成功；Button story 渲染；`pnpm exec eslint .` 乾淨（`.storybook/*.ts` 落在 carve-out 內） |
 | 1.4 | **主題系統 + 測試地基**（spec D9/D10/D11）：globals.css 依 spec §4.1 token 層結構建 `professional`（預設，tweakcn 中性 preset 起點）與對照主題 × 亮/暗；`ThemeProvider`/`ThemeToggle`（`src/theme/`）；Storybook globalTypes toolbar（theme + mode 兩個切換器，decorator 掛到 preview）；vitest 三個 project（unit/dom/browser）與 Testing Library 地基、**`test` script**；`ThemeToggle.test.tsx` 與 `theme-tokens.browser.test.tsx` | `pnpm -F @tod-workspace/ui test` 全綠；theme × mode 四種組合下 primary token 的 computed color 各不相同；vitest 版本相容結論回寫 spec §3/§10 |
-| 1.5 | **CI workflow**（spec D12）：`.github/workflows/ci.yml` — push/PR 觸發，跑 `pnpm exec eslint .`、ui typecheck、ui test（含 Playwright chromium 安裝）、`storybook:build`、`pnpm -F tod-blog build`、leetcode test、articles build；pnpm + Playwright 快取 | 分支上 CI 全綠；故意弄壞一個 story 驗證 CI 會紅（驗證閘門真的有牙齒後還原） |
+| 1.5 | **CI workflow**（spec D12）：`.github/workflows/ci.yml` — push/PR 觸發，跑 `pnpm exec eslint .`、ui typecheck、ui test（含 Playwright chromium 安裝）、`storybook:build`、`pnpm -F tod-blog build`、leetcode test；pnpm + Playwright 快取 | 分支上 CI 全綠；故意弄壞一個 story 驗證 CI 會紅（驗證閘門真的有牙齒後還原） |
 | 1.6 | **元件規範落地**（spec D13）：寫 `.agents/docs/ui-conventions.md` + AGENTS.md 路由列；`packages/ui/eslint.config.mjs` 加 `react/function-component-definition`；既有 Button/DropdownMenu/ThemeProvider/ThemeToggle 遷成資料夾結構並改 arrow + `export default`；package.json exports 改指 `*/index.ts` | `pnpm exec eslint .` 乾淨；ui typecheck 過；`pnpm -F @tod-workspace/ui test` 全綠；`pnpm -F tod-blog build` 成功 |
 | 1.R | 審查（新 context）：逐條驗收 1.1–1.6 | 每條附實跑證據 |
 
@@ -60,7 +60,6 @@
 - `CopyButton`、`CodeBlock`、`Callout`、`MarkdownRenderer` 都已進場，設計見 spec §5 Tier 2。
 - 3.R 驗證：ui 測試 403 個全過，leetcode 72/72，articles 與 tod-blog build 通過。Storybook 的 assets 共 3.4M，沒有 `onig` 或 `.wasm`。靜態匯出的測試頁不執行 JavaScript 也有全文與上色，hydration 沒有警告。
 - 只在 Chromium 驗過。複製成功的狀態沒有用螢幕閱讀器實測。
-- 遷移 `packages/articles` 時要處理：28 篇都有 front matter，要先拿掉；`css-guildline-and-stylelint.md` 的 `<a name>` 會被略過，頁內連結要改。
 - 外觀待 owner 在 Storybook 驗收。
 
 | # | 任務 | 驗收 |
@@ -69,7 +68,7 @@
 | 3.2 | `CodeBlock`：Shiki fine-grained（`shiki/core` + JS engine + 常用語言：ts/tsx/js/css/html/json/bash/python + 主題亮暗各一）+ CopyButton + 語言標籤（高） | story 含各語言範例；bundle 檢查（Git Bash）：`storybook:build` 後 `ls storybook-static/assets \| grep -i onig` 無結果（未拖入 WASM/Oniguruma），並記錄 `du -sh storybook-static/assets` 於報告 |
 | 3.3 | `Callout`：Alert 基底 4 variants（中） | story 含 4 variants；`Callout.test.tsx` 斷言每個 variant 的角色與樣式落點 |
 | 3.4 | `MarkdownRenderer`：`Markdown` + remark-gfm + rehype-slug/autolink + `typeset` 樣式 + code→CodeBlock、GitHub alert→Callout 映射（高） | `MarkdownRenderer.test.tsx` 對固定測試文件斷言：`<table>` 存在且列數正確、中文標題元素有 `id` 且錨點 `<a>` 存在、每個 code fence 交給 `CodeBlock` 且語言正確；上色與載入前的純文字由 `CodeBlock.test.tsx` 斷言；grep 確認 `src/composed` 沒有 `dangerouslySetInnerHTML` |
-| 3.5 | 遷移煙霧測試：取 `packages/articles/docs/openSource/dayjs-01.md` 原文餵入 MarkdownRenderer story，`blog/` 的文章沒有程式碼區塊 | 渲染無錯、錨點/表格/程式碼正確（為未來 Docusaurus 遷移鋪路） |
+| 3.5 | 真實文章的煙霧測試：取 dayjs-01 搬進 tod-blog 前的原文餵入 MarkdownRenderer story | 渲染無錯、錨點/表格/程式碼正確 |
 | 3.R | 審查（新 context）+ 實際 `pnpm -F tod-blog build` | 逐條附證據 |
 
 ## Phase 4 — 已取消（原 Auth 元件，spec D8）
@@ -98,10 +97,9 @@
 3. 全套驗證：spec §8 八條全跑，含 CI 綠。
 4. 收尾：`/code-review` 跑本分支；更新 AGENTS.md 路由表加入 specs/ 一行（**需 owner 同意**）。
 
-tod-blog 沒有元件展示頁，其他元件等功能需要時才匯入。以下兩類元件第一次用在 tod-blog 時，要先處理：
+tod-blog 沒有元件展示頁，其他元件等功能需要時才匯入。motion 元件第一次用在 tod-blog 時，要先在 root layout 掛 `MotionConfig reducedMotion='user'`（spec §5 Tier 3），並替 tod-blog 加上 motion 相依套件。
 
-- motion 元件：在 root layout 掛 `MotionConfig reducedMotion='user'`（spec §5 Tier 3），並替 tod-blog 加上 motion 相依套件。
-- `MarkdownRenderer`：`globals.css` 的 `a { text-decoration: none }` 不在任何 layer 裡，會蓋掉內文連結的底線；`app/layout.tsx` 的手寫字型與 `text-justify` 會套到內文與程式碼。
+`MarkdownRenderer` 已用在文章頁。root layout 的手寫字型會套到內文，`text-justify` 會套到內文與程式碼，所以在文章區域以外使用它時，要像 `app/articles/layout.tsx` 一樣另外設定字型與對齊。
 
 ## Phase D — 延後的 major 升級（獨立任務池，與主線解耦）
 

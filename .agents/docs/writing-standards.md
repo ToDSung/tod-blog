@@ -1,6 +1,6 @@
 # 文件寫作規範
 
-適用於 specs/、.agents/docs/、README.md、ARCHITECTURE.md 等 repo 內部文件，以及 agent 在對話中給 owner 的回覆。packages/articles/ 的 blog 文章、commit 訊息與 PR 說明另有慣例，不適用本檔。
+適用於 specs/、.agents/docs/、README.md、ARCHITECTURE.md 等 repo 內部文件，以及 agent 在對話中給 owner 的回覆。packages/tod-blog/content/ 的 blog 文章、commit 訊息與 PR 說明另有慣例，不適用本檔。
 
 基本原則照 .agents/skills/iso-24495-skill，它整理了 ISO 24495-1 的四原則與中文寫法。四原則是相關、找得到、看得懂、用得上。本檔不重複那些內容，只補充這個專案自己的規則。兩邊不一致時，以本檔為準。
 
