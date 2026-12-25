@@ -1,10 +1,11 @@
-import Badge from '@tod-workspace/ui/components/Badge';
 import MarkdownRenderer from '@tod-workspace/ui/composed/MarkdownRenderer';
 import Link from 'next/link';
+import { notFound } from 'next/navigation';
 
 import type { Metadata } from 'next';
 
-import { getArticle, getArticleGroups } from '@/lib/articles';
+import TagLink from '@/components/TagLink';
+import { getArticle, getArticleSections, getArticles } from '@/lib/articles';
 
 interface ArticlePageProps {
   params: Promise<{ slug: string }>;
@@ -13,9 +14,7 @@ interface ArticlePageProps {
 export const dynamicParams = false;
 
 export const generateStaticParams = () =>
-  getArticleGroups()
-    .flatMap(group => group.articles)
-    .map(({ slug }) => ({ slug }));
+  getArticles().map(({ slug }) => ({ slug }));
 
 export const generateMetadata = async ({
   params,
@@ -40,27 +39,37 @@ export const generateMetadata = async ({
 
 const ArticlePage = async ({ params }: ArticlePageProps) => {
   const { slug } = await params;
-  const { title, date, category, tags, content } = getArticle(slug);
+  const { title, date, tags, content } = getArticle(slug);
+  const section = getArticleSections().find(({ articles }) =>
+    articles.some(article => article.slug === slug)
+  );
+  if (!section) notFound();
+  const sectionPath = `/articles/${section.id}`;
 
   return (
     <>
       <Link
-        href='/articles'
-        className='text-sm text-muted-foreground hover:underline'
+        className='inline-block rounded-sm py-0.5 text-sm text-muted-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring'
+        href={sectionPath}
       >
-        ← 回文章清單
+        ← 回{section.title}
       </Link>
       <article className='mt-6'>
         <header className='mb-8 border-b pb-6'>
           <h1 className='text-3xl leading-tight font-bold'>{title}</h1>
-          <div className='mt-4 flex flex-wrap items-center gap-2 text-sm text-muted-foreground'>
-            <time dateTime={date}>{date}</time>
-            <Badge variant='outline'>{category}</Badge>
-            {tags.map(tag => (
-              <Badge key={tag} variant='secondary'>
-                {tag}
-              </Badge>
-            ))}
+          <div className='mt-4 flex flex-wrap items-center gap-x-4 gap-y-3'>
+            <time className='text-sm text-muted-foreground' dateTime={date}>
+              {date}
+            </time>
+            <ul className='flex flex-wrap gap-2'>
+              {tags.map(tag => (
+                <li key={tag.slug}>
+                  <TagLink href={`${sectionPath}?tag=${tag.slug}`}>
+                    {tag.name}
+                  </TagLink>
+                </li>
+              ))}
+            </ul>
           </div>
         </header>
         <MarkdownRenderer>{content}</MarkdownRenderer>

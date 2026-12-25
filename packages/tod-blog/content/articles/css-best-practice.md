@@ -2,8 +2,7 @@
 title: '30 個值得你嘗試的 CSS 最佳實踐節錄'
 description: '有能力看懂英文的人，建議左轉文章 30 CSS Best Practices for Beginners'
 date: '2022-01-13'
-category: css
-tags: ['Frontend', 'CSS']
+tags: ['CSS', '程式碼品質', '翻譯筆記']
 ---
 
 
