@@ -24,11 +24,11 @@ export const metadata = getListMetadata({
 const ArticlesPage = () => (
   <>
     <h1 className='text-4xl font-bold'>{TITLE}</h1>
-    <div className='mt-6 flex flex-col'>
-      <MarkdownRenderer className='order-last mt-12 border-t pt-10 md:order-none md:mt-0 md:border-t-0 md:pt-0'>
+    <div className='mt-6 flex flex-col md:mt-4'>
+      <MarkdownRenderer className='order-last mt-12 border-t pt-10 md:order-none md:mt-0 md:border-t-0 md:pt-0 md:[--typeset-flow:1em]'>
         {getArticlesIntro()}
       </MarkdownRenderer>
-      <div className='grid gap-6 md:mt-10 md:grid-cols-2'>
+      <div className='grid gap-6 md:mt-6 md:grid-cols-2'>
         {getArticleSections().map(({ id, title, articles }) => (
           <Card key={id} className='relative gap-5 py-6'>
             <CardHeader className='grid-cols-[1fr_auto] items-baseline px-6'>
