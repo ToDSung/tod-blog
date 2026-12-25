@@ -1,0 +1,78 @@
+{
+  "sections": [
+    {
+      "id": "reflections",
+      "title": "有感而發",
+      "showExcerpt": true,
+      "slugs": [
+        "001-what-is-purpose-in-my-life",
+        "002-plz-stop-tasking-salary",
+        "003-do-not-eager-to-do-something",
+        "004-avoid-complain",
+        "005-age-and-ability",
+        "006-what-is-the-target",
+        "there-is-a-kind-of-work-called-life",
+        "adeler-in-life",
+        "the-season-of-blooming-youth",
+        "three-years",
+        "workspace-and-interpersonal",
+        "interview-2022",
+        "interview-2024",
+        "back-to-work",
+        "ai-anxiety-2026",
+        "career-shift-2026",
+        "who-am-i-in-ai-era",
+        "talk-to-myself",
+        "want-or-need",
+        "second-adulthood",
+        "thirty-not-yet-established",
+        "people-who-left",
+        "thoughts-on-championship",
+        "fourth-starter-and-haters",
+        "mother",
+        "2023-result",
+        "2024-result",
+        "untitled-20260301"
+      ]
+    },
+    {
+      "id": "tech",
+      "title": "技術筆記",
+      "showExcerpt": false,
+      "slugs": [
+        "css-best-practice",
+        "css-guildline-and-stylelint",
+        "css-in-js-through-analysis",
+        "component-development",
+        "dayjs-01",
+        "lodash-IsEmpty",
+        "seo-basic",
+        "google-console",
+        "web-developer-roadmap-2020",
+        "mental-model",
+        "code-review",
+        "scrum"
+      ]
+    }
+  ],
+  "tags": [
+    { "slug": "css", "name": "CSS" },
+    { "slug": "component", "name": "元件" },
+    { "slug": "code-quality", "name": "程式碼品質" },
+    { "slug": "translated-notes", "name": "翻譯筆記" },
+    { "slug": "source-code", "name": "原始碼閱讀" },
+    { "slug": "seo", "name": "SEO" },
+    { "slug": "bath-thinking", "name": "洗澡隨筆" },
+    { "slug": "books", "name": "閱讀心得" },
+    { "slug": "watching-games", "name": "觀賽心得" },
+    { "slug": "ai", "name": "AI" },
+    { "slug": "career", "name": "職涯" },
+    { "slug": "interview", "name": "面試" },
+    { "slug": "teamwork", "name": "團隊合作" },
+    { "slug": "relationships", "name": "人際關係" },
+    { "slug": "self-reflection", "name": "自我對話" },
+    { "slug": "emotions", "name": "情緒" },
+    { "slug": "family", "name": "家人" },
+    { "slug": "year-in-review", "name": "年度回顧" }
+  ]
+}

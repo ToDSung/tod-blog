@@ -1,61 +1,65 @@
-import Badge from '@tod-workspace/ui/components/Badge';
+import Card, {
+  CardContent,
+  CardHeader,
+} from '@tod-workspace/ui/components/Card';
 import MarkdownRenderer from '@tod-workspace/ui/composed/MarkdownRenderer';
 import Link from 'next/link';
 
-import type { Metadata } from 'next';
-
-import { getArticleGroups, getArticlesIntro } from '@/lib/articles';
+import TagLink from '@/components/TagLink';
+import {
+  getArticleSections,
+  getArticleTags,
+  getArticlesIntro,
+} from '@/lib/articles';
+import { getListMetadata } from '@/lib/metadata';
 
 const TITLE = '文章清單';
-const DESCRIPTION = 'Tod Sung 的個人筆記';
-const URL_PATH = '/articles';
 
-export const metadata: Metadata = {
+export const metadata = getListMetadata({
   title: TITLE,
-  description: DESCRIPTION,
-  alternates: { canonical: URL_PATH },
-  openGraph: {
-    title: TITLE,
-    description: DESCRIPTION,
-    url: URL_PATH,
-    type: 'website',
-  },
-};
+  description: 'Tod Sung 的個人筆記',
+  path: '/articles',
+});
 
-const ArticlesPage = () => {
-  return (
-    <>
-      <h1 className='mb-6 text-3xl font-bold'>{TITLE}</h1>
-      <MarkdownRenderer>{getArticlesIntro()}</MarkdownRenderer>
-      {getArticleGroups().map(({ category, articles }) => (
-        <section key={category} className='mt-12'>
-          <h2 className='border-b pb-2 text-2xl font-semibold'>{category}</h2>
-          <ul className='divide-y'>
-            {articles.map(({ slug, title, date, description, tags }) => (
-              <li key={slug} className='flex flex-col gap-2 py-5'>
-                <h3 className='text-lg font-medium'>
-                  <Link href={`/articles/${slug}`} className='hover:underline'>
-                    {title}
-                  </Link>
-                </h3>
-                <p className='leading-relaxed text-muted-foreground'>
-                  {description}
-                </p>
-                <div className='flex flex-wrap items-center gap-2 text-sm text-muted-foreground'>
-                  <time dateTime={date}>{date}</time>
-                  {tags.map(tag => (
-                    <Badge key={tag} variant='secondary'>
-                      {tag}
-                    </Badge>
-                  ))}
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
-    </>
-  );
-};
+const ArticlesPage = () => (
+  <>
+    <h1 className='text-4xl font-bold'>{TITLE}</h1>
+    <div className='mt-6 flex flex-col'>
+      <MarkdownRenderer className='order-last mt-12 border-t pt-10 md:order-none md:mt-0 md:border-t-0 md:pt-0'>
+        {getArticlesIntro()}
+      </MarkdownRenderer>
+      <div className='grid gap-6 md:mt-10 md:grid-cols-2'>
+        {getArticleSections().map(({ id, title, articles }) => (
+          <Card key={id} className='relative gap-5 py-6'>
+            <CardHeader className='grid-cols-[1fr_auto] items-baseline px-6'>
+              <h2 className='text-2xl font-bold'>
+                <Link
+                  className='rounded-sm underline-offset-4 outline-none after:absolute after:inset-0 hover:underline focus-visible:ring-2 focus-visible:ring-ring'
+                  href={`/articles/${id}`}
+                >
+                  {title}
+                </Link>
+              </h2>
+              <span className='text-base text-muted-foreground'>
+                {articles.length} 篇
+              </span>
+            </CardHeader>
+            <CardContent className='px-6'>
+              <ul className='flex flex-wrap gap-2'>
+                {getArticleTags(articles).map(({ slug, name }) => (
+                  <li key={slug} className='relative'>
+                    <TagLink href={`/articles/${id}?tag=${slug}`}>
+                      {name}
+                    </TagLink>
+                  </li>
+                ))}
+              </ul>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+    </div>
+  </>
+);
 
 export default ArticlesPage;

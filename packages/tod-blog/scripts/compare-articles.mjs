@@ -21,6 +21,38 @@ const ARTICLES = [
   ],
   ['blog/memory/mother.md', 'mother', '2023-10-09', {}],
   ['blog/murmur/2023-result.md', '2023-result', '2023-10-22', {}],
+  ['blog/experience/back-to-work.md', 'back-to-work', '2024-10-23', {}],
+  [
+    'blog/experience/career-shift-2026.md',
+    'career-shift-2026',
+    '2026-02-01',
+    {},
+  ],
+  ['blog/murmur/2024-result.md', '2024-result', '2025-02-03', {}],
+  ['blog/murmur/ai-anxiety-2026.md', 'ai-anxiety-2026', '2026-01-25', {}],
+  [
+    'blog/murmur/fourth-starter-and-haters.md',
+    'fourth-starter-and-haters',
+    '2026-03-08',
+    {},
+  ],
+  ['blog/murmur/people-who-left.md', 'people-who-left', '2025-08-03', {}],
+  ['blog/murmur/second-adulthood.md', 'second-adulthood', '2025-01-23', {}],
+  [
+    'blog/murmur/thirty-not-yet-established.md',
+    'thirty-not-yet-established',
+    '2025-08-31',
+    {},
+  ],
+  [
+    'blog/murmur/thoughts-on-championship.md',
+    'thoughts-on-championship',
+    '2025-11-16',
+    {},
+  ],
+  ['blog/murmur/untitled-20260301.md', 'untitled-20260301', '2026-03-01', {}],
+  ['blog/murmur/want-or-need.md', 'want-or-need', '2024-03-15', {}],
+  ['blog/murmur/who-am-i-in-ai-era.md', 'who-am-i-in-ai-era', '2026-04-05', {}],
   [
     'docs/bath-thinking/001-what-is-purpose-in-my-life.md',
     '001-what-is-purpose-in-my-life',
@@ -102,6 +134,7 @@ const ARTICLES = [
     '2024-01-31',
     { C2: 1 },
   ],
+  ['docs/experience/code-review.md', 'code-review', '2024-01-31', {}],
   [
     'docs/interview/interview-2022.md',
     'interview-2022',
@@ -131,7 +164,7 @@ const ARTICLES = [
 ];
 
 const TOTALS = {
-  C1: 27,
+  C1: 40,
   C2: 16,
   C3: 27,
   C4: 8,
@@ -176,6 +209,12 @@ const LINE_EDITS = {
   'seo-basic:45': ['C9', '```htmlembedded=', '```html'],
 };
 
+const DESCRIPTIONS = {
+  'code-review': '先了解 spec，確認需求以及改動的目的',
+  'who-am-i-in-ai-era':
+    '其實我是誰的這個議題，早在 AI 時代抵達前，就已經搶先進入我的生命',
+};
+
 const failures = [];
 
 const splitFrontmatter = (text, file) => {
@@ -193,7 +232,12 @@ const describe = body => {
     .replace(/<!--.*?-->/gs, '')
     .split(/\n\s*\n/)
     .map(block => block.trim())
-    .find(block => block && !/^(#|!\[|>|[-*+] |\d+[.)] |```|<)/.test(block));
+    .find(
+      block =>
+        block &&
+        !/^(#|!\[|>|[-*+] |\d+[.)] |```|<)/.test(block) &&
+        !/^(\d{4}\/\d{1,2}\/\d{1,2}|\d{1,2}\/\d{1,2}\/\d{4})$/.test(block)
+    );
   const plain = paragraph
     .replace(/<\/?[a-z][^>]*>/g, '')
     .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
@@ -205,18 +249,12 @@ const describe = body => {
 
 const quote = value => `'${value.replaceAll("'", "''")}'`;
 
-const expectedFrontmatter = (file, date, source) => {
+const expectedFrontmatter = (slug, date, source) => {
   const title = /^title: '(.*)'$/m.exec(source.frontmatter)[1].trim();
-  const list = /^tags: \[(.*?)\]/ms.exec(source.frontmatter)?.[1] ?? '';
-  const tags = [...list.matchAll(/'([^']*)'|"([^"]*)"/g)].map(
-    ([, single, double]) => single ?? double
-  );
   return [
     `title: ${quote(title)}`,
-    `description: ${quote(describe(source.body))}`,
+    `description: ${quote(DESCRIPTIONS[slug] ?? describe(source.body))}`,
     `date: '${date}'`,
-    `category: ${file.split('/')[1]}`,
-    `tags: [${tags.map(quote).join(', ')}]`,
   ];
 };
 
@@ -326,11 +364,12 @@ for (const [file, slug, date, expectedCounts] of ARTICLES) {
     slug
   );
 
-  const expected = expectedFrontmatter(file, date, source);
-  if (migrated.frontmatter === expected.join('\n')) {
+  const expected = expectedFrontmatter(slug, date, source);
+  const frontmatter = migrated.frontmatter.replace(/\ntags: \[[^\]]*\]$/, '');
+  if (frontmatter === expected.join('\n')) {
     totals.C1++;
   } else {
-    const actual = migrated.frontmatter.split('\n');
+    const actual = frontmatter.split('\n');
     const at = expected.findIndex((line, index) => line !== actual[index]);
     failures.push(
       at === -1

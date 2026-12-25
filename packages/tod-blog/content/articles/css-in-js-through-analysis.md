@@ -2,8 +2,7 @@
 title: 'CSS in JS 全面解析文章筆記'
 description: '我之前的工作經驗，都是直接使用像是 mui 或是 vuetify 此類的元件為主的 UI 框架，比較少專注於 CSS 的刻畫，更遑論去利用 CSS in JS 的寫法去撰寫程式碼，讀過這篇文章，似乎對於 CSS 框架的選用有了更深的理解，如'
 date: '2022-01-13'
-category: css
-tags: ['Frontend', 'CSS']
+tags: ['CSS', '元件', '翻譯筆記']
 ---
 
 

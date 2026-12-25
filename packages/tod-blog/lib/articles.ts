@@ -4,38 +4,38 @@ import path from 'node:path';
 import { VFile } from 'vfile';
 import { matter } from 'vfile-matter';
 
+import articlesIndex from '@/content/articles-index.json';
+
 const CONTENT_DIR = path.join(process.cwd(), 'content');
 const ARTICLES_DIR = path.join(CONTENT_DIR, 'articles');
 
-const ARTICLE_CATEGORIES = [
-  'bath-thinking',
-  'books',
-  'common',
-  'css',
-  'experience',
-  'interview',
-  'memory',
-  'murmur',
-  'openSource',
-  'seo',
-] as const;
-
-export type ArticleCategory = (typeof ARTICLE_CATEGORIES)[number];
+export interface ArticleTag {
+  slug: string;
+  name: string;
+}
 
 export interface Article {
   slug: string;
   title: string;
   description: string;
   date: string;
-  category: ArticleCategory;
-  tags: string[];
+  tags: ArticleTag[];
   content: string;
 }
 
-export interface ArticleGroup {
-  category: ArticleCategory;
+export interface ArticleSection {
+  id: string;
+  title: string;
+  showExcerpt: boolean;
   articles: Article[];
 }
+
+interface ArticlesIndex {
+  sections: (Omit<ArticleSection, 'articles'> & { slugs: string[] })[];
+  tags: ArticleTag[];
+}
+
+const INDEX: ArticlesIndex = articlesIndex;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
@@ -46,6 +46,9 @@ const isCalendarDate = (value: string) => {
     !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value
   );
 };
+
+const findRepeated = (values: string[]) =>
+  values.filter((value, index) => values.indexOf(value) !== index);
 
 const parseFrontmatter = (
   fileName: string,
@@ -73,22 +76,35 @@ const parseFrontmatter = (
       : fail(field, 'a real day as a YYYY-MM-DD string');
   };
 
-  const readCategory = (field: string) =>
-    ARTICLE_CATEGORIES.find(category => category === fields[field]) ??
-    fail(field, `one of ${ARTICLE_CATEGORIES.join(', ')}`);
-
   const readTags = (field: string) => {
     const value = fields[field];
-    return Array.isArray(value) && value.every(tag => typeof tag === 'string')
-      ? value
-      : fail(field, 'an array of strings');
+    const names: string[] =
+      Array.isArray(value) &&
+      value.length > 0 &&
+      value.every(name => typeof name === 'string')
+        ? value
+        : fail(field, 'a non-empty array of strings');
+
+    const [repeated] = findRepeated(names);
+    if (repeated)
+      throw new Error(
+        `${fileName}: tag "${repeated}" is written more than once`
+      );
+
+    return names.map(name => {
+      const tag = INDEX.tags.find(entry => entry.name === name);
+      if (!tag)
+        throw new Error(
+          `${fileName}: tag "${name}" is not in articles-index.json`
+        );
+      return tag;
+    });
   };
 
   return {
     title: readText('title'),
     description: readText('description'),
     date: readDate('date'),
-    category: readCategory('category'),
     tags: readTags('tags'),
   };
 };
@@ -112,22 +128,60 @@ export const getArticle = (slug: string): Article => {
   };
 };
 
-const compareText = (a: string, b: string) => {
-  if (a === b) return 0;
-  return a < b ? -1 : 1;
-};
-
-export const getArticleGroups = (): ArticleGroup[] => {
-  const articles = readdirSync(ARTICLES_DIR)
+const checkIndex = () => {
+  const listed = INDEX.sections.flatMap(({ slugs }) => slugs);
+  const sectionIds = INDEX.sections.map(({ id }) => id);
+  const files = readdirSync(ARTICLES_DIR)
     .filter(fileName => fileName.endsWith('.md'))
-    .map(fileName => getArticle(path.basename(fileName, '.md')))
-    .sort((a, b) => compareText(b.date, a.date) || compareText(a.slug, b.slug));
+    .map(fileName => path.basename(fileName, '.md'));
 
-  return ARTICLE_CATEGORIES.map(category => ({
-    category,
-    articles: articles.filter(article => article.category === category),
-  })).filter(group => group.articles.length > 0);
+  const problems = [
+    ...files
+      .filter(slug => sectionIds.includes(slug))
+      .map(slug => `"${slug}" is a section, so no article can use it as slug`),
+    ...files
+      .filter(slug => !listed.includes(slug))
+      .map(slug => `"${slug}" is not listed`),
+    ...findRepeated(listed).map(slug => `"${slug}" is listed more than once`),
+    ...listed
+      .filter(slug => !files.includes(slug))
+      .map(slug => `"${slug}" has no file in content/articles`),
+    ...findRepeated(INDEX.tags.map(({ slug }) => slug)).map(
+      slug => `tag slug "${slug}" is used more than once`
+    ),
+    ...findRepeated(INDEX.tags.map(({ name }) => name)).map(
+      name => `tag name "${name}" is used more than once`
+    ),
+  ];
+  if (problems.length > 0)
+    throw new Error(`articles-index.json: ${problems.join(', ')}`);
 };
+
+export const getArticleTags = (articles: Article[]) =>
+  INDEX.tags.filter(tag => articles.some(({ tags }) => tags.includes(tag)));
+
+export const getArticleSections = (): ArticleSection[] => {
+  checkIndex();
+
+  const sections = INDEX.sections.map(({ slugs, ...section }) => ({
+    ...section,
+    articles: slugs
+      .map(getArticle)
+      .sort((a, b) => b.date.localeCompare(a.date)),
+  }));
+
+  const used = getArticleTags(sections.flatMap(({ articles }) => articles));
+  const unused = INDEX.tags.filter(tag => !used.includes(tag));
+  if (unused.length > 0)
+    throw new Error(
+      `articles-index.json: ${unused.map(({ name }) => `tag "${name}" has no articles`).join(', ')}`
+    );
+
+  return sections;
+};
+
+export const getArticles = () =>
+  getArticleSections().flatMap(({ articles }) => articles);
 
 export const getArticlesIntro = () =>
   readFileSync(path.join(CONTENT_DIR, 'articles-intro.md'), 'utf8');

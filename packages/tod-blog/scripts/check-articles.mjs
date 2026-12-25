@@ -11,19 +11,7 @@ const CONTENT = resolve(
 );
 const SITE = 'https://tod-blog.vercel.app';
 
-// see specs/articles-migration/spec.md §5 and §7
-const CATEGORIES = [
-  'bath-thinking',
-  'books',
-  'common',
-  'css',
-  'experience',
-  'interview',
-  'memory',
-  'murmur',
-  'openSource',
-  'seo',
-];
+// see specs/articles-migration/spec.md §7
 const FORBIDDEN_HOSTS = [
   'i.imgur.com',
   'tod-blog-docusaurus.vercel.app',
@@ -112,13 +100,42 @@ const checkSingleH1 = (file, page) => {
   return headings[0]?.text.trim();
 };
 
-const compareOrder = (a, b) =>
-  CATEGORIES.indexOf(a.category) - CATEGORIES.indexOf(b.category) ||
-  (a.date === b.date
-    ? Number(a.slug > b.slug) - Number(a.slug < b.slug)
-    : Number(a.date < b.date) - Number(a.date > b.date));
+const readIndex = articles => {
+  const file = 'articles-index.json';
+  const { sections, tags } = JSON.parse(
+    readFileSync(join(CONTENT, file), 'utf8')
+  );
+  const indexed = sections.flatMap(({ slugs }) => slugs);
+  for (const { slug, tags: names } of articles) {
+    if (!indexed.includes(slug)) fail(file, `${slug} is not listed`);
+    for (const name of names)
+      if (!tags.some(tag => tag.name === name))
+        fail(file, `tag ${name} of ${slug} is not in the tag table`);
+  }
+  return sections.map(({ id, title, slugs }) => {
+    const own = slugs
+      .map(slug => {
+        const article = articles.find(entry => entry.slug === slug);
+        return { slug, date: article?.date ?? '', names: article?.tags ?? [] };
+      })
+      .sort((a, b) => b.date.localeCompare(a.date));
+    const used = own.flatMap(({ names }) => names);
+    const linkTo = tag => `/articles/${id}?tag=${tag?.slug}`;
+    return {
+      id,
+      title,
+      articles: own.map(({ slug, names }) => ({
+        slug,
+        tagLinks: names.map(name =>
+          linkTo(tags.find(tag => tag.name === name))
+        ),
+      })),
+      tagLinks: tags.filter(({ name }) => used.includes(name)).map(linkTo),
+    };
+  });
+};
 
-const checkFiles = articles => {
+const checkFiles = (articles, sections) => {
   if (articles.length === 0) fail('content/articles', 'has no articles');
 
   const folder = join(OUT, 'articles');
@@ -127,15 +144,33 @@ const checkFiles = articles => {
         name.endsWith('.html')
       )
     : [];
-  const expected = articles.map(({ slug }) => `${slug}.html`);
+  const expected = [
+    ...articles.map(({ slug }) => slug),
+    ...sections.map(({ id }) => id),
+  ].map(name => `${name}.html`);
   for (const name of expected)
     if (!pages.includes(name)) fail(`out/articles/${name}`, 'missing');
   for (const name of pages)
     if (!expected.includes(name)) fail(`out/articles/${name}`, 'unexpected');
-  return articles.filter(({ slug }) => pages.includes(`${slug}.html`));
+  const isBuilt = name => pages.includes(`${name}.html`);
+  return {
+    articles: articles.filter(({ slug }) => isBuilt(slug)),
+    sections: sections.filter(({ id }) => isBuilt(id)),
+  };
 };
 
-const checkList = articles => {
+const checkLinks = (file, links, expected) => {
+  const actual = links.map(link => link.getAttribute('href'));
+  const length = Math.max(actual.length, expected.length);
+  for (let at = 0; at < length; at++)
+    if (actual[at] !== expected[at])
+      return fail(
+        file,
+        `link ${at + 1} is ${actual[at]}, expected ${expected[at]}`
+      );
+};
+
+const checkEntry = sections => {
   const file = 'out/articles.html';
   const path = join(OUT, 'articles.html');
   if (!existsSync(path)) return fail(file, 'missing');
@@ -143,28 +178,43 @@ const checkList = articles => {
   const page = parsePage(readFileSync(path, 'utf8'));
   checkSingleH1(file, page);
 
-  const links = page
-    .querySelectorAll('a')
-    .map(link => /^\/articles\/([^/#?]+)$/.exec(link.getAttribute('href'))?.[1])
-    .filter(Boolean);
-  const actual = [...new Set(links)];
-  const expected = articles.toSorted(compareOrder).map(({ slug }) => slug);
-  for (const slug of expected)
-    if (!actual.includes(slug)) fail(file, `no link to /articles/${slug}`);
-  for (const slug of actual)
-    if (!expected.includes(slug))
-      fail(file, `unexpected link to /articles/${slug}`);
-  const ordered = expected.filter(slug => actual.includes(slug));
-  const listed = actual.filter(slug => expected.includes(slug));
-  const at = ordered.findIndex((slug, index) => slug !== listed[index]);
-  if (at !== -1)
-    fail(
-      file,
-      `position ${at + 1} is ${listed[at]}, expected ${ordered[at]} by category, date and slug`
-    );
+  checkLinks(
+    file,
+    page.querySelectorAll('[data-slot="card"] a'),
+    sections.flatMap(({ id, tagLinks }) => [`/articles/${id}`, ...tagLinks])
+  );
 
   const intro = readFileSync(join(CONTENT, 'articles-intro.md'), 'utf8');
   checkContent(file, page, parseFragment(markdown.parse(intro)));
+};
+
+const checkSection = ({ id, title, articles, tagLinks }) => {
+  const file = `out/articles/${id}.html`;
+  const page = parsePage(
+    readFileSync(join(OUT, `articles/${id}.html`), 'utf8')
+  );
+
+  const heading = checkSingleH1(file, page);
+  if (heading !== title) fail(file, `h1 is "${heading}", expected "${title}"`);
+
+  const canonical = page
+    .querySelectorAll('link[rel="canonical"]')
+    .map(node => node.getAttribute('href'));
+  if (canonical.join() !== `${SITE}/articles/${id}`)
+    fail(file, `canonical is ${JSON.stringify(canonical)}`);
+
+  checkLinks(file, page.querySelectorAll('nav[aria-label="標籤"] a'), [
+    `/articles/${id}`,
+    ...tagLinks,
+  ]);
+  checkLinks(
+    file,
+    page.querySelectorAll('li:has(h2) a'),
+    articles.flatMap(article => [
+      `/articles/${article.slug}`,
+      ...article.tagLinks,
+    ])
+  );
 };
 
 const checkMetadata = (file, page, { slug, title, description, date }) => {
@@ -208,7 +258,7 @@ const checkMetadata = (file, page, { slug, title, description, date }) => {
 
 const isPng = path => readFileSync(path).subarray(0, 8).equals(PNG_SIGNATURE);
 
-const checkArticle = article => {
+const checkArticle = (article, sections) => {
   const file = `out/articles/${article.slug}.html`;
   const html = readFileSync(join(OUT, `articles/${article.slug}.html`), 'utf8');
   const page = parsePage(html);
@@ -216,6 +266,14 @@ const checkArticle = article => {
   const heading = checkSingleH1(file, page);
   if (heading !== article.title)
     fail(file, `h1 is "${heading}", expected "${article.title}"`);
+
+  checkLinks(
+    file,
+    page.querySelectorAll('article header a'),
+    sections
+      .flatMap(section => section.articles)
+      .find(({ slug }) => slug === article.slug)?.tagLinks ?? []
+  );
 
   const ids = new Set(page.querySelectorAll('[id]').map(node => node.id));
   for (const link of page.querySelectorAll('[href^="#"]')) {
@@ -257,7 +315,7 @@ const checkArticle = article => {
     );
 };
 
-const checkSitemap = articles => {
+const checkSitemap = (articles, sections) => {
   const file = 'out/sitemap.xml';
   const path = join(OUT, 'sitemap.xml');
   if (!existsSync(path)) return fail(file, 'missing');
@@ -269,6 +327,7 @@ const checkSitemap = articles => {
     `${SITE}/`,
     `${SITE}/cv`,
     `${SITE}/articles`,
+    ...sections.map(({ id }) => `${SITE}/articles/${id}`),
     ...articles.map(({ slug }) => `${SITE}/articles/${slug}`),
   ];
   if (actual.length !== expected.length)
@@ -322,10 +381,12 @@ const checkComments = articles => {
 
 if (existsSync(OUT)) {
   const articles = readdirSync(join(CONTENT, 'articles')).map(readArticle);
-  const built = checkFiles(articles);
-  checkList(articles);
-  built.forEach(checkArticle);
-  checkSitemap(articles);
+  const sections = readIndex(articles);
+  const built = checkFiles(articles, sections);
+  checkEntry(sections);
+  built.sections.forEach(checkSection);
+  built.articles.forEach(article => checkArticle(article, sections));
+  checkSitemap(articles, sections);
   checkComments(articles);
 } else {
   fail(OUT, 'not found, run pnpm -F tod-blog build first');

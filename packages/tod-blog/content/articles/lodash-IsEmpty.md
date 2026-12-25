@@ -2,8 +2,7 @@
 title: 'isEmpty 原始碼閱讀'
 description: '相信只要在職場有工作過一小段時間以後的前端工作者，一定或多或少都使用過 lodash 這個套件，而我自己與同事在 code base 中最常使用的 method 便是其中的 isEmpty，不過最近一段時間也發現這個 method 與我們所'
 date: '2022-05-24'
-category: openSource
-tags: []
+tags: ['原始碼閱讀']
 ---
 
 
