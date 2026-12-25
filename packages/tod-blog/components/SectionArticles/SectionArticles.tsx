@@ -10,7 +10,7 @@ import TagLink from '@/components/TagLink';
 
 interface SectionArticlesProps {
   // Everything passed here ships to the browser, and content holds private comments.
-  articles: Omit<Article, 'content'>[];
+  articles: Omit<Article, 'content' | 'related'>[];
   sectionId: string;
   sections: (Pick<ArticleSection, 'id' | 'title'> & { tags: ArticleTag[] })[];
   showExcerpt: boolean;

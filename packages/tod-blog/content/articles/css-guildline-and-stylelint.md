@@ -3,6 +3,7 @@ title: 'CSS style 指南，搭配 Stylelint 套件'
 description: '此文章用於與辦公室的同事分享，是我自行整理及簡單白話翻譯的筆記，為了尊重原作者亦或是需要更詳盡的內容，建議以連結內容為優先。文章內容主要是如何撰寫乾淨的 CSS 程式碼，也另外補充了 Stylelint 的安裝方式(for Vue)'
 date: '2022-01-13'
 tags: ['CSS', '程式碼品質', '翻譯筆記']
+related: ['css-best-practice', 'web-developer-roadmap-2020']
 ---
 
 

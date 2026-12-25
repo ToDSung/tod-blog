@@ -3,6 +3,7 @@ title: '2024 年末審核'
 description: '今年的一到六月我還在 Noodoe 工作，年初的三個月大部分都在進行 ui-library 的製作，手刻 UI component 的心得算是仍然不變，在 2025 年的趨勢中，最好的實踐方式我認為還是選擇 unstyled 的 compo'
 date: '2025-02-03'
 tags: ['年度回顧', '職涯', '自我對話']
+related: ['back-to-work', 'interview-2024', 'component-development', '2023-result']
 ---
 
 今年的一到六月我還在 Noodoe 工作，年初的三個月大部分都在進行 ui-library 的製作，手刻 UI component 的心得算是仍然不變，在 2025 年的趨勢中，最好的實踐方式我認為還是選擇 unstyled 的 component library 與設計團隊整合 design system 去達成公司內部前端資源的基礎設施，這部分應該會成為我在 TeamT5 重要的一個工作目標，四月到六月則是進行 Load Management 的 UI refinement，我記得那時花了很多時間在與設計及 PM 討論新的使用者操作動線，因為這種新的操作動線調整，能盡量的省去不必要的使用者操作檢查，我認為這算是對於未來在設計這種需要多步驟的功能，累積了一些額外的經驗，很開心 LoadManagement 成為了我在 Noodoe 重要的一個 milestone。

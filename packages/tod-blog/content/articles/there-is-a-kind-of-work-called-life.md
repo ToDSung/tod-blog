@@ -3,6 +3,7 @@ title: '<閱讀心得> 有一個工作，叫生活'
 description: '書中提到一個名詞 Ikigai：意思中帶有以下四個要素'
 date: '2023-09-04'
 tags: ['閱讀心得', '職涯', '自我對話']
+related: ['002-plz-stop-tasking-salary']
 ---
 
 

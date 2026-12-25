@@ -3,6 +3,7 @@ title: '三十未立'
 description: '「三十而立」不僅是指到三十歲要有事業基礎，更重要的是要在人格、志向、價值觀上獨立成熟，能夠自我承擔與自我定位。'
 date: '2025-08-31'
 tags: ['職涯', '人際關係', '自我對話']
+related: ['second-adulthood', '005-age-and-ability']
 ---
 
 

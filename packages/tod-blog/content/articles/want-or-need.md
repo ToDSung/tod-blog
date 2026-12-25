@@ -3,6 +3,7 @@ title: '想要還是需要'
 description: '看洛基二的影評時，超粒方解說了一段關於洛基起初想要別人的認可，最後則是了解到自己因為愛眾人，所以需要守護大家的信念，於是在劇中作出了他最後的決斷，這不禁讓我又陷入了反思。'
 date: '2024-03-15'
 tags: ['自我對話']
+related: ['2023-result', 'there-is-a-kind-of-work-called-life', '001-what-is-purpose-in-my-life']
 ---
 
 

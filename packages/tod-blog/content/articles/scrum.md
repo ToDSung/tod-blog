@@ -3,6 +3,7 @@ title: '快速上手 Scrum'
 description: '這是一篇寫給自己的 Scrum 筆記，以往待過的公司有產品開發流程不過都是自己的方式為主，我希望可以記錄一個標準版的 Scrum 流程，這樣與別人討論時才不會措手不及。'
 date: '2024-09-30'
 tags: ['團隊合作']
+related: ['code-review']
 ---
 
 

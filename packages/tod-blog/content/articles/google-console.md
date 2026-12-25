@@ -3,6 +3,7 @@ title: 'Vercel blog 如何才能被 Google 爬蟲偵測到'
 description: '撰寫技術文章是個相當務實的方法來提升技術能力，為了給自己最高的自由度，我選擇了利用 Next.js 及 Vercel 自架部落格，與實際工作不同，從功能的思考、介面的設計、技術的挑選、程式的實作，全部都要靠自己獨自完成，就讓我一一細數為了達'
 date: '2022-04-29'
 tags: ['SEO']
+related: ['seo-basic']
 ---
 
 

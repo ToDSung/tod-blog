@@ -3,6 +3,7 @@ title: 'Frontend Developer Roadmap (2020)'
 description: '此文章用於與辦公室的同事分享， 看英文沒有問題的朋友，可以直接左轉看原文，當然我也寫了很多我自己淺薄的知識與經驗。'
 date: '2021-01-01'
 tags: ['翻譯筆記']
+related: []
 ---
 
 

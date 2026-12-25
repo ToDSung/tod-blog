@@ -20,6 +20,7 @@ export interface Article {
   description: string;
   date: string;
   tags: ArticleTag[];
+  related: string[];
   content: string;
 }
 
@@ -101,11 +102,28 @@ const parseFrontmatter = (
     });
   };
 
+  const readRelated = (field: string) => {
+    const value = fields[field];
+    const slugs: string[] =
+      Array.isArray(value) && value.every(slug => typeof slug === 'string')
+        ? value
+        : fail(field, 'an array of article slugs, or [] when there are none');
+
+    const [repeated] = findRepeated(slugs);
+    if (repeated !== undefined)
+      throw new Error(
+        `${fileName}: related "${repeated}" is written more than once`
+      );
+
+    return slugs;
+  };
+
   return {
     title: readText('title'),
     description: readText('description'),
     date: readDate('date'),
     tags: readTags('tags'),
+    related: readRelated('related'),
   };
 };
 
@@ -157,6 +175,18 @@ const checkIndex = () => {
     throw new Error(`articles-index.json: ${problems.join(', ')}`);
 };
 
+const checkRelated = (articles: Article[]) => {
+  const problems = articles.flatMap(({ slug, related }) => [
+    ...related
+      .filter(entry => entry === slug)
+      .map(entry => `${slug}.md: related "${entry}" is the article itself`),
+    ...related
+      .filter(entry => !articles.some(article => article.slug === entry))
+      .map(entry => `${slug}.md: related "${entry}" has no article`),
+  ]);
+  if (problems.length > 0) throw new Error(problems.join(', '));
+};
+
 export const getArticleTags = (articles: Article[]) =>
   INDEX.tags.filter(tag => articles.some(({ tags }) => tags.includes(tag)));
 
@@ -170,7 +200,10 @@ export const getArticleSections = (): ArticleSection[] => {
       .sort((a, b) => b.date.localeCompare(a.date)),
   }));
 
-  const used = getArticleTags(sections.flatMap(({ articles }) => articles));
+  const all = sections.flatMap(({ articles }) => articles);
+  checkRelated(all);
+
+  const used = getArticleTags(all);
   const unused = INDEX.tags.filter(tag => !used.includes(tag));
   if (unused.length > 0)
     throw new Error(
@@ -182,6 +215,19 @@ export const getArticleSections = (): ArticleSection[] => {
 
 export const getArticles = () =>
   getArticleSections().flatMap(({ articles }) => articles);
+
+export const getRelatedArticles = (slug: string) => {
+  const articles = getArticles();
+  const listed = articles.find(article => article.slug === slug)?.related ?? [];
+
+  return articles
+    .filter(
+      article => listed.includes(article.slug) || article.related.includes(slug)
+    )
+    .sort(
+      (a, b) => b.date.localeCompare(a.date) || a.slug.localeCompare(b.slug)
+    );
+};
 
 export const getArticlesIntro = () =>
   readFileSync(path.join(CONTENT_DIR, 'articles-intro.md'), 'utf8');
