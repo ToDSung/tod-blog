@@ -3,6 +3,7 @@ title: '2026 年初的 AI 焦慮'
 description: '時間是 2026 的一月份，幾周以來，我學到的 AI 知識領域有 Agent Skills、文生圖領域的知識，現在甚至多了個未知的 Clawbot。'
 date: '2026-01-25'
 tags: ['AI', '職涯', '情緒']
+related: []
 ---
 
 時間是 2026 的一月份，幾周以來，我學到的 AI 知識領域有 Agent Skills、文生圖領域的知識，現在甚至多了個未知的 Clawbot。

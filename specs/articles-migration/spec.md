@@ -23,7 +23,7 @@ Status: Approved（2026-12-23，實作中）
 | D2 | 舊網址不轉址，文章搬完後關閉舊站 | 舊站不再需要維護，Docusaurus 與它的 Vercel 專案可以整個移除。舊站 sitemap 裡的 57 個網址會失效，外部連結與搜尋結果不會帶讀者到新站 |
 | D3 | 40 篇文章全部搬。docs/README.md 不是文章，不搬。/articles 入口頁的自我介紹另外寫在 content/articles-intro.md | README.md 是舊站首頁，沒有 title，也沒有日期 |
 | D4 | 文章放在 packages/tod-blog/content/articles，檔名就是 slug，frontmatter 不寫 slug | 檔案系統保證 slug 不重複，也不會有檔名與 slug 不一致的情況 |
-| D5 | frontmatter 固定四個欄位：title、description、date、tags，全部必填。欄位缺少或型別錯誤時，建置失敗並印出檔名 | 列表、SEO 與 sitemap 都依賴這些欄位。舊站允許缺漏，結果 8 篇沒有日期、6 篇的搜尋摘要只是一個小標題、2 篇的搜尋摘要只是一個日期 |
+| D5 | frontmatter 固定五個欄位：title、description、date、tags、related，全部必填。欄位缺少或型別錯誤時，建置失敗並印出檔名 | 列表、SEO 與 sitemap 都依賴這些欄位。舊站允許缺漏，結果 8 篇沒有日期、6 篇的搜尋摘要只是一個小標題、2 篇的搜尋摘要只是一個日期 |
 | D6 | 頁面用 title 產生唯一的 h1，內文不寫 H1。Navbar 的站名改成非標題元素 | 遷移前 41 個檔案中 16 個的內文有 H1、25 個沒有，css-guildline-and-stylelint 有 4 個；當時 Navbar 也是 h1。照原樣輸出時，每頁 h1 的數量從 1 到 5 不等 |
 | D7 | 不相容的語法在內容端改掉，不擴充 MarkdownRenderer | 會掉的標籤只有 `<b>` 8 對與 `<a name>` 18 個，集中在 4 篇。開放 raw HTML 需要多一個 parser 與 sanitizer，而且違反 specs/ui-library/spec.md 的 FR1 |
 | D8 | 41 張 imgur 圖片下載進 packages/tod-blog/public/article-images，以 slug 分資料夾 | 合計約 1.4 MB，最大一張 121 KB，放進 repo 的成本低，文章也不再依賴第三方圖床。不放在 public/articles，因為匯出時 Next.js 會在 out/articles 建立同名資料夾放 RSC 檔案 |
@@ -37,6 +37,7 @@ Status: Approved（2026-12-23，實作中）
 | D16 | 文章區域在 app/articles/layout.tsx 設定自己的字型與靠左對齊，不沿用 root layout 的 Caveat 與 text-justify | 手寫字型會套到內文，左右對齊會套到內文與程式碼。只改文章區域時，首頁與履歷頁的外觀不變 |
 | D17 | 文章分成「有感而發」與「技術筆記」兩類，各有一頁：/articles/reflections 與 /articles/tech。切換列與入口卡片都把「有感而發」排在前面。/articles 是入口，只有兩張卡片與自我介紹。兩頁都依日期從新到舊排序。文章屬於哪一類寫在 content/articles-index.json | 兩類文章的讀者不同，分開後每頁更短，也能各自分享。owner 希望更多人看到「有感而發」。類別集中在一個檔案，漏列文章時建置就會失敗 |
 | D18 | 兩類用不同的版面：技術筆記只列標題，有感而發附上開頭文字 | 查技術的人看標題就能判斷，讀隨筆的人要先看到語氣 |
+| D19 | 文章的關聯由寫作者讀過內文後寫在 frontmatter 的 related，只寫在較新的那一篇，兩篇的頁面都顯示對方。沒有相關文章時寫空陣列 | 標籤相同的文章不一定談同一件事，用標籤推算會連到不相關的文章。只寫一邊時，新增文章不必修改舊文章，兩邊也不會不一致。欄位必填，漏寫時建置就會失敗 |
 
 ## 3. 遷移前的盤點
 
@@ -214,6 +215,7 @@ title: 簡單閱讀 dayjs
 description: 內文第一段文字，最多 120 個字元
 date: '2022-01-13'
 tags: ['原始碼閱讀']
+related: []
 ---
 ```
 
@@ -221,6 +223,7 @@ tags: ['原始碼閱讀']
 - title 沿用舊值，去掉前後空白。
 - date 是加引號的 YYYY-MM-DD 字串，讓 YAML parser 不會轉成日期物件。
 - tags 寫顯示名稱，至少一個，而且要在標籤表裡。舊站的標籤只有 31 篇有值，bath、Frontend、Experience、Murmur 又看不出內容，所以重新標過，對照見第 3 節。
+- related 寫相關文章的 slug，可以是空陣列。挑選的準則見 [.agents/docs/writing-articles.md](../../.agents/docs/writing-articles.md)。
 - 類別不寫在 frontmatter，見下一小節。
 
 ### 類別與標籤
@@ -232,7 +235,7 @@ content/articles-index.json 有兩個部分：
 
 標籤共 18 個：CSS、元件、程式碼品質、翻譯筆記、原始碼閱讀、SEO、洗澡隨筆、閱讀心得、觀賽心得、AI、職涯、面試、團隊合作、人際關係、自我對話、情緒、家人、年度回顧。每個標籤至少有兩篇文章，因為只有一篇的標籤找不到類似文章。這一點由寫作者維持，建置不檢查。
 
-以下情況建置失敗，並印出 slug 或標籤名稱：文章沒有列入類別、重複列出、沒有對應的檔案、使用標籤表沒有的標籤、同一篇重複寫一個標籤、標籤表的 slug 或名稱重複，或標籤表裡的標籤沒有任何文章。類別與文章共用 /articles/ 底下的網址，所以文章的 slug 不能是 tech 或 reflections，違反時建置也會失敗。
+以下情況建置失敗，並印出 slug 或標籤名稱：文章沒有列入類別、重複列出、沒有對應的檔案、使用標籤表沒有的標籤、同一篇重複寫一個標籤、標籤表的 slug 或名稱重複，標籤表裡的標籤沒有任何文章，或 related 重複、指向自己、指向不存在的文章。類別與文章共用 /articles/ 底下的網址，所以文章的 slug 不能是 tech 或 reflections，違反時建置也會失敗。
 
 讀取 query string 的列表是 client component，只接收標題、slug、日期、摘要與標籤，不接收內文，因為傳給它的資料都會出現在瀏覽器收到的檔案裡，內文含有不公開的 HTML 註解。
 
@@ -257,6 +260,7 @@ lib/articles.ts 是唯一讀取 content 的地方。入口頁、類別頁、文�
 - ?tag= 的值不在這個類別的標籤裡時，顯示全部文章。
 - 技術筆記顯示標題、年份與標籤；有感而發另外顯示 description 的開頭。標題開頭的「<洗澡隨筆>」「<閱讀心得>」與標籤重複，列表上不顯示，文章頁照原樣顯示。
 - 文章頁顯示標題、日期、標籤，並有一個回到所屬類別頁的連結。每個標籤連到所屬類別頁，並套用該標籤。
+- 文章頁的內文下方列出相關文章的標題與年份，依日期從新到舊排序，不分類別。沒有相關文章時不顯示這一區。
 - html 的 scroll-padding-top 大於 Navbar 高度，頁內連結跳轉後標題不會被蓋住。
 
 ### 關閉舊站
@@ -276,6 +280,7 @@ lib/articles.ts 是唯一讀取 content 的地方。入口頁、類別頁、文�
 - FR5：舊站關閉後，repo 裡沒有 packages/articles，CI 與工具設定也不再引用它。
 - FR6：frontmatter 不符合第 5 節格式時，pnpm -F tod-blog build 失敗，錯誤訊息包含檔名與欄位名稱。
 - FR7：Navbar 的「文章清單」連到 /articles，全站不再有指向 tod-blog-docusaurus.vercel.app 的連結。
+- FR8：文章頁列出它的 related，以及 related 裡有它的文章，不重複。
 
 ### 非功能需求
 
@@ -295,6 +300,7 @@ lib/articles.ts 是唯一讀取 content 的地方。入口頁、類別頁、文�
 2. 每個文章頁符合以下各項：
    - 剛好一個 h1，文字等於 title。
    - 每個 `href="#…"` 都有對應的 id。
+   - 相關文章的連結等於從 frontmatter 算出的清單。
    - 每個 src 是 /article-images/ 的圖片都存在於 out，全部文章合計 41 張。
    - 不含 i.imgur.com、tod-blog-docusaurus.vercel.app 與 tod-blog-wlunareve.vercel.app。
    - 內文沒有殘留的 `**`。

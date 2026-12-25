@@ -258,7 +258,29 @@ const checkMetadata = (file, page, { slug, title, description, date }) => {
 
 const isPng = path => readFileSync(path).subarray(0, 8).equals(PNG_SIGNATURE);
 
-const checkArticle = (article, sections) => {
+const checkRelated = (file, page, { slug, related }, articles) => {
+  const expected = articles
+    .filter(
+      article =>
+        related.includes(article.slug) || article.related.includes(slug)
+    )
+    .sort(
+      (a, b) => b.date.localeCompare(a.date) || a.slug.localeCompare(b.slug)
+    )
+    .map(article => `/articles/${article.slug}`);
+
+  const navs = page.querySelectorAll('nav[aria-labelledby="related-articles"]');
+  const count = expected.length > 0 ? 1 : 0;
+  if (navs.length !== count)
+    return fail(file, `has ${navs.length} related nav, expected ${count}`);
+  checkLinks(
+    file,
+    navs.flatMap(nav => nav.querySelectorAll('a')),
+    expected
+  );
+};
+
+const checkArticle = (article, articles, sections) => {
   const file = `out/articles/${article.slug}.html`;
   const html = readFileSync(join(OUT, `articles/${article.slug}.html`), 'utf8');
   const page = parsePage(html);
@@ -274,6 +296,8 @@ const checkArticle = (article, sections) => {
       .flatMap(section => section.articles)
       .find(({ slug }) => slug === article.slug)?.tagLinks ?? []
   );
+
+  checkRelated(file, page, article, articles);
 
   const ids = new Set(page.querySelectorAll('[id]').map(node => node.id));
   for (const link of page.querySelectorAll('[href^="#"]')) {
@@ -385,7 +409,7 @@ if (existsSync(OUT)) {
   const built = checkFiles(articles, sections);
   checkEntry(sections);
   built.sections.forEach(checkSection);
-  built.articles.forEach(article => checkArticle(article, sections));
+  built.articles.forEach(article => checkArticle(article, articles, sections));
   checkSitemap(articles, sections);
   checkComments(articles);
 } else {

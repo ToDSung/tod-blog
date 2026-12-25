@@ -5,7 +5,12 @@ import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 
 import TagLink from '@/components/TagLink';
-import { getArticle, getArticleSections, getArticles } from '@/lib/articles';
+import {
+  getArticle,
+  getArticleSections,
+  getArticles,
+  getRelatedArticles,
+} from '@/lib/articles';
 
 interface ArticlePageProps {
   params: Promise<{ slug: string }>;
@@ -45,6 +50,7 @@ const ArticlePage = async ({ params }: ArticlePageProps) => {
   );
   if (!section) notFound();
   const sectionPath = `/articles/${section.id}`;
+  const related = getRelatedArticles(slug);
 
   return (
     <>
@@ -74,6 +80,36 @@ const ArticlePage = async ({ params }: ArticlePageProps) => {
         </header>
         <MarkdownRenderer>{content}</MarkdownRenderer>
       </article>
+      {related.length > 0 && (
+        <nav aria-labelledby='related-articles' className='mt-8 border-t pt-6'>
+          <h2 className='text-xl font-semibold' id='related-articles'>
+            相關文章
+          </h2>
+          <ul className='mt-4 space-y-3'>
+            {related.map(article => (
+              <li
+                key={article.slug}
+                className='flex items-baseline justify-between gap-4'
+              >
+                <Link
+                  className='rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring'
+                  href={`/articles/${article.slug}`}
+                  // Prefetching an article also downloads all its images.
+                  prefetch={false}
+                >
+                  {article.title}
+                </Link>
+                <time
+                  className='text-sm text-muted-foreground tabular-nums'
+                  dateTime={article.date}
+                >
+                  {article.date.slice(0, 4)}
+                </time>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
     </>
   );
 };

@@ -3,6 +3,7 @@ title: 'AI 時代的我是誰'
 description: '其實我是誰的這個議題，早在 AI 時代抵達前，就已經搶先進入我的生命'
 date: '2026-04-05'
 tags: ['AI', '職涯', '自我對話']
+related: ['untitled-20260301', 'career-shift-2026', 'ai-anxiety-2026', 'second-adulthood']
 ---
 
 最近生活有一些波瀾，經過了幾天的長考，想對自己說：

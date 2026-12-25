@@ -3,6 +3,7 @@ title: '心智模型與寫程式的互動關係'
 description: '「心智模型」是我們用於解釋「為什麼一個人會這麼想」背後的流程、黑盒子、處理器。舉例來說，當我們看見紅燈就會想著不能過馬路，這個思考過程是一個心智模型。'
 date: '2024-06-30'
 tags: ['程式碼品質']
+related: ['code-review', 'css-guildline-and-stylelint']
 ---
 
 

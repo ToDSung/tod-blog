@@ -3,6 +3,7 @@ title: '如何 code review'
 description: '先了解 spec，確認需求以及改動的目的'
 date: '2024-01-31'
 tags: ['團隊合作', '程式碼品質']
+related: ['workspace-and-interpersonal']
 ---
 
 1. 先了解 spec，確認需求以及改動的目的

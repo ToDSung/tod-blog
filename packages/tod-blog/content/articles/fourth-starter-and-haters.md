@@ -3,6 +3,7 @@ title: '四號先發與酸民心態'
 description: '我一向不擅長在勝利中歡天喜地，最多就是在螢幕前單手握拳來個小激昂。'
 date: '2026-03-08'
 tags: ['觀賽心得', '情緒']
+related: ['thoughts-on-championship']
 ---
 
 
