@@ -212,7 +212,6 @@ export default tseslint.config(
       '**/node_modules/**',
       '**/build/**',
       '**/out/**',
-      '**/.docusaurus/**',
       '**/coverage/**',
       '**/storybook-static/**',
       '**/next-env.d.ts',

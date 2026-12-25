@@ -10,8 +10,8 @@ Status: Phase 1（腳手架、跨套件接線、主題系統、測試地基、CI
 
 長期方向（影響設計優先序）：
 
-1. **Docusaurus (`packages/articles`) 的內容將遷回 tod-blog** — 因此 `MarkdownRenderer` 不只是展示元件，而是未來內容遷移的基礎設施，必須完整支援中文內容、articles 現有的程式碼區塊與標題錨點，以及 GFM。
-2. 服務對象：**Next.js apps**（tod-blog 與未來新增的 app）。articles (Docusaurus) 不是消費者。
+1. **tod-blog 的文章由 `MarkdownRenderer` 顯示**（見 [specs/articles-migration](../articles-migration/spec.md)）。它不只是展示元件，必須完整支援中文內容、文章裡的程式碼區塊與標題錨點，以及 GFM。
+2. 服務對象：**Next.js apps**（tod-blog 與未來新增的 app）。
 3. **品質防線是自動化測試，不是人工 review** — 此專案的程式碼不會被逐行人工 review。因此每個元件的正確性必須由機器可跑的測試證明（render 與互動），review 只看驗收證據。這影響所有 Phase 的驗收設計（見 D11/D12）。
 
 ## 2. 決策（Decision Log）
@@ -229,7 +229,7 @@ motion 家族的 spring 一律是 `bounce: 0.2`、`duration: 0.35`（指示條�
 4. `pnpm -F @tod-workspace/ui test` 全綠（unit + dom + browser 三個 project；`test` script 於 plan Phase 1.4 建立）。
 5. 主題矩陣：`src/styles/theme-tokens.browser.test.tsx` 證明 `professional` 與 `ocean` × 亮/暗四種組合下，primary token 解析出四個不同的 computed color；`ThemeToggle.test.tsx` 證明切換後 document 上的 `data-theme`/`.dark` 正確變化。
 6. `pnpm -F tod-blog build` 成功，且輸出的每一頁 Navbar 都有 ThemeToggle。
-7. 既有驗證不退步：leetcode 72 tests、articles build。
+7. 既有驗證不退步：leetcode 72 tests、`node packages/tod-blog/scripts/check-articles.mjs`（第 6 條建置之後執行）。
 8. CI workflow（D12）在分支上全綠。
 
 ## 9. 範圍外（Out of Scope）
@@ -239,7 +239,6 @@ motion 家族的 spring 一律是 `bounce: 0.2`、`duration: 0.35`（指示條�
 - 第三個以上的主題、主題編輯器/使用者自訂主題 — 架構（D9）已預留 `[data-theme]` 擴充點，本階段只出貨 2 個主題。
 - **Auth 元件全系列（D8 取消）**：PasswordInput、LoginForm、RegisterForm、OtpForm、AuthCard，及 `react-hook-form@^7.81` / `zod@^4.4` / `@hookform/resolvers@^5.4` / `@tanstack/react-query@^5.101` / `input-otp@^1.4` 等依賴。復啟時直接沿用 research-ui-tooling.md §2（版本）與 §4（RHF+zod+useMutation 組合模式），不必重新研究。
 - 實際 auth 後端、token 儲存策略（見 backend-roadmap.md）。
-- Docusaurus 消費 ui 元件（articles 內容未來直接遷回 tod-blog）。
 - major 版本升級（ESLint 10、TypeScript 7 等 — plan.md Phase D 列管）。
 
 ### 9.1 已評估不採用

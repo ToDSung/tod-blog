@@ -57,6 +57,3 @@ jobs:
 
       - name: Test leetcode
         run: pnpm -F @tod-workspace/leetcode test
-
-      - name: Build articles
-        run: pnpm -F articles build

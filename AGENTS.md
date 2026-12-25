@@ -26,7 +26,7 @@ Prose written in this repo — internal documents and replies to the owner alike
 
 pnpm workspace monorepo (`packages/*`) — ToD's personal blog and AI-development testbed. The owner primarily develops via AI agents and uses this repo to probe their limits; expect experimental branches and agent-authored code.
 
-Never read these into context: `pnpm-lock.yaml` (694 KB), `node_modules/`, `out/`, `build/`, `.next/`, `.docusaurus/`. To check a dependency version, Grep the relevant `package.json`.
+Never read these into context: `pnpm-lock.yaml` (694 KB), `node_modules/`, `out/`, `build/`, `.next/`. To check a dependency version, Grep the relevant `package.json`.
 
 ## Commands
 
@@ -37,7 +37,7 @@ Before reporting a change as done, run the checks for what it touched, from the 
 - JS/TS: `pnpm exec eslint .` is clean. ESLint loads only the config of the directory it runs in, so a rule that must gate commits or CI goes in a `files` block of the root `eslint.config.mjs`; a rule in `packages/*/eslint.config.mjs` does not fire from the root. Run `--fix` from the root too.
 - `packages/leetcode`: the related tests pass (`pnpm -F leetcode test <path>`), or the whole suite when a file outside `src/` changed.
 - `packages/tod-blog` pages: `pnpm -F tod-blog build` succeeds. The static export rejects server-only APIs, and only the build catches them.
-- `packages/articles` content, Markdown included: `pnpm -F articles build` succeeds. It catches broken links and MDX syntax errors.
+- `packages/tod-blog` articles, Markdown under `content/` included: `pnpm -F tod-blog build` succeeds, then `node packages/tod-blog/scripts/check-articles.mjs` exits 0. The build catches invalid frontmatter and articles missing from `articles-index.json`; the script catches broken in-page links, missing images, and text that MarkdownRenderer drops. Neither checks links from one article to another, so check those targets by hand.
 
 ## Windows environment gotchas
 

@@ -7,7 +7,7 @@ Status: Approved（2026-12-23，實作中）
 
 把 packages/articles 的文章搬進 packages/tod-blog，讓讀者在同一個網站看到首頁、履歷與文章，之後只維護一套 Next.js 靜態站。
 
-目前文章在 Docusaurus 站 `https://tod-blog-docusaurus.vercel.app/`，主站 `https://tod-blog.vercel.app/` 的導覽列以外部連結指過去（packages/tod-blog/app/components/Navbar.tsx:10）。兩個站的外觀、導覽與 SEO 設定各自獨立。
+文章放在 packages/tod-blog/content，網址在 `https://tod-blog.vercel.app/articles` 底下。舊站指 Docusaurus 站 `https://tod-blog-docusaurus.vercel.app/`，原始碼是已刪除的 packages/articles，外觀、導覽與 SEO 設定都和主站分開。
 
 三件事影響設計優先序：
 
@@ -24,7 +24,7 @@ Status: Approved（2026-12-23，實作中）
 | D3 | 40 篇文章全部搬。docs/README.md 不是文章，它的三段自我介紹放到 /articles 入口頁 | README.md 是舊站首頁，沒有 title，也沒有日期 |
 | D4 | 文章放在 packages/tod-blog/content/articles，檔名就是 slug，frontmatter 不寫 slug | 檔案系統保證 slug 不重複，也不會有檔名與 slug 不一致的情況 |
 | D5 | frontmatter 固定四個欄位：title、description、date、tags，全部必填。欄位缺少或型別錯誤時，建置失敗並印出檔名 | 列表、SEO 與 sitemap 都依賴這些欄位。舊站允許缺漏，結果 8 篇沒有日期、6 篇的搜尋摘要只是一個小標題、2 篇的搜尋摘要只是一個日期 |
-| D6 | 頁面用 title 產生唯一的 h1，內文不寫 H1。Navbar 的站名改成非標題元素 | 目前 41 個檔案中 16 個的內文有 H1、25 個沒有，css-guildline-and-stylelint 有 4 個；Navbar 也是 h1（components/Navbar/Navbar.tsx:24）。照原樣輸出時，每頁 h1 的數量從 1 到 5 不等 |
+| D6 | 頁面用 title 產生唯一的 h1，內文不寫 H1。Navbar 的站名改成非標題元素 | 遷移前 41 個檔案中 16 個的內文有 H1、25 個沒有，css-guildline-and-stylelint 有 4 個；當時 Navbar 也是 h1。照原樣輸出時，每頁 h1 的數量從 1 到 5 不等 |
 | D7 | 不相容的語法在內容端改掉，不擴充 MarkdownRenderer | 會掉的標籤只有 `<b>` 8 對與 `<a name>` 18 個，集中在 4 篇。開放 raw HTML 需要多一個 parser 與 sanitizer，而且違反 specs/ui-library/spec.md 的 FR1 |
 | D8 | 41 張 imgur 圖片下載進 packages/tod-blog/public/article-images，以 slug 分資料夾 | 合計約 1.4 MB，最大一張 121 KB，放進 repo 的成本低，文章也不再依賴第三方圖床。不放在 public/articles，因為匯出時 Next.js 會在 out/articles 建立同名資料夾放 RSC 檔案 |
 | D9 | MarkdownRenderer 只在 server component 裡使用 | HTML 註解在這個條件下不會進入匯出檔。改由 client component 傳入字串時，原始 Markdown 會連同註解送到瀏覽器，2023-result 的註解裡有沒公開的段落 |
@@ -34,11 +34,13 @@ Status: Approved（2026-12-23，實作中）
 | D13 | 沿用舊站的 Google Analytics ID G-XZM21RRKT4，用 next/script 掛在 app/articles/layout.tsx | 流量資料可以前後連續比較，直接進入首頁或履歷頁時不載入追蹤碼。next/script 是 Next.js 內建，不必新增套件 |
 | D14 | 關閉舊站後刪除整個 packages/articles | 舊站關閉後沒有任何東西使用它，同一份文章留兩份會各自被修改 |
 | D15 | 新站先上線並驗證，再關閉舊站、刪除 packages/articles，分成兩個 PR | 兩個站都從 main 部署（2026-12-23 查 GitHub deployments）。先關舊站會有一段時間讀不到文章 |
-| D16 | 文章區域在 app/articles/layout.tsx 設定自己的字型與靠左對齊，不沿用 root layout 的 Caveat 與 text-justify | 手寫字型與左右對齊會套到內文與程式碼。只改文章區域時，首頁與履歷頁的外觀不變 |
+| D16 | 文章區域在 app/articles/layout.tsx 設定自己的字型與靠左對齊，不沿用 root layout 的 Caveat 與 text-justify | 手寫字型會套到內文，左右對齊會套到內文與程式碼。只改文章區域時，首頁與履歷頁的外觀不變 |
 | D17 | 文章分成「有感而發」與「技術筆記」兩類，各有一頁：/articles/reflections 與 /articles/tech。切換列與入口卡片都把「有感而發」排在前面。/articles 是入口，只有兩張卡片與自我介紹。兩頁都依日期從新到舊排序。文章屬於哪一類寫在 content/articles-index.json | 兩類文章的讀者不同，分開後每頁更短，也能各自分享。owner 希望更多人看到「有感而發」。類別集中在一個檔案，漏列文章時建置就會失敗 |
 | D18 | 兩類用不同的版面：技術筆記只列標題，有感而發附上開頭文字 | 查技術的人看標題就能判斷，讀隨筆的人要先看到語氣 |
 
-## 3. 現況盤點
+## 3. 遷移前的盤點
+
+本節記錄遷移前的 packages/articles 與 tod-blog，用來核對內容修改。原始檔已從 repo 刪除，要看時執行 `git show a41633c:packages/articles/<原始檔路徑>`，a41633c 是刪除前的最後一個 commit。
 
 以下數字在 2026-12-25 以腳本掃過全部 Markdown 檔取得，檔案清單與 `git ls-files 'blog/*.md' 'docs/*.md'` 一致，共 41 個。舊網址與線上 sitemap 比對，41 個全部相符。
 
@@ -99,7 +101,7 @@ Status: Approved（2026-12-23，實作中）
 
 舊網址欄用來核對文章是否都搬到，不是轉址表。其餘 16 個舊網址是 5 個索引頁與 11 個標籤頁，新站沒有對應的頁面。舊站另有 /blog/rss.xml 與 /blog/atom.xml，不在 sitemap 裡。
 
-### frontmatter 現況
+### 遷移前的 frontmatter
 
 - title：40 篇都有，README.md 沒有。interview-2024.md 的 title 結尾多一個空白。
 - date：32 篇有，8 篇沒有。
@@ -260,7 +262,7 @@ lib/articles.ts 是唯一讀取 content 的地方。入口頁、類別頁、文�
 
 - 舊站與新站是兩個 Vercel 專案，都連到這個 repo。關閉舊站是在 Vercel 後台刪除 tod-blog-docusaurus 專案，由 owner 操作。
 - 新站上線到舊站關閉之間，同一篇文章會在兩個網域各有一份。新站的 canonical 指向自己，搜尋引擎可能暫時收錄兩份，所以兩個步驟之間不要拖長。
-- 舊文章的完整歷史留在 git，刪除 packages/articles 後仍可取回。
+- 舊文章的完整歷史留在 git，可以用 `git log -- packages/articles` 查詢。
 
 ## 6. 需求
 
@@ -284,7 +286,9 @@ lib/articles.ts 是唯一讀取 content 的地方。入口頁、類別頁、文�
 
 ## 7. 驗收標準
 
-第 1 到 4 條由 packages/tod-blog/scripts/check-articles.mjs 檢查。執行方式是先跑 pnpm -F tod-blog build，再跑 node packages/tod-blog/scripts/check-articles.mjs，任何一條不符就以非 0 結束。腳本從 content 推算應有的文章、圖片與 sitemap 網址，所以之後新增文章不必改腳本；40 篇與 41 張這兩個固定數字由 compare-articles.mjs 檢查。檢查「內文」時，只看 MarkdownRenderer 輸出的段落、清單、標題與引言，不看程式碼區塊、script 與 Suspense 用的隱藏 div，因為程式碼裡本來就有 `/**` 這類文字。
+第 1 到 4 條由 packages/tod-blog/scripts/check-articles.mjs 檢查。執行方式是先跑 pnpm -F tod-blog build，再跑 node packages/tod-blog/scripts/check-articles.mjs，任何一條不符就以非 0 結束。腳本從 content 推算應有的文章、圖片與 sitemap 網址，所以之後新增文章不必改腳本；40 篇與 41 張這兩個固定數字已在刪除舊檔前由第 5 條的比對腳本檢查。檢查「內文」時，只看 MarkdownRenderer 輸出的段落、清單、標題與引言，不看程式碼區塊、script 與 Suspense 用的隱藏 div，因為程式碼裡本來就有 `/**` 這類文字。
+
+第 5 條在刪除舊檔前由 compare-articles.mjs 檢查。它需要原始檔才能比對，所以和 packages/articles 一起刪除。刪除前在 a41633c 執行（2026-12-25），結束碼為 0，C1 到 C9 的數量依序是 40、16、27、8、19、2、41、3、3。
 
 1. out/articles 底下剛好有第 3 節表格的 40 個文章頁與兩個類別頁。入口頁與類別頁各有剛好一個 h1。每個類別頁列出的文章和 articles-index.json 相同，不多也不少，並依日期從新到舊排序。類別頁的 canonical 不帶參數。入口卡片、類別頁與文章頁的標籤連結，等於從 frontmatter 算出的清單。入口頁含有 articles-intro.md 的三段文字。檢查腳本直接讀索引檔，不使用 lib/articles.ts 的結果。
 2. 每個文章頁符合以下各項：
@@ -323,4 +327,4 @@ lib/articles.ts 是唯一讀取 content 的地方。入口頁、類別頁、文�
 
 ## 9. 未決事項
 
-- 8 篇補上的日期。其中 5 篇是 2022-01-13，很可能是整批匯入 repo 的日期，實際寫作時間會更早。owner 記得正確日期時，實作前改第 3 節的對照表。
+- 8 篇補上的日期。其中 5 篇是 2022-01-13，很可能是整批匯入 repo 的日期，實際寫作時間會更早。owner 記得正確日期時，修改該篇 frontmatter 的 date 與第 3 節的對照表。

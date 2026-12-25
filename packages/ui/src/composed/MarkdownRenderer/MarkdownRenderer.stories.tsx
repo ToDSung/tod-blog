@@ -64,7 +64,7 @@ HTML 標籤會被移除，<b>標籤之間的文字</b>會留下。
 [^1]: 註腳內容放在文末。
 `;
 
-// Copied from packages/articles/docs/openSource/dayjs-01.md, without front matter.
+// The original dayjs-01 article, before its move to packages/tod-blog/content/articles, without front matter.
 const ARTICLE = `# 簡單閱讀 dayjs
 
 ### 筆者小牢騷
