@@ -29,7 +29,7 @@ _補充: 以 class 做為選擇器無論是效能還是套用的 order 都會比
 
 Tailwind CSS 的模式是 utility base 的 CSS 對程式碼的開發能更快速、簡單。
 
-而我目前我使用的 bem 命名方式是 components base 的 CSS 缺點是會寫重複的 CSS 而且打包時也會有產生更大的 size。
+而我目前我使用的 BEM 命名方式是 components base 的 CSS 缺點是會寫重複的 CSS 而且打包時也會有產生更大的 size。
 
 ### 3. Use the Right Doctype
 
@@ -37,11 +37,11 @@ Tailwind CSS 的模式是 utility base 的 CSS 對程式碼的開發能更快速
 <!DOCTYPE html>
 ```
 
-添加該行，向瀏覽器宣告這份文件是 html5。
+添加該行，向瀏覽器宣告這份文件是 HTML5。
 
 ### 4. Understand the Difference Between Block and Inline Elements
 
-常見的 inline 跟 block 元素如下，建議不要換成利用 css 變更成另外一種元素，避免混淆。
+常見的 inline 跟 block 元素如下，建議不要換成利用 CSS 變更成另外一種元素，避免混淆。
 
 inline 元素
 
