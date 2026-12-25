@@ -21,7 +21,7 @@ Status: Approved（2026-12-23，實作中）
 | --- | --- | --- |
 | D1 | 新網址一律是 `/articles/<slug>`，不含分類。slug 等於舊網址的最後一段，大小寫不變 | 文章換類別時網址不會變。40 個 slug 目前沒有重複 |
 | D2 | 舊網址不轉址，文章搬完後關閉舊站 | 舊站不再需要維護，Docusaurus 與它的 Vercel 專案可以整個移除。舊站 sitemap 裡的 57 個網址會失效，外部連結與搜尋結果不會帶讀者到新站 |
-| D3 | 40 篇文章全部搬。docs/README.md 不是文章，它的三段自我介紹放到 /articles 入口頁 | README.md 是舊站首頁，沒有 title，也沒有日期 |
+| D3 | 40 篇文章全部搬。docs/README.md 不是文章，不搬。/articles 入口頁的自我介紹另外寫在 content/articles-intro.md | README.md 是舊站首頁，沒有 title，也沒有日期 |
 | D4 | 文章放在 packages/tod-blog/content/articles，檔名就是 slug，frontmatter 不寫 slug | 檔案系統保證 slug 不重複，也不會有檔名與 slug 不一致的情況 |
 | D5 | frontmatter 固定四個欄位：title、description、date、tags，全部必填。欄位缺少或型別錯誤時，建置失敗並印出檔名 | 列表、SEO 與 sitemap 都依賴這些欄位。舊站允許缺漏，結果 8 篇沒有日期、6 篇的搜尋摘要只是一個小標題、2 篇的搜尋摘要只是一個日期 |
 | D6 | 頁面用 title 產生唯一的 h1，內文不寫 H1。Navbar 的站名改成非標題元素 | 遷移前 41 個檔案中 16 個的內文有 H1、25 個沒有，css-guildline-and-stylelint 有 4 個；當時 Navbar 也是 h1。照原樣輸出時，每頁 h1 的數量從 1 到 5 不等 |
@@ -97,7 +97,7 @@ Status: Approved（2026-12-23，實作中）
 | docs/openSource/lodash-IsEmpty.md | /openSource/lodash-IsEmpty | /articles/lodash-IsEmpty | 原始碼閱讀 | 2022-05-24（git） | C2 C4 |
 | docs/seo/google-console.md | /seo/google-console | /articles/google-console | SEO | 2022-04-29（git） | C2 C7 C8 |
 | docs/seo/seo-basic.md | /seo/seo-basic | /articles/seo-basic | SEO | 2022-01-13（git） | C2 C9 |
-| docs/README.md | / | /articles 的自我介紹 | 無 | 無 | 只留內文三段 |
+| docs/README.md | / | /articles | 無 | 無 | 內文不搬，入口頁的自我介紹另外寫 |
 
 舊網址欄用來核對文章是否都搬到，不是轉址表。其餘 16 個舊網址是 5 個索引頁與 11 個標籤頁，新站沒有對應的頁面。舊站另有 /blog/rss.xml 與 /blog/atom.xml，不在 sitemap 裡。
 
@@ -194,7 +194,7 @@ packages/tod-blog/
 │   └── sitemap.ts
 ├── content/
 │   ├── articles-index.json     # 類別與標籤表
-│   ├── articles-intro.md       # 入口頁的自我介紹，來自 docs/README.md
+│   ├── articles-intro.md       # 入口頁的自我介紹
 │   └── articles/<slug>.md      # 40 個檔案
 ├── components/
 │   ├── SectionArticles/        # 讀取 ?tag= 的列表，client component
@@ -251,7 +251,7 @@ lib/articles.ts 是唯一讀取 content 的地方。入口頁、類別頁、文�
 ### 導覽
 
 - Navbar 的「文章清單」改成站內連結 /articles。
-- 入口頁 /articles 的 h1 是「文章清單」，與 Navbar 的連結文字相同。頁面有兩張卡片，各自顯示類別名稱、篇數，以及這個類別用到的標籤。類別名稱連到類別頁，標籤連到已套用 ?tag= 的類別頁。docs/README.md 的三段文字在桌面版排在卡片上方，手機版排在卡片下方，讓卡片一進頁面就看得到。寬度達到 md 斷點就算桌面版。1280×800 的視窗不捲動就看得到兩張卡片。
+- 入口頁 /articles 的 h1 是「文章清單」，與 Navbar 的連結文字相同。頁面有兩張卡片，各自顯示類別名稱、篇數，以及這個類別用到的標籤。類別名稱連到類別頁，標籤連到已套用 ?tag= 的類別頁。articles-intro.md 的自我介紹在桌面版排在卡片上方，手機版排在卡片下方，讓卡片一進頁面就看得到。寬度達到 md 斷點就算桌面版。1280×800 的視窗不捲動就看得到兩張卡片。
 - 類別頁的 h1 是類別名稱，上方可以切換到另一個類別，標題下方是這個類別用到的標籤與「全部」。目前套用的標籤有 aria-current。套用標籤後，篇數與列表一起更新；另一個類別也有這個標籤時，切換類別的連結會帶上同一個 ?tag=。
 - ?tag= 的值不在這個類別的標籤裡時，顯示全部文章。
 - 技術筆記顯示標題、年份與標籤；有感而發另外顯示 description 的開頭。標題開頭的「<洗澡隨筆>」「<閱讀心得>」與標籤重複，列表上不顯示，文章頁照原樣顯示。
@@ -268,7 +268,7 @@ lib/articles.ts 是唯一讀取 content 的地方。入口頁、類別頁、文�
 
 ### 功能需求
 
-- FR1：兩個類別頁合計列出 40 篇文章，網址帶有 ?tag= 時，只顯示該類別中有這個標籤的文章。/articles 連到兩個類別頁，並顯示 docs/README.md 的三段文字。
+- FR1：兩個類別頁合計列出 40 篇文章，網址帶有 ?tag= 時，只顯示該類別中有這個標籤的文章。/articles 連到兩個類別頁，並顯示 articles-intro.md 的自我介紹。
 - FR2：`/articles/<slug>` 顯示文章全文，標題、內文、圖片與程式碼都與原文一致，只有第 3 節的 C1 到 C9 除外。
 - FR3：每個文章頁有自己的 title、description、canonical、og:title、og:description、og:url、`og:type=article` 與 article:published_time。
 - FR4：正式站的 /sitemap.xml 列出 `/`、/cv、/articles、兩個類別頁與 40 篇文章，共 45 個網址。帶有 ?tag= 的網址不列入，canonical 也指向不帶參數的類別頁，因為內容重複。/survey/react-live 是實驗頁，也不列入。
@@ -290,7 +290,7 @@ lib/articles.ts 是唯一讀取 content 的地方。入口頁、類別頁、文�
 
 第 5 條在刪除舊檔前由 compare-articles.mjs 檢查。它需要原始檔才能比對，所以和 packages/articles 一起刪除。刪除前在 a41633c 執行（2026-12-25），結束碼為 0，C1 到 C9 的數量依序是 40、16、27、8、19、2、41、3、3。
 
-1. out/articles 底下剛好有第 3 節表格的 40 個文章頁與兩個類別頁。入口頁與類別頁各有剛好一個 h1。每個類別頁列出的文章和 articles-index.json 相同，不多也不少，並依日期從新到舊排序。類別頁的 canonical 不帶參數。入口卡片、類別頁與文章頁的標籤連結，等於從 frontmatter 算出的清單。入口頁含有 articles-intro.md 的三段文字。檢查腳本直接讀索引檔，不使用 lib/articles.ts 的結果。
+1. out/articles 底下剛好有第 3 節表格的 40 個文章頁與兩個類別頁。入口頁與類別頁各有剛好一個 h1。每個類別頁列出的文章和 articles-index.json 相同，不多也不少，並依日期從新到舊排序。類別頁的 canonical 不帶參數。入口卡片、類別頁與文章頁的標籤連結，等於從 frontmatter 算出的清單。入口頁含有 articles-intro.md 的全部文字。檢查腳本直接讀索引檔，不使用 lib/articles.ts 的結果。
 2. 每個文章頁符合以下各項：
    - 剛好一個 h1，文字等於 title。
    - 每個 `href="#…"` 都有對應的 id。
@@ -301,7 +301,7 @@ lib/articles.ts 是唯一讀取 content 的地方。入口頁、類別頁、文�
    - 有 FR3 列出的全部 metadata，canonical 是 `https://tod-blog.vercel.app/articles/<slug>`。
 3. out/sitemap.xml 剛好有 FR4 的 45 個網址。
 4. content 裡 HTML 註解的每一行非空白文字，在 out 的 html 與 txt 檔都搜尋不到。要逐行搜尋，並先還原 HTML 與 JSON 的跳脫字元，因為跨行的註解在 RSC 資料裡會變成帶 `\n` 的一行。
-5. 內容比對腳本列出的內文差異全部屬於 C2 到 C9，每一類的數量等於第 3 節的數字。每篇的 title 等於原檔去掉前後空白後的值。每篇的 date 等於第 3 節的對照表，description 等於依第 5 節規則算出的值，articles-intro.md 等於 docs/README.md 的內文。
+5. 內容比對腳本列出的內文差異全部屬於 C2 到 C9，每一類的數量等於第 3 節的數字。每篇的 title 等於原檔去掉前後空白後的值。每篇的 date 等於第 3 節的對照表，description 等於依第 5 節規則算出的值。
 6. 正式站：`curl -s -o /dev/null -w '%{http_code}' https://tod-blog.vercel.app/sitemap.xml` 輸出 200。
 7. 舊站：`curl -s -o /dev/null -w '%{http_code}' https://tod-blog-docusaurus.vercel.app/` 輸出 404，packages/articles 資料夾不存在。
 8. pnpm exec eslint . 沒有輸出，CI 全綠。
