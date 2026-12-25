@@ -125,6 +125,7 @@ Status: Approved（2026-12-23，實作中）
 | C7 | 圖片網址改成 `/article-images/<slug>/<原檔名>` | 41 張：web-developer-roadmap-2020 29、google-console 7、dayjs-01 4、css-in-js-through-analysis 1 |
 | C8 | 站內連結改成新網址 | 3 個：three-years.md:21、interview-2022.md:15、google-console.md:13 |
 | C9 | 修正原本就顯示錯誤的語法 | 3 處，修改後的文字見下方 |
+| C10 | 英文專有名詞改用官方的大小寫與拼法，例如 github 改成 GitHub、NextJs 改成 Next.js。程式碼、引用文章的標題、react-aria 與 dayjs 這類套件名，以及 podcast 這類普通名詞不改 | 21 篇 154 處，包含 title 與 description |
 
 C9 修改後的文字：
 
@@ -269,7 +270,7 @@ lib/articles.ts 是唯一讀取 content 的地方。入口頁、類別頁、文�
 ### 功能需求
 
 - FR1：兩個類別頁合計列出 40 篇文章，網址帶有 ?tag= 時，只顯示該類別中有這個標籤的文章。/articles 連到兩個類別頁，並顯示 articles-intro.md 的自我介紹。
-- FR2：`/articles/<slug>` 顯示文章全文，標題、內文、圖片與程式碼都與原文一致，只有第 3 節的 C1 到 C9 除外。
+- FR2：`/articles/<slug>` 顯示文章全文，標題、內文、圖片與程式碼都與原文一致，只有第 3 節的 C1 到 C10 除外。
 - FR3：每個文章頁有自己的 title、description、canonical、og:title、og:description、og:url、`og:type=article` 與 article:published_time。
 - FR4：正式站的 /sitemap.xml 列出 `/`、/cv、/articles、兩個類別頁與 40 篇文章，共 45 個網址。帶有 ?tag= 的網址不列入，canonical 也指向不帶參數的類別頁，因為內容重複。/survey/react-live 是實驗頁，也不列入。
 - FR5：舊站關閉後，repo 裡沒有 packages/articles，CI 與工具設定也不再引用它。
@@ -288,7 +289,7 @@ lib/articles.ts 是唯一讀取 content 的地方。入口頁、類別頁、文�
 
 第 1 到 4 條由 packages/tod-blog/scripts/check-articles.mjs 檢查。執行方式是先跑 pnpm -F tod-blog build，再跑 node packages/tod-blog/scripts/check-articles.mjs，任何一條不符就以非 0 結束。腳本從 content 推算應有的文章、圖片與 sitemap 網址，所以之後新增文章不必改腳本；40 篇與 41 張這兩個固定數字已在刪除舊檔前由第 5 條的比對腳本檢查。檢查「內文」時，只看 MarkdownRenderer 輸出的段落、清單、標題與引言，不看程式碼區塊、script 與 Suspense 用的隱藏 div，因為程式碼裡本來就有 `/**` 這類文字。
 
-第 5 條在刪除舊檔前由 compare-articles.mjs 檢查。它需要原始檔才能比對，所以和 packages/articles 一起刪除。刪除前在 a41633c 執行（2026-12-25），結束碼為 0，C1 到 C9 的數量依序是 40、16、27、8、19、2、41、3、3。
+第 5 條在刪除舊檔前由 compare-articles.mjs 檢查。它需要原始檔才能比對，所以和 packages/articles 一起刪除。刪除前在 a41633c 執行（2026-12-25），結束碼為 0，C1 到 C9 的數量依序是 40、16、27、8、19、2、41、3、3。C10 在刪除舊檔後才修改，不在這次比對的範圍。
 
 1. out/articles 底下剛好有第 3 節表格的 40 個文章頁與兩個類別頁。入口頁與類別頁各有剛好一個 h1。每個類別頁列出的文章和 articles-index.json 相同，不多也不少，並依日期從新到舊排序。類別頁的 canonical 不帶參數。入口卡片、類別頁與文章頁的標籤連結，等於從 frontmatter 算出的清單。入口頁含有 articles-intro.md 的全部文字。檢查腳本直接讀索引檔，不使用 lib/articles.ts 的結果。
 2. 每個文章頁符合以下各項：

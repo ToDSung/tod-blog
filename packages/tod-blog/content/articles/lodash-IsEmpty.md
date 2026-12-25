@@ -1,14 +1,14 @@
 ---
 title: 'isEmpty 原始碼閱讀'
-description: '相信只要在職場有工作過一小段時間以後的前端工作者，一定或多或少都使用過 lodash 這個套件，而我自己與同事在 code base 中最常使用的 method 便是其中的 isEmpty，不過最近一段時間也發現這個 method 與我們所'
+description: '相信只要在職場有工作過一小段時間以後的前端工作者，一定或多或少都使用過 Lodash 這個套件，而我自己與同事在 code base 中最常使用的 method 便是其中的 isEmpty，不過最近一段時間也發現這個 method 與我們所'
 date: '2022-05-24'
 tags: ['原始碼閱讀']
 ---
 
 
-相信只要在職場有工作過一小段時間以後的前端工作者，一定或多或少都使用過 lodash 這個套件，而我自己與同事在 code base 中最常使用的 method 便是其中的 isEmpty，不過最近一段時間也發現這個 method 與我們所想的有些不同，就讓我們一起來看看吧！
+相信只要在職場有工作過一小段時間以後的前端工作者，一定或多或少都使用過 Lodash 這個套件，而我自己與同事在 code base 中最常使用的 method 便是其中的 isEmpty，不過最近一段時間也發現這個 method 與我們所想的有些不同，就讓我們一起來看看吧！
 
-一般在串接 api 時，筆者習慣會先利用以下的寫法控制參數是否被實際帶入到呼叫 api 的 queryString 或 body 中。
+一般在串接 API 時，筆者習慣會先利用以下的寫法控制參數是否被實際帶入到呼叫 API 的 queryString 或 body 中。
 
 ```javascript
 import isEmpty from 'lodash/isEmpty';
@@ -41,7 +41,7 @@ expect(params).toEqual({ status: 1 }); // wrong
 // params actually {}
 ```
 
-那麼如果我們直接拿掉 !isEmpty 呢？又會導致帶入空陣列（[]）到 api 參數之中 。
+那麼如果我們直接拿掉 !isEmpty 呢？又會導致帶入空陣列（[]）到 API 參數之中 。
 
 ```javascript
 // const params = {
@@ -197,10 +197,10 @@ for (const key in value) {
 終於！透過平常踩到的地雷及閱讀相關的開源程式碼，我們學到了什麼。
 
 1. 閱讀文件的重要性，講起來基本，但有時還是會下意識地亂猜。
-2. 各種邊界條件的守備，雖然上述沒特別提及，不過在 lodash 中其實都有做相對應的測試。（補充：筆者認為利用 typescript 也可以很好避免這個問題）。
+2. 各種邊界條件的守備，雖然上述沒特別提及，不過在 Lodash 中其實都有做相對應的測試。（補充：筆者認為利用 TypeScript 也可以很好避免這個問題）。
 3. Single-responsibility principle 單一職責原則，一個 function 只做一件事情，同時也減少了重複的程式碼。
 4. coding style 的臨摹，效法程式碼的可讀性，更多更多的 function 命名思考等等。
-5. 各式各樣的基本 Js 觀念，例如為了寫這樣的文章我又多了解了 Arguments 跟更清楚了原型鏈的關係。
+5. 各式各樣的基本 JS 觀念，例如為了寫這樣的文章我又多了解了 Arguments 跟更清楚了原型鏈的關係。
 6. 更簡潔的寫法，例如 .legnth !== 0 直接 return .length 讓強制轉型做判斷即可 ( 初學者蠻常寫成這樣，當然並非在所有時候都無腦的使用 .length ，沒有絕對必須因地制宜，永遠記得追求可讀性。）
 
 ## reference

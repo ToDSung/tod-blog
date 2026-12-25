@@ -19,8 +19,8 @@ JavaScript 的 Date API 應是眾所皆知的難用，筆者平常在上班時�
 ### 為什麼選擇 dayjs
 
 1. dayjs 有個 slogan 說他們是最小的函式庫
-2. dayjs 的 github stars 數量算蠻多的
-3. moment.js 已經停止維護了
+2. dayjs 的 GitHub stars 數量算蠻多的
+3. Moment.js 已經停止維護了
 
 ### 進入正題
 
@@ -99,7 +99,7 @@ const parseDate = (cfg) => {
 }
 ```
 
-1. 如果 date 傳入的是 null ， function 會執行 new Date(NaN)，這在 chrome 得到的結果是 Invalid Date
+1. 如果 date 傳入的是 null ， function 會執行 new Date(NaN)，這在 Chrome 得到的結果是 Invalid Date
    ![](/article-images/dayjs-01/y6w0VE3.png)
 
 2. Utils.u 是從 utils 會確認傳入的 date === undefined，如果是 true 會執行 new Date()，這樣得到的是現在的時間實例
