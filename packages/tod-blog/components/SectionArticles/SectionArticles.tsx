@@ -102,10 +102,10 @@ const SectionView = ({
                 </Link>
               </h2>
               <time
-                className='text-sm text-muted-foreground tabular-nums'
+                className='text-sm text-muted-foreground shrink-0 tabular-nums'
                 dateTime={date}
               >
-                {date.slice(0, 4)}
+                {date}
               </time>
             </div>
             {showExcerpt && (
