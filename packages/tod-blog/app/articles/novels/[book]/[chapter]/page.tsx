@@ -5,6 +5,7 @@ import type { Metadata } from 'next';
 
 import ArticleGrid from '@/app/articles/components/ArticleGrid';
 import BackLink from '@/components/BackLink';
+import ChapterKeys from '@/components/ChapterKeys';
 import ChapterNav from '@/components/ChapterNav';
 import { getChapterPath, getChapterTitle } from '@/lib/chapters';
 import { getNovel, getNovels } from '@/lib/novels';
@@ -52,22 +53,43 @@ export const generateMetadata = async ({
 
 const ChapterPage = async ({ params }: ChapterPageProps) => {
   const { novel, chapter } = await getPageData(params);
+  const chapters = novel.chapters.map(({ number, title }) => ({
+    number,
+    title,
+  }));
+  const index = novel.chapters.indexOf(chapter);
+  const previous = chapters[index - 1];
+  const next = chapters[index + 1];
   const navProps = {
     bookPath: novel.path,
-    chapters: novel.chapters.map(({ number, title }) => ({ number, title })),
+    chapters,
     current: { number: chapter.number, title: chapter.title },
+    previous,
+    next,
   };
 
   return (
     <ArticleGrid
       backLink={<BackLink href={novel.path} title={novel.title} />}
       info={
-        <time className='tabular-nums' dateTime={chapter.date}>
-          {chapter.date}
-        </time>
+        <>
+          <time className='tabular-nums' dateTime={chapter.date}>
+            {chapter.date}
+          </time>
+          {(previous || next) && (
+            <p className='mt-1 hidden lg:block'>
+              按 {previous && '← '}
+              {next && '→ '}換章
+            </p>
+          )}
+        </>
       }
       title={getChapterTitle(chapter)}
     >
+      <ChapterKeys
+        nextPath={next && getChapterPath(novel.path, next.number)}
+        previousPath={previous && getChapterPath(novel.path, previous.number)}
+      />
       <div className='max-w-[40ic]'>
         <ChapterNav {...navProps} label='上方章節導覽' />
         <MarkdownRenderer className='mt-8 mb-12 text-pretty'>

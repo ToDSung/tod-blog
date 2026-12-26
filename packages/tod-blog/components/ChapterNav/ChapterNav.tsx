@@ -11,6 +11,8 @@ interface ChapterNavProps {
   // Everything passed here ships to the browser, so leave the prose out.
   chapters: ChapterLabel[];
   current: ChapterLabel;
+  previous?: ChapterLabel;
+  next?: ChapterLabel;
   label: string;
 }
 
@@ -18,62 +20,58 @@ const ChapterNav = ({
   bookPath,
   chapters,
   current,
+  previous,
+  next,
   label,
-}: ChapterNavProps) => {
-  const index = chapters.findIndex(({ number }) => number === current.number);
-  const previous = chapters[index - 1];
-  const next = chapters[index + 1];
-
-  return (
-    <nav
-      aria-label={label}
-      className='grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2'
-    >
-      {previous ? (
-        <Button
-          asChild
-          className='max-w-full justify-self-start'
-          variant='outline'
+}: ChapterNavProps) => (
+  <nav
+    aria-label={label}
+    className='grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2'
+  >
+    {previous ? (
+      <Button
+        asChild
+        className='max-w-full justify-self-start'
+        variant='outline'
+      >
+        <Link
+          aria-keyshortcuts='ArrowLeft'
+          href={getChapterPath(bookPath, previous.number)}
+          rel='prev'
         >
-          <Link href={getChapterPath(bookPath, previous.number)} rel='prev'>
-            <span aria-hidden>←</span>
-            <span className='sr-only'>上一章，</span>
-            <span className='truncate'>
-              第 {previous.number} 章
-              <span className='hidden sm:inline'>：{previous.title}</span>
-            </span>
-          </Link>
-        </Button>
-      ) : (
-        <span />
-      )}
-      <ChapterFinder
-        bookPath={bookPath}
-        chapters={chapters}
-        current={current}
-      />
-      {next ? (
-        <Button
-          asChild
-          className='max-w-full justify-self-end'
-          variant='outline'
+          <span aria-hidden>←</span>
+          <span className='sr-only'>上一章，</span>
+          <span className='truncate'>
+            第 {previous.number} 章
+            <span className='hidden sm:inline'>：{previous.title}</span>
+          </span>
+        </Link>
+      </Button>
+    ) : (
+      <span />
+    )}
+    <ChapterFinder bookPath={bookPath} chapters={chapters} current={current} />
+    {next ? (
+      <Button asChild className='max-w-full justify-self-end' variant='outline'>
+        <Link
+          aria-keyshortcuts='ArrowRight'
+          href={getChapterPath(bookPath, next.number)}
+          rel='next'
         >
-          <Link href={getChapterPath(bookPath, next.number)} rel='next'>
-            <span className='sr-only'>下一章，</span>
-            <span className='truncate'>
-              第 {next.number} 章
-              <span className='hidden sm:inline'>：{next.title}</span>
-            </span>
-            <span aria-hidden>→</span>
-          </Link>
-        </Button>
-      ) : (
-        <span className='justify-self-end text-sm text-muted-foreground'>
-          已是最新章
-        </span>
-      )}
-    </nav>
-  );
-};
+          <span className='sr-only'>下一章，</span>
+          <span className='truncate'>
+            第 {next.number} 章
+            <span className='hidden sm:inline'>：{next.title}</span>
+          </span>
+          <span aria-hidden>→</span>
+        </Link>
+      </Button>
+    ) : (
+      <span className='justify-self-end text-sm text-muted-foreground'>
+        已是最新章
+      </span>
+    )}
+  </nav>
+);
 
 export default ChapterNav;
