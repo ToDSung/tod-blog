@@ -198,7 +198,7 @@ const checkNavbar = (file, page) => {
 
 const checkRedirects = () => {
   const file = 'vercel.json';
-  const path = join(import.meta.dirname, '..', file);
+  const path = join(import.meta.dirname, '../../..', file);
   if (!existsSync(path)) return fail(file, 'missing');
 
   const { redirects } = JSON.parse(readFileSync(path, 'utf8'));
