@@ -94,11 +94,19 @@ ${addHardBreaks(text)}
   return { file, content };
 };
 
-const buildBook = (book, to) => {
+const buildBook = book => {
   const target = join(NOVELS, book.slug);
   const intro = join(target, 'index.md');
   if (!existsSync(intro))
     return fail(intro, 'not found, write the intro first');
+
+  const folder = `novels/${book.name}/reader/`;
+  const paths = git('ls-tree', '-r', '--name-only', values.ref, '--', folder)
+    .split('\n')
+    .filter(path => CHAPTER_PATH.test(path));
+  const numbers = paths.map(path => Number(CHAPTER_PATH.exec(path)[1]));
+  if (numbers.length === 0) return fail(folder, 'has no chapters');
+  const to = Number(values.to ?? Math.max(...numbers));
 
   const later = readdirSync(target).filter(
     name => Number(/^(\d+)\.md$/.exec(name)?.[1]) > to
@@ -106,16 +114,9 @@ const buildBook = (book, to) => {
   if (later.length > 0)
     fail(target, `already has chapters after ${to}: ${later.join(', ')}`);
 
-  const folder = `novels/${book.name}/reader/`;
-  const paths = git('ls-tree', '-r', '--name-only', values.ref, '--', folder)
-    .split('\n')
-    .filter(path => CHAPTER_PATH.test(path));
-
-  return Array.from({ length: to }, (_, index) => {
+  const outputs = Array.from({ length: to }, (_, index) => {
     const number = index + 1;
-    const matches = paths.filter(
-      path => Number(CHAPTER_PATH.exec(path)[1]) === number
-    );
+    const matches = paths.filter((_, at) => numbers[at] === number);
     if (matches.length !== 1)
       return fail(
         folder,
@@ -123,17 +124,19 @@ const buildBook = (book, to) => {
       );
     return buildChapter(book, number, matches[0]);
   });
+  return { name: book.name, to, outputs };
 };
 
-if (!/^[1-9]\d*$/.test(values.to ?? ''))
+if (values.to !== undefined && !/^[1-9]\d*$/.test(values.to))
   fail('--to', 'expected the last chapter number to import, e.g. --to 5');
 exitOnFailure();
 
-const to = Number(values.to);
 if (values.ref === DEFAULT_REF) git('fetch', '--quiet', 'origin');
 
-const outputs = BOOKS.flatMap(book => buildBook(book, to));
+const books = BOOKS.map(buildBook);
 exitOnFailure();
 
-for (const { file, content } of outputs) writeFileSync(file, content);
-console.log(`Imported chapters 1-${to} of ${BOOKS.length} books.`);
+for (const { file, content } of books.flatMap(({ outputs }) => outputs))
+  writeFileSync(file, content);
+const ranges = books.map(({ name, to }) => `${name} 1-${to}`);
+console.log(`Imported chapters: ${ranges.join(', ')}.`);

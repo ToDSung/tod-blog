@@ -39,10 +39,10 @@ related 寫在較新的那一篇，只列較舊文章的 slug。兩篇的頁面�
 「AI 小說」放在 content/novels，不列進 articles-index.json。每本書一個資料夾，`index.md` 是手寫的簡介，`001.md` 這類章節檔由腳本從小說 repo 的 `reader/` 產生。
 
 ```bash
-node packages/tod-blog/scripts/import-novels.mjs --to 5
+node packages/tod-blog/scripts/import-novels.mjs
 ```
 
-1. `--to` 是每本書要放到第幾章。腳本只留正文，不會改簡介。
+1. 每本書預設匯入到小說 repo 最新的一章。只想放到某一章時加 `--to <章號>`，兩本書共用同一個章號。腳本只留正文，不會改簡介。
 2. 不要手動改章節檔，要改就回小說 repo 改完再重新匯入。
 3. 作者說明只寫在每本書的簡介，章節頁不重複。寫作的模型有更換時，改簡介裡的說明。
 4. 匯入後照「新增一篇文章」第 6 步建置與檢查。
