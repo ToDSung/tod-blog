@@ -35,7 +35,7 @@ Status: Approved（2026-12-23，實作中）
 | D14 | 關閉舊站後刪除整個 packages/articles | 舊站關閉後沒有任何東西使用它，同一份文章留兩份會各自被修改 |
 | D15 | 新站先上線並驗證，再關閉舊站、刪除 packages/articles，分成兩個 PR | 兩個站都從 main 部署（2026-12-23 查 GitHub deployments）。先關舊站會有一段時間讀不到文章 |
 | D16 | 文章區域在 app/articles/layout.tsx 設定自己的字型與靠左對齊，不沿用 root layout 的 Caveat 與 text-justify | 手寫字型會套到內文，左右對齊會套到內文與程式碼。只改文章區域時，首頁與履歷頁的字型與對齊不變 |
-| D17 | 文章分成「有感而發」與「技術筆記」兩類，各有一頁：/articles/reflections 與 /articles/tech。分頁籤依序是「有感而發」「技術筆記」「關於」，自我介紹放在「關於」頁 /articles/about。/articles 沒有頁面，由 repo 根目錄的 vercel.json 永久轉址到 /articles/reflections。兩個類別頁都依日期從新到舊排序。文章屬於哪一類寫在 content/articles-index.json | 兩類文章的讀者不同，分開後每頁更短，也能各自分享。文章清單直接連到類別頁，讀者不必多點一次就看得到文章。靜態匯出不套用 next.config.js 的 redirects，所以轉址寫在 vercel.json。類別集中在一個檔案，漏列文章時建置就會失敗 |
+| D17 | 文章分成「有感而發」與「技術筆記」兩類，各有一頁：/articles/reflections 與 /articles/tech。分頁籤依序是「有感而發」「技術筆記」「AI 小說」「關於」。「AI 小說」/articles/novels 不屬於本案的 40 篇文章，內容由 import-novels.mjs 匯入。自我介紹放在「關於」頁 /articles/about。/articles 沒有頁面，由 repo 根目錄的 vercel.json 永久轉址到 /articles/reflections。兩個類別頁都依日期從新到舊排序。文章屬於哪一類寫在 content/articles-index.json | 兩類文章的讀者不同，分開後每頁更短，也能各自分享。文章清單直接連到類別頁，讀者不必多點一次就看得到文章。靜態匯出不套用 next.config.js 的 redirects，所以轉址寫在 vercel.json。類別集中在一個檔案，漏列文章時建置就會失敗 |
 | D18 | 兩類用不同的版面：技術筆記只列標題，有感而發附上開頭文字 | 查技術的人看標題就能判斷，讀隨筆的人要先看到語氣 |
 | D19 | 文章的關聯由寫作者讀過內文後寫在 frontmatter 的 related，只寫在較新的那一篇，兩篇的頁面都顯示對方。沒有相關文章時寫空陣列 | 標籤相同的文章不一定談同一件事，用標籤推算會連到不相關的文章。只寫一邊時，新增文章不必修改舊文章，兩邊也不會不一致。欄位必填，漏寫時建置就會失敗 |
 
@@ -183,6 +183,8 @@ google-console.md:13 指向更早的網域 tod-blog-wlunareve.vercel.app 的 seo
 
 ### 目錄
 
+只列文章用到的檔案，小說的檔案見 .agents/docs/writing-articles.md。
+
 ```text
 packages/tod-blog/
 ├── app/
@@ -192,16 +194,19 @@ packages/tod-blog/
 │   │   ├── tech/page.tsx       # 類別頁：技術筆記
 │   │   ├── reflections/page.tsx # 類別頁：有感而發
 │   │   ├── [slug]/page.tsx     # 文章
-│   │   └── components/SectionPage.tsx # 兩個類別頁共用
+│   │   └── components/
+│   │       ├── ArticleGrid.tsx # 文章頁與小說頁共用的兩欄版面
+│   │       └── SectionPage.tsx # 兩個類別頁共用
 │   └── sitemap.ts
 ├── content/
 │   ├── articles-index.json     # 類別與標籤表
 │   ├── articles-intro.md       # 「關於」頁的自我介紹
 │   └── articles/<slug>.md      # 40 個檔案
 ├── components/
-│   ├── ArticleTabs/            # 三個頁面共用的分頁籤
+│   ├── ArticleTabs/            # 類別、小說與「關於」頁共用的分頁籤
 │   └── SectionArticles/        # 讀取 ?tag= 的列表，client component
-├── lib/articles.ts             # 讀檔、解析、驗證、排序
+├── lib/articles.ts             # 文章的讀取、驗證與排序
+├── lib/frontmatter.ts          # 解析 Markdown 檔，文章與小說共用
 ├── lib/metadata.ts             # 「關於」頁與類別頁的 metadata
 ├── public/article-images/<slug>/
 └── scripts/check-articles.mjs  # 檢查 out，CI 會執行
@@ -235,11 +240,11 @@ content/articles-index.json 有兩個部分：
 
 標籤共 18 個：CSS、元件、程式碼品質、翻譯筆記、原始碼閱讀、SEO、洗澡隨筆、閱讀心得、觀賽心得、AI、職涯、面試、團隊合作、人際關係、自我對話、情緒、家人、年度回顧。每個標籤至少有兩篇文章，因為只有一篇的標籤找不到類似文章。這一點由寫作者維持，建置不檢查。
 
-以下情況建置失敗，並印出 slug 或標籤名稱：文章沒有列入類別、重複列出、沒有對應的檔案、使用標籤表沒有的標籤、同一篇重複寫一個標籤、標籤表的 slug 或名稱重複，標籤表裡的標籤沒有任何文章，或 related 重複、指向自己、指向不存在的文章。類別與文章共用 /articles/ 底下的網址，所以文章的 slug 不能是 tech 或 reflections，違反時建置也會失敗。
+以下情況建置失敗，並印出 slug 或標籤名稱：文章沒有列入類別、重複列出、沒有對應的檔案、使用標籤表沒有的標籤、同一篇重複寫一個標籤、標籤表的 slug 或名稱重複，標籤表裡的標籤沒有任何文章，或 related 重複、指向自己、指向不存在的文章。類別與文章共用 /articles/ 底下的網址，所以文章的 slug 不能是分頁籤的 id，也就是 reflections、tech、novels 與 about，違反時建置也會失敗。
 
 讀取 query string 的列表是 client component，只接收標題、slug、日期、摘要與標籤，不接收內文，因為傳給它的資料都會出現在瀏覽器收到的檔案裡，內文含有不公開的 HTML 註解。
 
-lib/articles.ts 是唯一讀取 content 的地方。「關於」頁、類別頁、文章頁與 sitemap 都從它取得資料，不各自讀檔。
+lib/articles.ts 是唯一讀取文章的地方，小說由 lib/novels.ts 讀取。「關於」頁、類別頁、文章頁與 sitemap 都從它取得資料，不各自讀檔。
 
 ### 靜態匯出的限制
 
@@ -255,7 +260,7 @@ lib/articles.ts 是唯一讀取 content 的地方。「關於」頁、類別頁�
 ### 導覽
 
 - Navbar 的「文章清單」連到 /articles/reflections。
-- 類別頁與「關於」頁最上方有三個分頁籤，aria-label 是「文章分頁」：「有感而發」「技術筆記」「關於」，目前所在的頁面有 aria-current。「關於」頁 /articles/about 的 h1 是「關於」，內容是 articles-intro.md 的全文。
+- 類別頁、「AI 小說」頁與「關於」頁最上方有四個分頁籤，aria-label 是「文章分頁」：「有感而發」「技術筆記」「AI 小說」「關於」，目前所在的頁面有 aria-current。「關於」頁 /articles/about 的 h1 是「關於」，內容是 articles-intro.md 的全文。
 - 類別頁的 h1 是類別名稱，旁邊是篇數，標題下方是「全部」與這個類別用到的標籤，每一個都附上篇數。目前套用的標籤有 aria-current。套用標籤後，篇數與列表一起更新；另一個類別也有這個標籤時，切換類別的連結會帶上同一個 ?tag=。
 - ?tag= 的值不在這個類別的標籤裡時，顯示全部文章。
 - 技術筆記顯示標題、日期與標籤；有感而發另外顯示 description 的開頭。標題開頭的「<洗澡隨筆>」「<閱讀心得>」與標籤重複，列表上不顯示，文章頁照原樣顯示。
@@ -278,7 +283,7 @@ lib/articles.ts 是唯一讀取 content 的地方。「關於」頁、類別頁�
 - FR1：兩個類別頁合計列出 40 篇文章，網址帶有 ?tag= 時，只顯示該類別中有這個標籤的文章。/articles/about 顯示 articles-intro.md 的全文。
 - FR2：`/articles/<slug>` 顯示文章全文，標題、內文、圖片與程式碼都與原文一致，只有第 3 節的 C1 到 C10 除外。
 - FR3：每個文章頁有自己的 title、description、canonical、og:title、og:description、og:url、`og:type=article` 與 article:published_time。
-- FR4：正式站的 /sitemap.xml 列出 `/`、/cv、/articles/about、兩個類別頁與 40 篇文章，共 45 個網址。帶有 ?tag= 的網址不列入，canonical 也指向不帶參數的類別頁，因為內容重複。/survey/react-live 是實驗頁，也不列入。
+- FR4：正式站的 /sitemap.xml 列出 `/`、/cv、/articles/about、兩個類別頁與 40 篇文章，共 45 個網址，另外列出 /articles/novels、每本小說與每一章。帶有 ?tag= 的網址不列入，canonical 也指向不帶參數的類別頁，因為內容重複。/survey/react-live 是實驗頁，也不列入。
 - FR5：舊站關閉後，repo 裡沒有 packages/articles，CI 與工具設定也不再引用它。
 - FR6：frontmatter 不符合第 5 節格式時，pnpm -F tod-blog build 失敗，錯誤訊息包含檔名與欄位名稱。
 - FR7：Navbar 的「文章清單」連到 /articles/reflections，正式站的 /articles 永久轉址到同一頁，全站不再有指向 tod-blog-docusaurus.vercel.app 的連結。
@@ -298,7 +303,7 @@ lib/articles.ts 是唯一讀取 content 的地方。「關於」頁、類別頁�
 
 第 5 條在刪除舊檔前由 compare-articles.mjs 檢查。它需要原始檔才能比對，所以和 packages/articles 一起刪除。刪除前在 a41633c 執行（2026-12-25），結束碼為 0，C1 到 C9 的數量依序是 40、16、27、8、19、2、41、3、3。C10 在刪除舊檔後才修改，不在這次比對的範圍。
 
-1. out/articles 底下剛好有第 3 節表格的 40 個文章頁、兩個類別頁與「關於」頁，而且沒有 out/articles.html。「關於」頁與類別頁各有剛好一個 h1，也都有三個分頁籤的連結。Navbar 的「文章清單」連到 /articles/reflections，vercel.json 只有 /articles 到 /articles/reflections 這一條永久轉址。每個類別頁列出的文章和 articles-index.json 相同，不多也不少，並依日期從新到舊排序。類別頁的 canonical 不帶參數。類別頁與文章頁的標籤連結，等於從 frontmatter 算出的清單，類別頁的標籤連結也含有正確的篇數。「關於」頁含有 articles-intro.md 的全部文字。檢查腳本直接讀索引檔，不使用 lib/articles.ts 的結果。
+1. 不計 AI 小說的頁面，out/articles 底下剛好有第 3 節表格的 40 個文章頁、兩個類別頁與「關於」頁，而且沒有 out/articles.html。「關於」頁與類別頁各有剛好一個 h1，也都有四個分頁籤的連結。Navbar 的「文章清單」連到 /articles/reflections，vercel.json 只有 /articles 到 /articles/reflections 這一條永久轉址。每個類別頁列出的文章和 articles-index.json 相同，不多也不少，並依日期從新到舊排序。類別頁的 canonical 不帶參數。類別頁與文章頁的標籤連結，等於從 frontmatter 算出的清單，類別頁的標籤連結也含有正確的篇數。「關於」頁含有 articles-intro.md 的全部文字。檢查腳本直接讀索引檔，不使用 lib/articles.ts 的結果。
 2. 每個文章頁符合以下各項：
    - 剛好一個 h1，文字等於 title。
    - 每個 `href="#…"` 都有對應的 id。
@@ -308,7 +313,7 @@ lib/articles.ts 是唯一讀取 content 的地方。「關於」頁、類別頁�
    - 內文沒有殘留的 `**`。
    - 去掉空白後，頁面文字與來源的全文完全相同，每個程式碼區塊逐行相同，只有 HTML 註解可以不出現。來源有註解以外的原始 HTML 時失敗，因為 MarkdownRenderer 會略過它。
    - 有 FR3 列出的全部 metadata，canonical 是 `https://tod-blog.vercel.app/articles/<slug>`。
-3. out/sitemap.xml 剛好有 FR4 的 45 個網址。
+3. out/sitemap.xml 剛好有 FR4 列出的網址。
 4. content 裡 HTML 註解的每一行非空白文字，在 out 的 html 與 txt 檔都搜尋不到。要逐行搜尋，並先還原 HTML 與 JSON 的跳脫字元，因為跨行的註解在 RSC 資料裡會變成帶 `\n` 的一行。
 5. 內容比對腳本列出的內文差異全部屬於 C2 到 C9，每一類的數量等於第 3 節的數字。每篇的 title 等於原檔去掉前後空白後的值。每篇的 date 等於第 3 節的對照表，description 等於依第 5 節規則算出的值。
 6. 正式站：`curl -s -o /dev/null -w '%{http_code}' https://tod-blog.vercel.app/sitemap.xml` 輸出 200。同一個指令改查 https://tod-blog.vercel.app/articles 輸出 308。

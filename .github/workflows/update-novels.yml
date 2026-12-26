@@ -1,0 +1,76 @@
+# Publishes the novels straight to main when their chapters changed in the
+# private novel repository. source.json records the last imported version.
+name: Update novels
+
+on:
+  schedule:
+    # 04:17 in Taipei. GitHub delays jobs that start on the hour.
+    - cron: '17 20 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-novels
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Check out the novels
+        uses: actions/checkout@v4
+        with:
+          repository: ToDSung/novel
+          path: novel-source
+          ssh-key: ${{ secrets.NOVEL_DEPLOY_KEY }}
+          persist-credentials: false
+
+      # No pnpm cache: saving it fails the job on days that install nothing.
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+
+      - name: Import the novels
+        env:
+          # New chapters are dated with the local day.
+          TZ: Asia/Taipei
+        run: node packages/tod-blog/scripts/import-novels.mjs --source novel-source --ref HEAD
+
+      - name: Look for changes
+        id: changes
+        run: |
+          changes=$(git status --porcelain -- packages/tod-blog/content/novels)
+          if [ -n "$changes" ]; then
+            echo 'found=true' >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: pnpm/action-setup@v4
+        if: steps.changes.outputs.found == 'true'
+        with:
+          version: 10
+
+      - name: Install dependencies
+        if: steps.changes.outputs.found == 'true'
+        run: pnpm install --frozen-lockfile
+
+      - name: Build tod-blog (static export)
+        if: steps.changes.outputs.found == 'true'
+        run: pnpm -F tod-blog build
+
+      - name: Check exported articles
+        if: steps.changes.outputs.found == 'true'
+        run: node packages/tod-blog/scripts/check-articles.mjs
+
+      - name: Commit and push
+        if: steps.changes.outputs.found == 'true'
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add packages/tod-blog/content/novels
+          git commit -m 'chore(blog): update the AI novels'
+          git push origin HEAD:main

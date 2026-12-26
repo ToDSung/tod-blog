@@ -19,6 +19,8 @@ const FORBIDDEN_HOSTS = [
   'tod-blog-wlunareve.vercel.app',
 ];
 
+const NOVELS = { id: 'novels', title: 'AI 小說' };
+const BOOKS = ['dead-owe-nothing', 'jade-roots'];
 const ABOUT = { id: 'about', title: '關於' };
 const LIST_PATH = '/articles/reflections';
 
@@ -27,11 +29,38 @@ const PNG_SIGNATURE = Buffer.from('89504e470d0a1a0a', 'hex');
 const failures = [];
 const fail = (file, message) => failures.push(`${file}: ${message}`);
 
-const readArticle = name => {
-  const text = readFileSync(join(CONTENT, 'articles', name), 'utf8');
+const readMarkdown = (...path) => {
+  const text = readFileSync(join(CONTENT, ...path), 'utf8');
   const file = { data: {}, toString: () => text };
   matter(file, { strip: true });
-  return { slug: parse(name).name, body: file.value, ...file.data.matter };
+  return { body: file.value, ...file.data.matter };
+};
+
+const readArticle = name => ({
+  slug: parse(name).name,
+  ...readMarkdown('articles', name),
+});
+
+const readBook = name => {
+  const slug = `${NOVELS.id}/${name}`;
+  const book = { slug, ...readMarkdown('novels', name, 'index.md') };
+  const chapters = readdirSync(join(CONTENT, 'novels', name))
+    .filter(file => file !== 'index.md')
+    .map(file => {
+      const number = Number(parse(file).name);
+      const chapter = readMarkdown('novels', name, file);
+      const heading = `第 ${number} 章：${chapter.title}`;
+      return {
+        ...chapter,
+        slug: `${slug}/${number}`,
+        number,
+        heading,
+        title: `${heading}｜${book.title}`,
+        description: `《${book.title}》${heading}`,
+      };
+    })
+    .sort((a, b) => a.number - b.number);
+  return { ...book, chapters };
 };
 
 // The renderer drops raw HTML, so its source becomes text the page must contain.
@@ -147,20 +176,27 @@ const readIndex = articles => {
   });
 };
 
-const checkFiles = (articles, sections) => {
+const checkFiles = (articles, sections, books) => {
   if (articles.length === 0) fail('content/articles', 'has no articles');
+  for (const { slug, chapters } of books)
+    if (chapters.length === 0) fail(`content/${slug}`, 'has no chapters');
   if (existsSync(join(OUT, 'articles.html')))
     fail('out/articles.html', 'unexpected');
 
   const folder = join(OUT, 'articles');
   const pages = existsSync(folder)
-    ? readdirSync(folder, { recursive: true }).filter(name =>
-        name.endsWith('.html')
-      )
+    ? readdirSync(folder, { recursive: true })
+        .filter(name => name.endsWith('.html'))
+        .map(name => name.replaceAll('\\', '/'))
     : [];
   const expected = [
     ...articles.map(({ slug }) => slug),
     ...sections.map(({ id }) => id),
+    NOVELS.id,
+    ...books.flatMap(({ slug, chapters }) => [
+      slug,
+      ...chapters.map(chapter => chapter.slug),
+    ]),
     ABOUT.id,
   ].map(name => `${name}.html`);
   for (const name of expected)
@@ -171,6 +207,13 @@ const checkFiles = (articles, sections) => {
   return {
     articles: articles.filter(({ slug }) => isBuilt(slug)),
     sections: sections.filter(({ id }) => isBuilt(id)),
+    hasNovels: isBuilt(NOVELS.id),
+    books: books.filter(({ slug }) => isBuilt(slug)),
+    chapters: books.flatMap(book =>
+      book.chapters
+        .filter(({ slug }) => isBuilt(slug))
+        .map(chapter => ({ book, chapter }))
+    ),
     hasAbout: isBuilt(ABOUT.id),
   };
 };
@@ -230,25 +273,35 @@ const checkTabs = (file, page, tabs, currentId) => {
     fail(file, `current tab is "${current}", expected /articles/${currentId}`);
 };
 
-const checkListHead = (file, page, { id, title }, tabs) => {
-  const heading = checkSingleH1(file, page);
-  if (heading !== title) fail(file, `h1 is "${heading}", expected "${title}"`);
+const readPage = slug => {
+  const file = `out/articles/${slug}.html`;
+  const html = readFileSync(join(OUT, `articles/${slug}.html`), 'utf8');
+  return { file, html, page: parsePage(html) };
+};
 
+const checkHeading = (file, page, expected) => {
+  const heading = checkSingleH1(file, page);
+  if (heading !== expected)
+    fail(file, `h1 is "${heading}", expected "${expected}"`);
+};
+
+const checkCanonical = (file, page, slug) => {
   const canonical = page
     .querySelectorAll('link[rel="canonical"]')
     .map(node => node.getAttribute('href'));
-  if (canonical.join() !== `${SITE}/articles/${id}`)
+  if (canonical.join() !== `${SITE}/articles/${slug}`)
     fail(file, `canonical is ${JSON.stringify(canonical)}`);
+};
 
+const checkListHead = (file, page, { id, title }, tabs) => {
+  checkHeading(file, page, title);
+  checkCanonical(file, page, id);
   checkNavbar(file, page);
   checkTabs(file, page, tabs, id);
 };
 
 const checkAbout = tabs => {
-  const file = `out/articles/${ABOUT.id}.html`;
-  const page = parsePage(
-    readFileSync(join(OUT, `articles/${ABOUT.id}.html`), 'utf8')
-  );
+  const { file, page } = readPage(ABOUT.id);
   checkListHead(file, page, ABOUT, tabs);
 
   const intro = readFileSync(join(CONTENT, 'articles-intro.md'), 'utf8');
@@ -256,11 +309,7 @@ const checkAbout = tabs => {
 };
 
 const checkSection = ({ id, title, articles, filters }, tabs) => {
-  const file = `out/articles/${id}.html`;
-  const page = parsePage(
-    readFileSync(join(OUT, `articles/${id}.html`), 'utf8')
-  );
-
+  const { file, page } = readPage(id);
   checkListHead(file, page, { id, title }, tabs);
 
   const filterLinks = page.querySelectorAll('nav[aria-label="標籤"] a');
@@ -347,33 +396,7 @@ const checkRelated = (file, page, { slug, related }, articles) => {
   );
 };
 
-const checkArticle = (article, articles, sections) => {
-  const file = `out/articles/${article.slug}.html`;
-  const html = readFileSync(join(OUT, `articles/${article.slug}.html`), 'utf8');
-  const page = parsePage(html);
-
-  const heading = checkSingleH1(file, page);
-  if (heading !== article.title)
-    fail(file, `h1 is "${heading}", expected "${article.title}"`);
-  checkNavbar(file, page);
-
-  const section = sections.find(({ articles: own }) =>
-    own.some(({ slug }) => slug === article.slug)
-  );
-  const infoLinks = [
-    `/articles/${section?.id}`,
-    ...(section?.articles.find(({ slug }) => slug === article.slug)?.tagLinks ??
-      []),
-  ];
-  checkLinks(file, page.querySelectorAll('article header a'), infoLinks);
-  checkLinks(
-    file,
-    page.querySelectorAll('aside a').filter(link => !link.closest('nav')),
-    infoLinks
-  );
-
-  checkRelated(file, page, article, articles);
-
+const checkBody = ({ file, html, page }, body) => {
   const ids = new Set(page.querySelectorAll('[id]').map(node => node.id));
   for (const link of page.querySelectorAll('[href^="#"]')) {
     const href = link.getAttribute('href');
@@ -384,7 +407,7 @@ const checkArticle = (article, articles, sections) => {
   const sources = page
     .querySelectorAll('[src]')
     .map(node => decodeURI(node.getAttribute('src')));
-  const source = parseFragment(markdown.parse(article.body));
+  const source = parseFragment(markdown.parse(body));
   const referenced = source
     .querySelectorAll('img')
     .map(node => decodeURI(node.getAttribute('src')));
@@ -400,8 +423,6 @@ const checkArticle = (article, articles, sections) => {
   for (const host of FORBIDDEN_HOSTS)
     if (html.includes(host)) fail(file, `contains ${host}`);
 
-  checkMetadata(file, page, article);
-
   checkContent(file, page, source);
 
   page.querySelectorAll('pre').forEach(node => node.remove());
@@ -414,7 +435,103 @@ const checkArticle = (article, articles, sections) => {
     );
 };
 
-const checkSitemap = (articles, sections) => {
+const checkInfoLinks = (file, page, expected) => {
+  checkLinks(file, page.querySelectorAll('article header a'), expected);
+  checkLinks(
+    file,
+    page.querySelectorAll('aside a').filter(link => !link.closest('nav')),
+    expected
+  );
+};
+
+const checkArticle = (article, articles, sections) => {
+  const built = readPage(article.slug);
+  const { file, page } = built;
+  checkHeading(file, page, article.title);
+  checkNavbar(file, page);
+
+  const section = sections.find(({ articles: own }) =>
+    own.some(({ slug }) => slug === article.slug)
+  );
+  checkInfoLinks(file, page, [
+    `/articles/${section?.id}`,
+    ...(section?.articles.find(({ slug }) => slug === article.slug)?.tagLinks ??
+      []),
+  ]);
+  checkRelated(file, page, article, articles);
+
+  checkMetadata(file, page, article);
+  checkBody(built, article.body);
+};
+
+const checkNovels = (tabs, books) => {
+  const { file, page } = readPage(NOVELS.id);
+  checkListHead(file, page, NOVELS, tabs);
+  checkLinks(
+    file,
+    page.querySelectorAll('li:has(h2) a'),
+    books.flatMap(({ slug }) => [`/articles/${slug}`, `/articles/${slug}/1`])
+  );
+};
+
+const checkBook = book => {
+  const built = readPage(book.slug);
+  const { file, page } = built;
+  const links = book.chapters.map(({ slug }) => `/articles/${slug}`);
+  const list = page.querySelectorAll('section[aria-labelledby="chapters"] a');
+
+  checkHeading(file, page, book.title);
+  checkCanonical(file, page, book.slug);
+  checkNavbar(file, page);
+  checkInfoLinks(file, page, [`/articles/${NOVELS.id}`]);
+  checkLinks(file, list, links);
+  checkLinks(file, page.querySelectorAll('a[data-slot="button"]'), [
+    links[0],
+    links.at(-1),
+  ]);
+  for (const [index, { heading }] of book.chapters.entries())
+    if (list[index]?.text !== heading)
+      fail(file, `lists "${list[index]?.text}", expected "${heading}"`);
+  checkBody(built, book.body);
+};
+
+const checkChapter = ({ book, chapter }) => {
+  const built = readPage(chapter.slug);
+  const { file, page } = built;
+  const { chapters } = book;
+  const index = chapters.indexOf(chapter);
+  const neighbors = [
+    ['prev', chapters[index - 1]],
+    ['next', chapters[index + 1]],
+  ].filter(([, neighbor]) => neighbor);
+
+  checkHeading(file, page, chapter.heading);
+  checkMetadata(file, page, chapter);
+  checkNavbar(file, page);
+  checkInfoLinks(file, page, [`/articles/${book.slug}`]);
+
+  const navs = page.querySelectorAll('nav[aria-label$="章節導覽"]');
+  if (navs.length !== 2)
+    fail(file, `has ${navs.length} chapter navs, expected 2`);
+  for (const nav of navs) {
+    const links = nav.querySelectorAll('a');
+    checkLinks(
+      file,
+      links,
+      neighbors.map(([, { slug }]) => `/articles/${slug}`)
+    );
+    for (const [at, [rel, { heading }]] of neighbors.entries()) {
+      const link = links[at];
+      if (link?.getAttribute('rel') !== rel || !link.text.includes(heading))
+        fail(file, `the ${rel} link is not "${heading}"`);
+    }
+    if (!nav.text.includes(`目錄 ${chapter.number}/${chapters.length}`))
+      fail(file, 'a chapter nav has no position in the book');
+  }
+  checkBody(built, chapter.body);
+};
+
+const checkSitemap = (articles, tabs, books) => {
   const file = 'out/sitemap.xml';
   const path = join(OUT, 'sitemap.xml');
   if (!existsSync(path)) return fail(file, 'missing');
@@ -425,9 +542,11 @@ const checkSitemap = (articles, sections) => {
   const expected = [
     `${SITE}/`,
     `${SITE}/cv`,
-    `${SITE}/articles/${ABOUT.id}`,
-    ...sections.map(({ id }) => `${SITE}/articles/${id}`),
+    ...tabs.map(({ id }) => `${SITE}/articles/${id}`),
     ...articles.map(({ slug }) => `${SITE}/articles/${slug}`),
+    ...books
+      .flatMap(book => [book, ...book.chapters])
+      .map(({ slug }) => `${SITE}/articles/${slug}`),
   ];
   if (actual.length !== expected.length)
     fail(file, `has ${actual.length} URLs, expected ${expected.length}`);
@@ -481,14 +600,21 @@ const checkComments = articles => {
 if (existsSync(OUT)) {
   const articles = readdirSync(join(CONTENT, 'articles')).map(readArticle);
   const sections = readIndex(articles);
-  const built = checkFiles(articles, sections);
-  const tabs = [...sections, ABOUT];
+  const books = BOOKS.map(readBook);
+  const built = checkFiles(articles, sections, books);
+  const tabs = [...sections, NOVELS, ABOUT];
   if (built.hasAbout) checkAbout(tabs);
   built.sections.forEach(section => checkSection(section, tabs));
   built.articles.forEach(article => checkArticle(article, articles, sections));
-  checkSitemap(articles, sections);
+  if (built.hasNovels) checkNovels(tabs, books);
+  built.books.forEach(checkBook);
+  built.chapters.forEach(checkChapter);
+  checkSitemap(articles, tabs, books);
   checkRedirects();
-  checkComments(articles);
+  checkComments([
+    ...articles,
+    ...books.flatMap(book => [book, ...book.chapters]),
+  ]);
 } else {
   fail(OUT, 'not found, run pnpm -F tod-blog build first');
 }

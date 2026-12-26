@@ -4,6 +4,8 @@ import { notFound } from 'next/navigation';
 
 import type { Metadata } from 'next';
 
+import ArticleGrid from '@/app/articles/components/ArticleGrid';
+import BackLink from '@/components/BackLink';
 import {
   getArticle,
   getArticleSections,
@@ -51,16 +53,8 @@ const ArticlePage = async ({ params }: ArticlePageProps) => {
   const sectionPath = `/articles/${section.id}`;
   const related = getRelatedArticles(slug);
 
-  const backLink = (
-    <Link
-      className='rounded-sm text-sm text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring'
-      href={sectionPath}
-    >
-      ← 回{section.title}
-    </Link>
-  );
   const info = (
-    <div className='text-sm text-muted-foreground'>
+    <>
       <time className='tabular-nums' dateTime={date}>
         {date}
       </time>
@@ -76,30 +70,15 @@ const ArticlePage = async ({ params }: ArticlePageProps) => {
           </li>
         ))}
       </ul>
-    </div>
+    </>
   );
 
   return (
-    <div className='lg:grid lg:grid-cols-[minmax(0,40ic)_minmax(13rem,1fr)] lg:gap-x-16'>
-      <article>
-        <header>
-          <div className='mb-6 lg:hidden'>{backLink}</div>
-          <h1 className='text-3xl leading-tight font-bold text-balance'>
-            {title}
-          </h1>
-          <div className='mt-4 lg:hidden'>{info}</div>
-        </header>
-        <MarkdownRenderer className='mt-10 max-w-[40ic] text-pretty lg:mt-8'>
-          {content}
-        </MarkdownRenderer>
-      </article>
-      {/* The negative margin and padding keep overflow from cutting off focus rings. */}
-      <aside className='lg:sticky lg:top-[6.2rem] lg:-mx-1 lg:max-h-[calc(100dvh-6.2rem)] lg:self-start lg:overflow-y-auto lg:px-1 lg:pt-2 lg:pb-6'>
-        <div className='hidden lg:block'>
-          {backLink}
-          <div className='mt-10.5'>{info}</div>
-        </div>
-        {related.length > 0 && (
+    <ArticleGrid
+      backLink={<BackLink href={sectionPath} title={section.title} />}
+      info={info}
+      related={
+        related.length > 0 && (
           <nav aria-labelledby='related-articles' className='mt-16 lg:mt-8'>
             <h2 className='font-semibold' id='related-articles'>
               相關文章
@@ -125,9 +104,14 @@ const ArticlePage = async ({ params }: ArticlePageProps) => {
               ))}
             </ul>
           </nav>
-        )}
-      </aside>
-    </div>
+        )
+      }
+      title={title}
+    >
+      <MarkdownRenderer className='max-w-[40ic] text-pretty'>
+        {content}
+      </MarkdownRenderer>
+    </ArticleGrid>
   );
 };
 
