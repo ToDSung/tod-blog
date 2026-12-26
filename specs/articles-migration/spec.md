@@ -35,7 +35,7 @@ Status: Approved（2026-12-23，實作中）
 | D14 | 關閉舊站後刪除整個 packages/articles | 舊站關閉後沒有任何東西使用它，同一份文章留兩份會各自被修改 |
 | D15 | 新站先上線並驗證，再關閉舊站、刪除 packages/articles，分成兩個 PR | 兩個站都從 main 部署（2026-12-23 查 GitHub deployments）。先關舊站會有一段時間讀不到文章 |
 | D16 | 文章區域在 app/articles/layout.tsx 設定自己的字型與靠左對齊，不沿用 root layout 的 Caveat 與 text-justify | 手寫字型會套到內文，左右對齊會套到內文與程式碼。只改文章區域時，首頁與履歷頁的字型與對齊不變 |
-| D17 | 文章分成「有感而發」與「技術筆記」兩類，各有一頁：/articles/reflections 與 /articles/tech。分頁籤依序是「有感而發」「技術筆記」「關於」，自我介紹放在「關於」頁 /articles/about。/articles 沒有頁面，由 vercel.json 永久轉址到 /articles/reflections。兩個類別頁都依日期從新到舊排序。文章屬於哪一類寫在 content/articles-index.json | 兩類文章的讀者不同，分開後每頁更短，也能各自分享。文章清單直接連到類別頁，讀者不必多點一次就看得到文章。靜態匯出不套用 next.config.js 的 redirects，所以轉址寫在 vercel.json。類別集中在一個檔案，漏列文章時建置就會失敗 |
+| D17 | 文章分成「有感而發」與「技術筆記」兩類，各有一頁：/articles/reflections 與 /articles/tech。分頁籤依序是「有感而發」「技術筆記」「關於」，自我介紹放在「關於」頁 /articles/about。/articles 沒有頁面，由 repo 根目錄的 vercel.json 永久轉址到 /articles/reflections。兩個類別頁都依日期從新到舊排序。文章屬於哪一類寫在 content/articles-index.json | 兩類文章的讀者不同，分開後每頁更短，也能各自分享。文章清單直接連到類別頁，讀者不必多點一次就看得到文章。靜態匯出不套用 next.config.js 的 redirects，所以轉址寫在 vercel.json。類別集中在一個檔案，漏列文章時建置就會失敗 |
 | D18 | 兩類用不同的版面：技術筆記只列標題，有感而發附上開頭文字 | 查技術的人看標題就能判斷，讀隨筆的人要先看到語氣 |
 | D19 | 文章的關聯由寫作者讀過內文後寫在 frontmatter 的 related，只寫在較新的那一篇，兩篇的頁面都顯示對方。沒有相關文章時寫空陣列 | 標籤相同的文章不一定談同一件事，用標籤推算會連到不相關的文章。只寫一邊時，新增文章不必修改舊文章，兩邊也不會不一致。欄位必填，漏寫時建置就會失敗 |
 
@@ -204,7 +204,6 @@ packages/tod-blog/
 ├── lib/articles.ts             # 讀檔、解析、驗證、排序
 ├── lib/metadata.ts             # 「關於」頁與類別頁的 metadata
 ├── public/article-images/<slug>/
-├── vercel.json                 # /articles 的轉址
 └── scripts/check-articles.mjs  # 檢查 out，CI 會執行
 ```
 
