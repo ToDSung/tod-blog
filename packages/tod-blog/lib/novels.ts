@@ -7,6 +7,7 @@ import { CONTENT_DIR, readMarkdown } from '@/lib/frontmatter';
 
 const NOVELS_DIR = path.join(CONTENT_DIR, 'novels');
 const BOOK_SLUGS = ['dead-owe-nothing', 'jade-roots'];
+const IMPORT_RECORD = 'source.json';
 
 export const NOVELS_SECTION = {
   id: 'novels',
@@ -66,7 +67,7 @@ export const getNovel = (slug: string): Novel => {
 
 export const getNovels = () => {
   const unlisted = readdirSync(NOVELS_DIR).filter(
-    name => !BOOK_SLUGS.includes(name)
+    name => name !== IMPORT_RECORD && !BOOK_SLUGS.includes(name)
   );
   if (unlisted.length > 0)
     throw new Error(

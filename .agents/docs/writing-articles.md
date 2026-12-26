@@ -38,11 +38,16 @@ related 寫在較新的那一篇，只列較舊文章的 slug。兩篇的頁面�
 
 「AI 小說」放在 content/novels，不列進 articles-index.json。每本書一個資料夾，`index.md` 是手寫的簡介，`001.md` 這類章節檔由腳本從小說 repo 的 `reader/` 產生。
 
+平常不必手動匯入。`.github/workflows/update-novels.yml` 每天檢查一次，小說有更新時匯入、建置、檢查，通過後直接推到 main。要立刻更新，就在 GitHub 的 Actions 頁手動執行它，或在本機執行：
+
 ```bash
 node packages/tod-blog/scripts/import-novels.mjs
 ```
 
-1. 每本書預設匯入到小說 repo 最新的一章。只想放到某一章時加 `--to <章號>`，兩本書共用同一個章號。腳本只留正文，不會改簡介。
-2. 不要手動改章節檔，要改就回小說 repo 改完再重新匯入。
-3. 作者說明只寫在每本書的簡介，章節頁不重複。寫作的模型有更換時，改簡介裡的說明。
-4. 匯入後照「新增一篇文章」第 6 步建置與檢查。
+1. `content/novels/source.json` 記錄每本書的 hash，也就是小說 repo 裡該書 `reader/` 資料夾的 git tree hash。hash 相同就跳過，不同就匯入到最新的一章。
+2. 改了腳本的輸出格式時加 `--force`，讓 hash 相同的書也重新匯入。
+3. 不要手動改章節檔，要改就回小說 repo 改，合併進 main 後才會被匯入。
+4. 小說 repo 刪掉已經匯入的章節時，腳本會報錯。確定要刪，就先刪掉這裡對應的章節檔再匯入。
+5. 作者說明只寫在每本書的簡介，章節頁不重複。寫作的模型有更換時，改簡介裡的說明。
+6. 在本機匯入後，照「新增一篇文章」第 6 步建置與檢查。
+7. workflow 用 secret `NOVEL_DEPLOY_KEY` 讀取小說 repo，它是小說 repo 的唯讀 deploy key。

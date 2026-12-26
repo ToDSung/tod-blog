@@ -5,6 +5,7 @@ import { parseArgs } from 'node:util';
 
 const DEFAULT_REF = 'origin/main';
 const NOVELS = join(import.meta.dirname, '../content/novels');
+const RECORD = join(NOVELS, 'source.json');
 
 const BOOKS = [
   { name: '亡者不欠帳', slug: 'dead-owe-nothing' },
@@ -27,7 +28,7 @@ const AUTHOR_MATERIAL = [
 
 const { values } = parseArgs({
   options: {
-    to: { type: 'string' },
+    force: { type: 'boolean', default: false },
     source: { type: 'string', default: 'D:/novel' },
     ref: { type: 'string', default: DEFAULT_REF },
   },
@@ -91,30 +92,42 @@ date: ${quote(readDate(file))}
 
 ${addHardBreaks(text)}
 `;
-  return { file, content };
+  return { number, file, content };
 };
 
 const buildBook = book => {
+  const folder = `novels/${book.name}/reader`;
+  const hash = git('ls-tree', '--object-only', values.ref, '--', folder).trim();
+  if (!hash) return fail(folder, 'not found');
+  if (hash === record[book.slug] && !values.force)
+    return { ...book, hash, chapters: [] };
+
   const target = join(NOVELS, book.slug);
   const intro = join(target, 'index.md');
   if (!existsSync(intro))
     return fail(intro, 'not found, write the intro first');
 
-  const folder = `novels/${book.name}/reader/`;
-  const paths = git('ls-tree', '-r', '--name-only', values.ref, '--', folder)
+  const paths = git(
+    'ls-tree',
+    '-r',
+    '--name-only',
+    values.ref,
+    '--',
+    `${folder}/`
+  )
     .split('\n')
     .filter(path => CHAPTER_PATH.test(path));
   const numbers = paths.map(path => Number(CHAPTER_PATH.exec(path)[1]));
   if (numbers.length === 0) return fail(folder, 'has no chapters');
-  const to = Number(values.to ?? Math.max(...numbers));
+  const last = Math.max(...numbers);
 
   const later = readdirSync(target).filter(
-    name => Number(/^(\d+)\.md$/.exec(name)?.[1]) > to
+    name => Number(/^(\d+)\.md$/.exec(name)?.[1]) > last
   );
   if (later.length > 0)
-    fail(target, `already has chapters after ${to}: ${later.join(', ')}`);
+    fail(target, `has chapters the source no longer has: ${later.join(', ')}`);
 
-  const outputs = Array.from({ length: to }, (_, index) => {
+  const chapters = Array.from({ length: last }, (_, index) => {
     const number = index + 1;
     const matches = paths.filter((_, at) => numbers[at] === number);
     if (matches.length !== 1)
@@ -124,19 +137,40 @@ const buildBook = book => {
       );
     return buildChapter(book, number, matches[0]);
   });
-  return { name: book.name, to, outputs };
+  return { ...book, hash, chapters };
 };
 
-if (values.to !== undefined && !/^[1-9]\d*$/.test(values.to))
-  fail('--to', 'expected the last chapter number to import, e.g. --to 5');
-exitOnFailure();
+const describe = ({ chapters }) => {
+  if (chapters.length === 0) return 'up to date';
+  const added = chapters.filter(({ file }) => !existsSync(file));
+  const changed = chapters.filter(
+    ({ file, content }) =>
+      existsSync(file) && readFileSync(file, 'utf8') !== content
+  );
+  const list = [
+    ['added', added],
+    ['changed', changed],
+  ]
+    .filter(([, entries]) => entries.length > 0)
+    .map(
+      ([verb, entries]) =>
+        `${verb} ${entries.map(({ number }) => number).join(', ')}`
+    );
+  return list.join('; ') || 'imported, no chapter changed';
+};
 
 if (values.ref === DEFAULT_REF) git('fetch', '--quiet', 'origin');
 
+const record = existsSync(RECORD)
+  ? JSON.parse(readFileSync(RECORD, 'utf8'))
+  : {};
 const books = BOOKS.map(buildBook);
 exitOnFailure();
 
-for (const { file, content } of books.flatMap(({ outputs }) => outputs))
+for (const book of books) console.log(`${book.name}: ${describe(book)}`);
+
+for (const { file, content } of books.flatMap(({ chapters }) => chapters))
   writeFileSync(file, content);
-const ranges = books.map(({ name, to }) => `${name} 1-${to}`);
-console.log(`Imported chapters: ${ranges.join(', ')}.`);
+// Written last, so a run that stops halfway imports the book again.
+const hashes = Object.fromEntries(books.map(({ slug, hash }) => [slug, hash]));
+writeFileSync(RECORD, `${JSON.stringify(hashes, null, 2)}\n`);
