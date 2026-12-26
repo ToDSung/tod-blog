@@ -13,7 +13,7 @@ import { getSectionTabs } from '@/lib/sections';
 export const generateMetadata = () =>
   getListMetadata({
     title: NOVELS_SECTION.title,
-    description: `Tod Sung 的${NOVELS_SECTION.title}，共 ${getNovels().length} 本`,
+    description: `AI 撰寫的小說，共 ${getNovels().length} 本`,
     path: NOVELS_SECTION.path,
   });
 

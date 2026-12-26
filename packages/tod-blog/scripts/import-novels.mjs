@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 
@@ -95,8 +95,16 @@ ${addHardBreaks(text)}
 };
 
 const buildBook = (book, to) => {
-  const intro = join(NOVELS, book.slug, 'index.md');
-  if (!existsSync(intro)) fail(intro, 'not found, write the intro first');
+  const target = join(NOVELS, book.slug);
+  const intro = join(target, 'index.md');
+  if (!existsSync(intro))
+    return fail(intro, 'not found, write the intro first');
+
+  const later = readdirSync(target).filter(
+    name => Number(/^(\d+)\.md$/.exec(name)?.[1]) > to
+  );
+  if (later.length > 0)
+    fail(target, `already has chapters after ${to}: ${later.join(', ')}`);
 
   const folder = `novels/${book.name}/reader/`;
   const paths = git('ls-tree', '-r', '--name-only', values.ref, '--', folder)

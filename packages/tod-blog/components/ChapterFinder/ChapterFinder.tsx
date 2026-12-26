@@ -32,6 +32,8 @@ interface ChapterSearchProps extends Omit<ChapterFinderProps, 'bookPath'> {
   onSelect: (number: number) => void;
 }
 
+const EMPTY_MESSAGE = '找不到章節';
+
 // NFKC turns the full-width digits of a Chinese input method into ASCII.
 const normalize = (text: string) =>
   text.normalize('NFKC').replace(/\s/g, '').toLowerCase();
@@ -52,6 +54,7 @@ const ChapterSearch = ({ chapters, current, onSelect }: ChapterSearchProps) => {
   const [search, setSearch] = useState<string>();
   const [highlighted, setHighlighted] = useState(getChapterTitle(current));
   const listRef = useRef<HTMLDivElement>(null);
+  const results = findChapters(chapters, search ?? '');
 
   // Undefined means nothing was typed yet, so the list stays at the current chapter.
   useEffect(() => {
@@ -78,10 +81,14 @@ const ChapterSearch = ({ chapters, current, onSelect }: ChapterSearchProps) => {
         value={search ?? ''}
         onValueChange={handleSearch}
       />
+      {/* A live region is announced only if it exists before its text changes. */}
+      <p className='sr-only' role='status'>
+        {results.length === 0 && EMPTY_MESSAGE}
+      </p>
       <CommandList ref={listRef} label='章節'>
-        <CommandEmpty>找不到章節</CommandEmpty>
+        <CommandEmpty aria-hidden>{EMPTY_MESSAGE}</CommandEmpty>
         <CommandGroup>
-          {findChapters(chapters, search ?? '').map(chapter => (
+          {results.map(chapter => (
             <CommandItem
               key={chapter.number}
               aria-current={
