@@ -15,6 +15,7 @@ Load these ONLY when the trigger applies. Do not preload them all.
 | When you are about to… | Read first |
 | --- | --- |
 | Add or modify a component under `packages/ui/src/` (including any `shadcn add`) | [.agents/docs/ui-conventions.md](.agents/docs/ui-conventions.md) |
+| Change how a page or component in `packages/tod-blog` looks (layout, spacing, type size, line breaks) | [.agents/docs/typography.md](.agents/docs/typography.md) |
 | Write or modify source code in any package (comments, JSDoc, `eslint-disable`, `@ts-expect-error`) | [.agents/docs/code-comments.md](.agents/docs/code-comments.md) |
 | Add or edit an article under `packages/tod-blog/content/` (including filling in `related`) | [.agents/docs/writing-articles.md](.agents/docs/writing-articles.md) |
 | Add a backend / API / server to this repo | [.agents/docs/backend-roadmap.md](.agents/docs/backend-roadmap.md) |
