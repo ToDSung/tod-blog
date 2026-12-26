@@ -5,7 +5,7 @@ import { SiAboutdotme } from 'react-icons/si';
 import NavbarComponent from '@/components/Navbar';
 
 const TABS = [
-  { name: '文章清單', link: '/articles', icon: MdArticle },
+  { name: '文章清單', link: '/articles/reflections', icon: MdArticle },
   { name: '關於我', link: '/cv', icon: SiAboutdotme },
 ];
 
