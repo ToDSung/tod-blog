@@ -32,7 +32,7 @@ const ChapterNav = ({
       {previous ? (
         <Button
           asChild
-          className='max-w-full shrink justify-self-start'
+          className='max-w-full justify-self-start'
           variant='outline'
         >
           <Link href={getChapterPath(bookPath, previous.number)} rel='prev'>
@@ -55,7 +55,7 @@ const ChapterNav = ({
       {next ? (
         <Button
           asChild
-          className='max-w-full shrink justify-self-end'
+          className='max-w-full justify-self-end'
           variant='outline'
         >
           <Link href={getChapterPath(bookPath, next.number)} rel='next'>

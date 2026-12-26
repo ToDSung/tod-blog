@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 
 import type { Metadata } from 'next';
 
+import ArticleGrid from '@/app/articles/components/ArticleGrid';
 import BackLink from '@/components/BackLink';
 import ChapterNav from '@/components/ChapterNav';
 import { getChapterPath, getChapterTitle } from '@/lib/chapters';
@@ -58,25 +59,23 @@ const ChapterPage = async ({ params }: ChapterPageProps) => {
   };
 
   return (
-    <>
-      <BackLink href={novel.path} title={novel.title} />
-      <article className='mt-6'>
-        <header className='mb-6 border-b pb-6'>
-          <h1 className='text-3xl leading-tight font-bold'>
-            {getChapterTitle(chapter)}
-          </h1>
-          <time
-            className='mt-4 block text-sm text-muted-foreground'
-            dateTime={chapter.date}
-          >
-            {chapter.date}
-          </time>
-        </header>
+    <ArticleGrid
+      backLink={<BackLink href={novel.path} title={novel.title} />}
+      info={
+        <time className='tabular-nums' dateTime={chapter.date}>
+          {chapter.date}
+        </time>
+      }
+      title={getChapterTitle(chapter)}
+    >
+      <div className='max-w-[40ic]'>
         <ChapterNav {...navProps} label='上方章節導覽' />
-        <MarkdownRenderer className='my-8'>{chapter.content}</MarkdownRenderer>
+        <MarkdownRenderer className='mt-8 mb-12 text-pretty'>
+          {chapter.content}
+        </MarkdownRenderer>
         <ChapterNav {...navProps} label='下方章節導覽' />
-      </article>
-    </>
+      </div>
+    </ArticleGrid>
   );
 };
 

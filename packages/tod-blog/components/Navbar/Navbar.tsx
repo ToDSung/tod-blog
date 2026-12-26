@@ -71,10 +71,10 @@ const Navbar = ({
     <>
       <nav
         className={`
-        fixed z-10 flex min-h-[3.25rem] w-screen justify-center border-b-2 ${className}
+        fixed inset-x-0 z-10 flex min-h-[3.25rem] justify-center border-b-2 ${className}
       `}
       >
-        <div className='flex w-[80vw] max-w-screen-xl flex-wrap items-center justify-between sm:flex-row'>
+        <div className='flex w-[80vw] max-w-5xl flex-wrap items-center justify-between sm:flex-row'>
           <MainSide title={title} tabs={tabs} />
           <IconSide tabs={tabs} socialMedias={socialMedias} />
         </div>

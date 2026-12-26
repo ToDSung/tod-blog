@@ -29,12 +29,24 @@ export interface ArticleSection {
   articles: Article[];
 }
 
+export type ArticleTab = Pick<ArticleSection, 'id' | 'title'> & {
+  tags: ArticleTag[];
+};
+
 interface ArticlesIndex {
   sections: (Omit<ArticleSection, 'articles'> & { slugs: string[] })[];
   tags: ArticleTag[];
 }
 
 const INDEX: ArticlesIndex = articlesIndex;
+
+const NOVELS_TAB: ArticleTab = {
+  id: NOVELS_SECTION.id,
+  title: NOVELS_SECTION.title,
+  tags: [],
+};
+
+export const ABOUT_TAB: ArticleTab = { id: 'about', title: '關於', tags: [] };
 
 const findRepeated = (values: string[]) =>
   values.filter((value, index) => values.indexOf(value) !== index);
@@ -100,15 +112,15 @@ export const getArticle = (slug: string): Article => {
 
 const checkIndex = () => {
   const listed = INDEX.sections.flatMap(({ slugs }) => slugs);
-  const sectionIds = [...INDEX.sections.map(({ id }) => id), NOVELS_SECTION.id];
+  const tabIds = [...INDEX.sections, NOVELS_TAB, ABOUT_TAB].map(({ id }) => id);
   const files = readdirSync(ARTICLES_DIR)
     .filter(fileName => fileName.endsWith('.md'))
     .map(fileName => path.basename(fileName, '.md'));
 
   const problems = [
     ...files
-      .filter(slug => sectionIds.includes(slug))
-      .map(slug => `"${slug}" is a section, so no article can use it as slug`),
+      .filter(slug => tabIds.includes(slug))
+      .map(slug => `"${slug}" is a tab, so no article can use it as slug`),
     ...files
       .filter(slug => !listed.includes(slug))
       .map(slug => `"${slug}" is not listed`),
@@ -164,6 +176,16 @@ export const getArticleSections = (): ArticleSection[] => {
 
   return sections;
 };
+
+export const getArticleTabs = (): ArticleTab[] => [
+  ...getArticleSections().map(({ id, title, articles }) => ({
+    id,
+    title,
+    tags: getArticleTags(articles),
+  })),
+  NOVELS_TAB,
+  ABOUT_TAB,
+];
 
 export const getArticles = () =>
   getArticleSections().flatMap(({ articles }) => articles);
