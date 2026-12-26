@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 
 import type { Metadata } from 'next';
 
+import BackLink from '@/components/BackLink';
 import TagLink from '@/components/TagLink';
 import {
   getArticle,
@@ -54,12 +55,7 @@ const ArticlePage = async ({ params }: ArticlePageProps) => {
 
   return (
     <>
-      <Link
-        className='inline-block rounded-sm py-0.5 text-sm text-muted-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring'
-        href={sectionPath}
-      >
-        ← 回{section.title}
-      </Link>
+      <BackLink href={sectionPath} title={section.title} />
       <article className='mt-6'>
         <header className='mb-8 border-b pb-6'>
           <h1 className='text-3xl leading-tight font-bold'>{title}</h1>

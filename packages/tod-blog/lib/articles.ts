@@ -1,12 +1,10 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 
-import { VFile } from 'vfile';
-import { matter } from 'vfile-matter';
-
 import articlesIndex from '@/content/articles-index.json';
+import { CONTENT_DIR, readMarkdown } from '@/lib/frontmatter';
+import { NOVELS_SECTION } from '@/lib/novels';
 
-const CONTENT_DIR = path.join(process.cwd(), 'content');
 const ARTICLES_DIR = path.join(CONTENT_DIR, 'articles');
 
 export interface ArticleTag {
@@ -38,44 +36,15 @@ interface ArticlesIndex {
 
 const INDEX: ArticlesIndex = articlesIndex;
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null;
-
-const isCalendarDate = (value: string) => {
-  const date = new Date(value);
-  return (
-    !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value
-  );
-};
-
 const findRepeated = (values: string[]) =>
   values.filter((value, index) => values.indexOf(value) !== index);
 
-const parseFrontmatter = (
-  fileName: string,
-  data: unknown
-): Omit<Article, 'slug' | 'content'> => {
-  const fields = isRecord(data) ? data : {};
-
-  const fail = (field: string, expected: string): never => {
-    throw new Error(
-      `${fileName}: "${field}" must be ${expected}, got ${JSON.stringify(fields[field])}`
-    );
-  };
-
-  const readText = (field: string) => {
-    const value = fields[field];
-    return typeof value === 'string' && value.trim()
-      ? value
-      : fail(field, 'a non-empty string');
-  };
-
-  const readDate = (field: string) => {
-    const value = fields[field];
-    return typeof value === 'string' && isCalendarDate(value)
-      ? value
-      : fail(field, 'a real day as a YYYY-MM-DD string');
-  };
+export const getArticle = (slug: string): Article => {
+  const fileName = `${slug}.md`;
+  const { content, fields, fail, readText, readDate } = readMarkdown(
+    ARTICLES_DIR,
+    fileName
+  );
 
   const readTags = (field: string) => {
     const value = fields[field];
@@ -119,36 +88,19 @@ const parseFrontmatter = (
   };
 
   return {
+    slug,
     title: readText('title'),
     description: readText('description'),
     date: readDate('date'),
     tags: readTags('tags'),
     related: readRelated('related'),
-  };
-};
-
-export const getArticle = (slug: string): Article => {
-  const fileName = `${slug}.md`;
-  const file = new VFile(readFileSync(path.join(ARTICLES_DIR, fileName)));
-
-  try {
-    matter(file, { strip: true });
-  } catch (cause) {
-    throw new Error(`${fileName}: invalid YAML frontmatter: ${cause}`, {
-      cause,
-    });
-  }
-
-  return {
-    slug,
-    ...parseFrontmatter(fileName, file.data['matter']),
-    content: String(file),
+    content,
   };
 };
 
 const checkIndex = () => {
   const listed = INDEX.sections.flatMap(({ slugs }) => slugs);
-  const sectionIds = INDEX.sections.map(({ id }) => id);
+  const sectionIds = [...INDEX.sections.map(({ id }) => id), NOVELS_SECTION.id];
   const files = readdirSync(ARTICLES_DIR)
     .filter(fileName => fileName.endsWith('.md'))
     .map(fileName => path.basename(fileName, '.md'));

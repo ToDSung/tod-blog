@@ -4,15 +4,17 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 
-import type { Article, ArticleSection, ArticleTag } from '@/lib/articles';
+import type { Article } from '@/lib/articles';
+import type { SectionTab } from '@/lib/sections';
 
+import SectionTabs from '@/components/SectionTabs';
 import TagLink from '@/components/TagLink';
 
 interface SectionArticlesProps {
   // Everything passed here ships to the browser, and content holds private comments.
   articles: Omit<Article, 'content' | 'related'>[];
   sectionId: string;
-  sections: (Pick<ArticleSection, 'id' | 'title'> & { tags: ArticleTag[] })[];
+  sections: SectionTab[];
   showExcerpt: boolean;
 }
 
@@ -39,26 +41,11 @@ const SectionView = ({
 
   return (
     <>
-      <nav aria-label='類別'>
-        <ul className='flex gap-6 border-b'>
-          {sections.map(({ id, title, tags }) => (
-            <li key={id}>
-              <Link
-                aria-current={id === sectionId ? 'page' : undefined}
-                className='-mb-px block rounded-t-sm border-b-2 border-transparent py-2 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:border-foreground aria-[current=page]:text-foreground'
-                href={
-                  currentTag &&
-                  tags.some(({ slug }) => slug === currentTag.slug)
-                    ? `/articles/${id}?tag=${currentTag.slug}`
-                    : `/articles/${id}`
-                }
-              >
-                {title}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      <SectionTabs
+        currentId={sectionId}
+        currentTag={currentTag}
+        sections={sections}
+      />
       <div className='mt-10 flex items-baseline gap-4'>
         <h1 className='text-4xl font-bold'>{section?.title}</h1>
         <p className='text-muted-foreground' role='status'>

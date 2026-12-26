@@ -12,6 +12,7 @@ import {
   getArticlesIntro,
 } from '@/lib/articles';
 import { getListMetadata } from '@/lib/metadata';
+import { NOVELS_SECTION, getNovels } from '@/lib/novels';
 
 const TITLE = '文章清單';
 
@@ -21,6 +22,28 @@ export const metadata = getListMetadata({
   path: '/articles',
 });
 
+const getSectionCards = () => {
+  const novels = getNovels();
+
+  return [
+    ...getArticleSections().map(({ id, title, articles }) => ({
+      id,
+      title,
+      count: `${articles.length} 篇`,
+      links: getArticleTags(articles).map(({ slug, name }) => ({
+        href: `/articles/${id}?tag=${slug}`,
+        name,
+      })),
+    })),
+    {
+      id: NOVELS_SECTION.id,
+      title: NOVELS_SECTION.title,
+      count: `${novels.length} 本`,
+      links: novels.map(({ path, title }) => ({ href: path, name: title })),
+    },
+  ];
+};
+
 const ArticlesPage = () => (
   <>
     <h1 className='text-4xl font-bold'>{TITLE}</h1>
@@ -29,7 +52,7 @@ const ArticlesPage = () => (
         {getArticlesIntro()}
       </MarkdownRenderer>
       <div className='grid gap-6 md:mt-6 md:grid-cols-2'>
-        {getArticleSections().map(({ id, title, articles }) => (
+        {getSectionCards().map(({ id, title, count, links }) => (
           <Card key={id} className='relative gap-5 py-6'>
             <CardHeader className='grid-cols-[1fr_auto] items-baseline px-6'>
               <h2 className='text-2xl font-bold'>
@@ -40,17 +63,13 @@ const ArticlesPage = () => (
                   {title}
                 </Link>
               </h2>
-              <span className='text-base text-muted-foreground'>
-                {articles.length} 篇
-              </span>
+              <span className='text-base text-muted-foreground'>{count}</span>
             </CardHeader>
             <CardContent className='px-6'>
               <ul className='flex flex-wrap gap-2'>
-                {getArticleTags(articles).map(({ slug, name }) => (
-                  <li key={slug} className='relative'>
-                    <TagLink href={`/articles/${id}?tag=${slug}`}>
-                      {name}
-                    </TagLink>
+                {links.map(({ href, name }) => (
+                  <li key={href} className='relative'>
+                    <TagLink href={href}>{name}</TagLink>
                   </li>
                 ))}
               </ul>
