@@ -1,7 +1,7 @@
 import type { Article } from '@/lib/articles';
 
 import SectionArticles from '@/components/SectionArticles';
-import { getArticleSections, getArticleTags } from '@/lib/articles';
+import { getArticleSections, getArticleTabs } from '@/lib/articles';
 import { getListMetadata } from '@/lib/metadata';
 
 const getSection = (id: string) => {
@@ -43,12 +43,8 @@ const SectionPage = ({ id }: SectionPageProps) => {
         tags: article.tags,
       }))}
       sectionId={id}
-      sections={getArticleSections().map(section => ({
-        id: section.id,
-        title: section.title,
-        tags: getArticleTags(section.articles),
-      }))}
       showExcerpt={showExcerpt}
+      tabs={getArticleTabs()}
     />
   );
 };

@@ -10,7 +10,7 @@ interface ArticlesLayoutProps {
 
 const ArticlesLayout = ({ children }: ArticlesLayoutProps) => {
   return (
-    <div className='mx-auto w-full max-w-3xl px-2 py-8 text-start font-sans'>
+    <div className='mx-auto w-full max-w-5xl px-2 pt-12 pb-24 text-start font-sans [text-autospace:normal] sm:px-0 [&_code]:[text-autospace:no-autospace]'>
       {children}
       <Script
         src={`https://www.googletagmanager.com/gtag/js?id=${GOOGLE_ANALYTICS_ID}`}
