@@ -19,10 +19,10 @@ Load these ONLY when the trigger applies. Do not preload them all.
 | Write or modify source code in any package (comments, JSDoc, `eslint-disable`, `@ts-expect-error`) | [.agents/docs/code-comments.md](.agents/docs/code-comments.md) |
 | Add or edit an article under `packages/tod-blog/content/` (including filling in `related`) | [.agents/docs/writing-articles.md](.agents/docs/writing-articles.md) |
 | Add a backend / API / server to this repo | [.agents/docs/backend-roadmap.md](.agents/docs/backend-roadmap.md) |
-| Write or revise any document (`specs/`, `.agents/docs/`, READMEs) | [.agents/docs/writing-standards.md](.agents/docs/writing-standards.md) |
+| Write or revise a spec or plan under `specs/` | [specs/README.md](specs/README.md) |
 | Install, update, or edit a skill (`.agents/skills/`, `skills-lock.json`); never edit `.claude/skills/` — it is generated | [.agents/docs/skills.md](.agents/docs/skills.md) |
 
-Prose written in this repo — internal documents and replies to the owner alike — follows that writing standard: Taiwan Traditional Chinese usage, sparing Markdown emphasis, every "done" backed by evidence. It builds on the `iso-24495-skill` plain-language skill; read the standard before writing a document, not after.
+This repo has no writing standard of its own. Before writing a document, read the global one: `~/.claude/skills/tod-mode/references/zh-docs.md` for a Chinese document, and the `writing-for-agents` skill as well for a document agents read, such as this file or `.agents/docs/`. Blog articles under `packages/tod-blog/content/` follow only `writing-articles.md`.
 
 ## Repository overview
 

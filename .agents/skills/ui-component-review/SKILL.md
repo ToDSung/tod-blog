@@ -56,7 +56,7 @@ The owner judges the component in a Storybook dev server, and a server started b
 
 If the owner later says a component looks unstyled, compare against a freshly started server before touching the component.
 
-Write the report in Taiwan Traditional Chinese following `.agents/docs/writing-standards.md`; the reviewer reports themselves may be in English. Use these sections in this order:
+Write the report in Taiwan Traditional Chinese following the global `~/.claude/skills/tod-mode/references/zh-docs.md`; the reviewer reports themselves may be in English. Use these sections in this order:
 
 1. 與上游的差異: a table of item, upstream, this version, reason.
 2. 審查已修正: one line per fix, with its evidence (the probe result, or the `file:line` it was compared against).
