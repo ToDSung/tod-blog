@@ -38,7 +38,7 @@ related 寫在較新的那一篇，只列較舊文章的 slug。兩篇的頁面�
 
 「AI 小說」放在 content/novels，不列進 articles-index.json。每本書一個資料夾，`index.md` 是手寫的簡介，`001.md` 這類章節檔由腳本從小說 repo 的 `reader/` 產生。
 
-平常不必手動匯入。`.github/workflows/update-novels.yml` 每天檢查一次，小說有更新時匯入、建置、檢查，通過後直接推到 main。要立刻更新，就在 GitHub 的 Actions 頁手動執行它，或在本機執行：
+平常不必手動匯入。小說 repo 的 main 有 `reader/` 的改動時，它的 `.github/workflows/notify-tod-blog.yml` 會觸發這裡的 `.github/workflows/update-novels.yml`，匯入、建置、檢查都通過後直接推到 main。沒有定時檢查，所以通知失敗時要補跑，就在 GitHub 的 Actions 頁手動執行它，或在本機執行：
 
 ```bash
 node packages/tod-blog/scripts/import-novels.mjs
@@ -51,3 +51,4 @@ node packages/tod-blog/scripts/import-novels.mjs
 5. 作者說明只寫在每本書的簡介，章節頁不重複。寫作的模型有更換時，改簡介裡的說明。
 6. 在本機匯入後，照「新增一篇文章」第 6 步建置與檢查。
 7. workflow 用 secret `NOVEL_DEPLOY_KEY` 讀取小說 repo，它是小說 repo 的唯讀 deploy key。
+8. 小說 repo 用 secret `TOD_BLOG_DISPATCH_TOKEN` 觸發這裡的 workflow，它是只授權 tod-blog 的 Actions 讀寫的 fine-grained token。小說合併後部落格沒有更新時，先到小說 repo 的 Actions 頁看通知是否失敗，例如 token 過期。
