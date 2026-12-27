@@ -2,7 +2,7 @@
 
 `specs/` 放進行中與已完成的工作規格。一個主題一個資料夾（例如 `specs/ui-library/`），資料夾內固定兩份文件：`spec.md` 寫「要做什麼、為什麼」，`plan.md` 寫「怎麼做、誰做、做完怎麼驗」。範例照 `specs/ui-library/`。
 
-文字風格依 [.agents/docs/writing-standards.md](../.agents/docs/writing-standards.md)。本檔只規定 spec 與 plan 的結構與硬規則。
+文字風格依全域的 `~/.claude/skills/tod-mode/references/zh-docs.md`。本檔只規定 spec 與 plan 的結構與硬規則。
 
 ## spec.md 的固定章節
 
