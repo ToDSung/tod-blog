@@ -1,11 +1,9 @@
 # Publishes the novels straight to main when their chapters changed in the
-# private novel repository. source.json records the last imported version.
+# private novel repository, whose notify-tod-blog.yml starts this workflow
+# after a merge. source.json records the last imported version.
 name: Update novels
 
 on:
-  schedule:
-    # 04:17 in Taipei. GitHub delays jobs that start on the hour.
-    - cron: '17 20 * * *'
   workflow_dispatch:
 
 permissions:
