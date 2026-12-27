@@ -52,7 +52,7 @@ CLI 一律只用 `--dry-run` 與 `--view` 跑，拿它印出的原始碼當範�
 `--view` 印出的是 `src/components/<kebab-case>.tsx`，內容是宣告式 `function`。CLI 不認得本檔的規範，所以每次抄進來之後必做：
 
 1. 建 `src/components/<PascalCase>/`，把內容寫成 `<PascalCase>.tsx`。
-2. 套用第二節：改成 arrow function、拆掉 React 命名空間、刪檔尾匯出區塊、把行內 props 型別抽成 `interface`、重排 props 順序。
+2. 套用第二節：改成 arrow function、拆掉 React 命名空間、刪檔尾匯出區塊、把行內 props 型別抽成 `interface`、重排 props 順序。`buttonVariants` 這類 cva 常數只有元件自己使用，不匯出（第一節第 7 條）。
 3. 複合元件（CLI 一個檔塞十幾個子元件）按第一節第二條拆開：每個子元件一個巢狀資料夾，`'use client'` 與該子元件真正用到的 import 逐檔補齊，主元件的 `index.ts` 當家族 barrel。
 4. 補 `index.ts`、`<PascalCase>.test.tsx` 與 `<PascalCase>.stories.tsx`。
 
@@ -99,6 +99,13 @@ CLI 一律只用 `--dry-run` 與 `--view` 跑，拿它印出的原始碼當範�
 12. `Slider` 沒有 `size`：滑塊固定 `size-3`，軌道粗 4px。滑塊底色寫死 `bg-white`，不用 token，因為暗色主題的軌道是深色，背景色 token 會讓滑塊沉進軌道。沒給 `value` 也沒給 `defaultValue` 時只畫一個滑塊。根元素與滑塊都是 `span`，停用樣式用 `data-disabled:`，`disabled:` 對它們不會生效。`role="slider"` 在滑塊上，所以單滑塊時 `aria-label` 與 `aria-labelledby` 轉給滑塊；多滑塊時根元素是 `role="group"` 並承接這個名稱，滑塊沿用 Radix 的 Minimum、Maximum。
 13. 直向的 `Field` 用 `gap-1`，再給 FieldLabel 多 `mb-1`：標籤到輸入框 8px，輸入框到說明、說明到錯誤訊息 4px，讓說明貼著它說明的欄位。橫向一律 `gap-2`，標籤不加下邊距。直向 Field 的標籤在控制項上方，字級縮成 `text-[0.8rem]`，不搶輸入框的份量；橫向的標籤是選項文字，維持 Label 的 `text-sm`。FieldDescription 與 FieldError 用 `text-xs leading-4`，再小一階。`FieldLabel` 不做上游的選項卡片樣式，所以沒有 `group/field-label`，Checkbox、RadioGroupItem、Switch 也不帶對應的 `group-has-[:focus-visible]/field-label:*`。
 14. 標題加說明的 Header（DialogHeader、AlertDialogHeader、SheetHeader、PopoverHeader、CardHeader）一律靠左，標題到說明 `gap-1`。Title 用 `text-base font-medium`，不加 `leading-none`，標題換行時兩行才不會疊在一起；CardTitle 另有 `leading-snug`（見 spec §5）。
+15. 文字對比在 hover 態也要達到 4.5:1，四種主題組合都算。下列三個 variant 的 hover 底色，`Button` 與連結形式的 `Badge` 必須相同，`theme-tokens.browser.test.tsx` 會擋下低於門檻的改動：
+    - `default`：`--primary` 混 15% 黑。不用降低不透明度的寫法，因為底色變淡後，`ocean` 亮色的淺色文字會看不清楚。
+    - `secondary`：`--secondary` 混 5% 的 `--foreground`。
+    - `destructive`：平時 `/10`，hover 時亮色 `/15`、暗色 `/20`。暗色超過 `/20` 就低於門檻。
+
+    `Button` 的 `outline` 與 `secondary` 在 `aria-expanded` 時用 hover 的底色，讓選單按鈕看得出已展開。
+16. 用 `dark:` 改邊框或底色時，同一個屬性的聚焦、展開、選取與 invalid 樣式也要補上 `dark:` 版本，例如 `dark:border-input` 配 `dark:focus-visible:border-ring`。編譯後 `dark:` 的規則排在後面，沒補的狀態樣式在暗色模式會被覆蓋。這類樣式用 `*.browser.test.tsx` 在四種主題組合下驗證，因為 jsdom 看不出規則的先後。
 
 ## 七、完成後的第一層審查
 

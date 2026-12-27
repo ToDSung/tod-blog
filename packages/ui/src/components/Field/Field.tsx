@@ -4,7 +4,7 @@ import { cn } from 'cn';
 import type { VariantProps } from 'class-variance-authority';
 import type { ComponentProps } from 'react';
 
-export const fieldVariants = cva(
+const fieldVariants = cva(
   'group/field flex w-full data-[invalid=true]:text-destructive',
   {
     variants: {

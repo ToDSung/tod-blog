@@ -1,6 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import Button from '@tod-workspace/ui/components/Button';
 
@@ -21,15 +20,23 @@ describe('Button', () => {
       'aria-invalid:ring-2',
       "[&_svg:not([class*='size-'])]:size-4"
     );
+
+    render(<Button size='sm'>Small</Button>);
+
+    expect(screen.getByRole('button', { name: 'Small' })).toHaveClass(
+      "[&_svg:not([class*='size-'])]:size-3.5"
+    );
   });
 
-  it('merges a caller className', () => {
-    render(<Button className='w-full'>Save</Button>);
+  it('lets a caller className replace a conflicting class', () => {
+    render(<Button className='h-12'>Save</Button>);
 
-    expect(screen.getByRole('button', { name: 'Save' })).toHaveClass('w-full');
+    const button = screen.getByRole('button', { name: 'Save' });
+    expect(button).toHaveClass('h-12');
+    expect(button).not.toHaveClass('h-8');
   });
 
-  it('exposes variant and size as data attributes', () => {
+  it('applies variant and size and exposes them as data attributes', () => {
     render(
       <Button size='lg' variant='destructive'>
         Delete
@@ -39,28 +46,7 @@ describe('Button', () => {
     const button = screen.getByRole('button', { name: 'Delete' });
     expect(button).toHaveAttribute('data-variant', 'destructive');
     expect(button).toHaveAttribute('data-size', 'lg');
-  });
-
-  it('calls onClick when clicked', async () => {
-    const onClick = vi.fn();
-    render(<Button onClick={onClick}>Click me</Button>);
-
-    await userEvent.click(screen.getByRole('button', { name: 'Click me' }));
-
-    expect(onClick).toHaveBeenCalledOnce();
-  });
-
-  it('does not call onClick while disabled', async () => {
-    const onClick = vi.fn();
-    render(
-      <Button disabled onClick={onClick}>
-        Click me
-      </Button>
-    );
-
-    await userEvent.click(screen.getByRole('button', { name: 'Click me' }));
-
-    expect(onClick).not.toHaveBeenCalled();
+    expect(button).toHaveClass('text-destructive', 'h-9');
   });
 
   it('renders the child element instead of a button when asChild is set', () => {

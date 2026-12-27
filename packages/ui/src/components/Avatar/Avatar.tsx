@@ -7,7 +7,7 @@ import { Avatar as AvatarPrimitive } from 'radix-ui';
 import type { VariantProps } from 'class-variance-authority';
 import type { ComponentProps } from 'react';
 
-export const avatarVariants = cva(
+const avatarVariants = cva(
   'group/avatar relative flex shrink-0 rounded-full select-none after:absolute after:inset-0 after:rounded-full after:border after:border-border after:mix-blend-darken dark:after:mix-blend-lighten',
   {
     variants: {
