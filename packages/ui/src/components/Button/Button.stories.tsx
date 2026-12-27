@@ -43,3 +43,7 @@ export const Link: Story = {
 export const Disabled: Story = {
   args: { children: 'Disabled', disabled: true },
 };
+
+export const Invalid: Story = {
+  args: { 'aria-invalid': true },
+};

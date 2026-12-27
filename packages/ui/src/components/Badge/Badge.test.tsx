@@ -20,6 +20,14 @@ describe('Badge', () => {
     expect(screen.getByText('Draft')).toHaveClass('border-border');
   });
 
+  it('borders a focused destructive badge in the destructive color', () => {
+    render(<Badge variant='destructive'>Removed</Badge>);
+
+    expect(screen.getByText('Removed')).toHaveClass(
+      'focus-visible:border-destructive/40'
+    );
+  });
+
   it('renders the child element instead of a span when asChild is set', () => {
     render(
       <Badge asChild>

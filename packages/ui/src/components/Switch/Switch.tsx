@@ -7,7 +7,7 @@ import { Switch as SwitchPrimitive } from 'radix-ui';
 import type { VariantProps } from 'class-variance-authority';
 import type { ComponentProps } from 'react';
 
-export const switchVariants = cva(
+const switchVariants = cva(
   'group/switch peer relative inline-flex shrink-0 items-center rounded-full border border-transparent transition-colors outline-none group-has-disabled/field:opacity-50 after:absolute after:-inset-x-3 after:-inset-y-2 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 data-checked:bg-primary data-unchecked:bg-input dark:data-unchecked:bg-input/80 disabled:cursor-not-allowed disabled:opacity-50',
   {
     variants: {

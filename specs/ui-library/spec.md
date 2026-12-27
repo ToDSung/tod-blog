@@ -131,7 +131,7 @@ Overlay 類：`dialog` `sheet` `popover` `tooltip` `dropdown-menu` `alert-dialog
 
 `card` 收上游全部子元件，不收 `size`（沒有需要精簡版卡片的地方），也不收圖片貼齊卡片邊緣的樣式（`has-[>img:first-child]` 那一組）。少了 `size`，上游的 `--card-spacing` 變數只剩一個值，間距直接寫 `4`。`CardFooter` 比照 `DialogFooter` 不加 `bg-muted/50`，只用 `border-t` 分隔，按鈕間距同為 `gap-2`。`CardTitle` 維持上游的 `leading-snug`：卡片標題常換行，`leading-none` 會讓兩行疊在一起。`CardTitle` 拿掉上游的 `cn-font-heading`，本 repo 沒有定義這個 class。
 
-`badge` 只收 `default`、`secondary`、`destructive`、`outline` 四個 variant，不收 `ghost` 與 `link`。badge 不是表單控制項，不收 `aria-invalid` 樣式。圓角維持上游的膠囊形 `rounded-4xl`。
+`badge` 只收 `default`、`secondary`、`destructive`、`outline` 四個 variant，不收 `ghost` 與 `link`。badge 不是表單控制項，不收 `aria-invalid` 樣式。`destructive` 聚焦時的邊框與 Button 相同，用 `border-destructive/40`，讓邊框與外圈同色系。圓角維持上游的膠囊形 `rounded-4xl`。
 
 `avatar` 只收 `Avatar`、`AvatarImage`、`AvatarFallback`；`AvatarBadge`、`AvatarGroup`、`AvatarGroupCount` 在出現使用情境前不收。`size` 照第六節改成 `sm` / `md` / `lg`，用 cva 加 `data-size`，與 Checkbox、Switch 相同。`AvatarFallback` 只在 `sm` 縮成 `text-xs`，`lg` 維持 `text-sm`，縮寫字母在 40px 內已經夠大。
 
@@ -253,4 +253,4 @@ motion 家族的 spring 一律是 `bounce: 0.2`、`duration: 0.35`（指示條�
 
 ## 10. 未決事項（實作時決定並回寫此文件）
 
-- professional 主題的具體 token 值：graphite/slate 起點已於 Phase 1.4 落地（對照主題定名 **`ocean`**）；owner 目視簽核微調方向仍待 Phase 6。注意：`--destructive` 亮色已因 a11y 對比門檻（4.5:1，destructive button 的 /10 tint 底）壓到 `oklch(0.5 0.19 25)`，微調時勿回淺。同一門檻也決定了另外四個值：`--destructive` 暗色 `oklch(0.706 0.16 25)`、`ocean` 暗色 `oklch(0.75 0.18 25)`，微調時勿調暗；`ocean` 亮色的 `--primary` `oklch(0.543 0.15 240)`，微調時勿回淺；未選中的 tab 文字 `text-foreground/64`，微調時勿降低不透明度。`--info`、`--tip`、`--warning` 也受同一門檻限制，微調時亮色勿調淺，暗色勿調暗。四種主題組合下所有 story 的靜態文字都在 4.5:1 以上（實測 2026-12-22，停用控制項不計）；hover 態還沒達標，暗色的 destructive 按鈕約 3.7 到 4.2，`ocean` 亮色的 primary 按鈕約 3.3，留到 Phase 6 一起定。
+- professional 主題的具體 token 值：graphite/slate 起點已於 Phase 1.4 落地（對照主題定名 **`ocean`**）；owner 目視簽核微調方向仍待 Phase 6。注意：`--destructive` 亮色已因 a11y 對比門檻（4.5:1，destructive 按鈕 hover 時的 `/15` 底色）壓到 `oklch(0.5 0.19 25)`，微調時勿回淺。同一門檻也決定了另外四個值：`--destructive` 暗色 `oklch(0.706 0.16 25)`、`ocean` 暗色 `oklch(0.75 0.18 25)`，微調時勿調暗；`ocean` 亮色的 `--primary` `oklch(0.543 0.15 240)`，微調時勿回淺；未選中的 tab 文字 `text-foreground/64`，微調時勿降低不透明度。`--info`、`--tip`、`--warning` 也受同一門檻限制，微調時亮色勿調淺，暗色勿調暗。四種主題組合下所有 story 的靜態文字都在 4.5:1 以上（實測 2026-12-22，停用控制項不計），元件的 hover 態也都在 4.5:1 以上（實測 2026-12-27，底色取 `--background`、`--card`、`--popover`）。hover 態餘裕最小的是暗色的 destructive 按鈕，`professional` 是 4.57，`ocean` 是 4.56。

@@ -4,7 +4,7 @@ import { cn } from 'cn';
 import type { VariantProps } from 'class-variance-authority';
 import type { ComponentProps } from 'react';
 
-export const alertVariants = cva(
+const alertVariants = cva(
   "group/alert relative grid w-full gap-0.5 rounded-lg px-2.5 py-2 text-left text-sm ring-1 ring-foreground/10 has-[>svg]:grid-cols-[auto_1fr] has-[>svg]:gap-x-2 *:[svg]:row-span-2 *:[svg]:translate-y-0.5 *:[svg:not([class*='size-'])]:size-4",
   {
     variants: {

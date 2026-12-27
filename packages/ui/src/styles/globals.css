@@ -77,8 +77,8 @@
   --muted-foreground: oklch(0.5 0.012 252);
   --accent: oklch(0.93 0.008 250);
   --accent-foreground: oklch(0.25 0.015 255);
-  /* Dark enough to keep >= 4.5:1 contrast on the bg-destructive/10 tint used
-   * by the destructive button variant (a11y gate, D11c). */
+  /* Dark enough to keep >= 4.5:1 contrast on the bg-destructive/15 hover
+   * tint of the destructive button variant (a11y gate, D11c). */
   --destructive: oklch(0.5 0.19 25);
   --info: oklch(0.47 0.09 250);
   --tip: oklch(0.45 0.08 160);

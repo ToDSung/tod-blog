@@ -6,7 +6,7 @@ import { cn } from 'cn';
 import type { VariantProps } from 'class-variance-authority';
 import type { ComponentProps, MouseEvent } from 'react';
 
-export const inputGroupAddonVariants = cva(
+const inputGroupAddonVariants = cva(
   "flex h-auto cursor-text items-center justify-center gap-2 py-1.5 text-sm font-medium text-muted-foreground select-none group-data-[size=sm]/input-group:text-[0.8rem] [&>svg:not([class*='size-'])]:size-3.5 group-data-[size=sm]/input-group:[&>svg:not([class*='size-'])]:size-3 group-data-[size=lg]/input-group:[&>svg:not([class*='size-'])]:size-4",
   {
     variants: {

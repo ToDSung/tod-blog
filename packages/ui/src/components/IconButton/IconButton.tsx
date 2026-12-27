@@ -5,7 +5,7 @@ import type { ButtonProps } from '@tod-workspace/ui/components/Button';
 
 import Button from '@tod-workspace/ui/components/Button';
 
-export const iconButtonVariants = cva('p-0', {
+const iconButtonVariants = cva('p-0', {
   variants: {
     size: {
       sm: 'size-7',

@@ -7,7 +7,7 @@ import { RadioGroup as RadioGroupPrimitive } from 'radix-ui';
 import type { VariantProps } from 'class-variance-authority';
 import type { ComponentProps } from 'react';
 
-export const radioGroupItemVariants = cva(
+const radioGroupItemVariants = cva(
   'group/radio-group-item peer relative flex shrink-0 rounded-full border border-input transition-colors outline-none group-has-disabled/field:opacity-50 after:absolute after:-inset-x-3 after:-inset-y-2 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 data-checked:border-primary',
   {
     variants: {
