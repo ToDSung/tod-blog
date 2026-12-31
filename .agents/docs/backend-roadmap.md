@@ -1,22 +1,22 @@
 # Backend Adoption Readiness Plan (backend-roadmap)
 
-Status: **not started**. The user has flagged that a backend may be adopted in the future. This document gives a future session a starting point so the first step doesn't pick the wrong architecture. Before starting work, the three "needs user confirmation" questions must be answered.
+Status: not started. The user has flagged that a backend may be adopted in the future. This document gives a future session a starting point so the first step doesn't pick the wrong architecture. Before starting work, the three "needs user confirmation" questions must be answered.
 
 ## Key premise (the fact that determines everything)
 
-`packages/tod-blog` is a static export (`output: 'export'`) — **there is no server runtime**. Under the current deployment, no API route, server action, or dynamic rendering will run. So the first decision in "adding a backend" is not which framework to pick, but which topology to use.
+`packages/tod-blog` is a static export (`output: 'export'`) — there is no server runtime. Under the current deployment, no API route, server action, or dynamic rendering will run. So the first decision in "adding a backend" is not which framework to pick, but which topology to use.
 
 ## Three paths
 
-**A. Add a standalone API package (default recommendation)** — `packages/api`, using a lightweight TS framework (e.g. Hono, which can run on both Node and serverless). The blog stays purely static; the frontend hits the API with `fetch`.
-- Pros: doesn't touch the deployment of the two existing sites; the backend can be experimented with and deployed independently (fits the "testing AI's ceiling" experimental-playground positioning); all monorepo conventions carry over unchanged.
+A. Add a standalone API package (default recommendation) — `packages/api`, using a lightweight TS framework (e.g. Hono, which can run on both Node and serverless). The blog stays purely static; the frontend hits the API with `fetch`.
+- Pros: doesn't touch the deployment of the blog; the backend can be experimented with and deployed independently (fits the "testing AI's ceiling" experimental-playground positioning); all monorepo conventions carry over unchanged.
 - Cost: one more deployment target to manage + CORS configuration.
 
-**B. Convert tod-blog to server mode** — remove `output: 'export'`, use Next.js route handlers / server actions.
+B. Convert tod-blog to server mode — remove `output: 'export'`, use Next.js route handlers / server actions.
 - Only worth it when backend functionality is tightly coupled to pages (e.g. personalized pages behind login).
-- List of costs (weak models take note — these will break in a chain reaction): the current static host can no longer be used, a Node deployment target is needed instead; the `out/` directory disappears, and every script/CI assumption about it needs to be checked.
+- List of costs (one can break the next): the current static host can no longer be used, a Node deployment target is needed instead; the `out/` directory disappears, and every script/CI assumption about it needs to be checked.
 
-**C. BaaS (Supabase / Firebase)** — when the requirement is only single-table-level, like "store survey form data" or "add comments," don't build it yourself.
+C. BaaS (Supabase / Firebase) — when the requirement is only single-table-level, like "store survey form data" or "add comments," don't build it yourself.
 - Cost: external service dependency + key management (keys must never go into git; under static export, only an anon/public key can be used, protected by RLS).
 
 ## Needs user confirmation (must ask before starting)

@@ -1,54 +1,54 @@
-# 新增與修改文章
+# Adding and editing articles
 
-適用 packages/tod-blog/content/articles 底下的文章。欄位格式與建置檢查的完整規則見 [specs/articles-migration/spec.md](../../specs/articles-migration/spec.md) 第 5 節。
+This file covers the articles under `packages/tod-blog/content/articles`. Section 5 of [specs/articles-migration/spec.md](../../specs/articles-migration/spec.md) holds the full field formats and build checks.
 
-owner 給的文章照原文放，不改語氣與用詞。只處理下面列出的項目，看到錯字或語意不清的地方就列出來問 owner。
+Publish the owner's article as written. Do not change its tone or wording. Change only what this file lists. If you see a typo or an unclear passage, list it and ask the owner.
 
-## 新增一篇文章
+## Add an article
 
-1. 建立 `<slug>.md`，填好 title、description、date、tags、related。
-2. 把 slug 加進 content/articles-index.json 裡所屬的類別。
-3. 標籤從 articles-index.json 的標籤表挑。
-4. 照下一節填 related，不必等 owner 開口。
-5. 英文專有名詞用官方的大小寫，例如 GitHub、TypeScript、Next.js。程式碼、引用文章的標題與 react-aria 這類套件名照原樣。
-6. 執行 `pnpm -F tod-blog build`，再執行 `node packages/tod-blog/scripts/check-articles.mjs`。
-7. 回報時列出選了哪些相關文章，每篇用一句話說明理由，讓 owner 可以調整。
+1. Create `<slug>.md` and fill in `title`, `description`, `date`, `tags`, and `related`.
+2. Add the slug to its category in `content/articles-index.json`.
+3. Pick tags from the tag table in `articles-index.json`.
+4. Fill in `related` by the next section, without waiting for the owner to ask.
+5. Write English proper nouns with their official capitalization, such as GitHub, TypeScript, and Next.js. Leave code, the titles of cited articles, and package names such as react-aria as they are.
+6. Run `pnpm -F tod-blog build`, then `node packages/tod-blog/scripts/check-articles.mjs`.
+7. In the report, list the related articles you chose with a one-sentence reason for each, so the owner can adjust them.
 
-## 建立文章的關聯
+## Link related articles
 
-related 寫在較新的那一篇，只列較舊文章的 slug。兩篇的頁面都會顯示對方，所以不必回頭改舊文章。
+Write `related` in the newer article, and list only the slugs of older articles. Both pages show the link, so leave the older article unchanged.
 
-1. 先看全部文章的 title、description 與 tags，挑出可能相關的文章：
+1. Read the title, description, and tags of every article and pick candidates:
 
    ```bash
    grep -nE '^(title|description|tags):' packages/tod-blog/content/articles/*.md
    ```
 
-2. 讀過候選文章的內文再決定。符合下列任一項才算相關：
-   - 內文提到另一篇，或接著另一篇往下談。
-   - 談同一件事或同一段經歷，例如同一次求職、同一份工作。
-   - 回答同一個問題，讀者看完一篇會想知道另一篇的看法。
-3. 只有標籤相同不算相關，因為標籤頁已經列出那些文章。
-4. 兩個類別的文章可以互相關聯。
-5. 一篇列 1 到 3 篇。找不到相關的文章就寫 `related: []`，不要湊數。
+2. Read each candidate's body before you decide. An article is related if any of these holds:
+   - One article mentions the other or continues from it.
+   - Both cover the same event or experience, such as one job search or one job.
+   - Both answer the same question, so a reader of one would want the other's view.
+3. A shared tag alone does not make two articles related, because the tag page already lists them together.
+4. Articles from the two categories may be related to each other.
+5. List one to three articles. If none is related, write `related: []`.
 
-修改既有文章後，主題如果變了，重新檢查它的 related。
+If an edit changes an existing article's topic, check its `related` again.
 
-## 匯入小說
+## Import novels
 
-「AI 小說」放在 content/novels，不列進 articles-index.json。每本書一個資料夾，`index.md` 是手寫的簡介，`001.md` 這類章節檔由腳本從小說 repo 的 `reader/` 產生。
+The 「AI 小說」 section lives in `content/novels` and is not listed in `articles-index.json`. Each book has one folder. Its `index.md` is a handwritten introduction. A script generates the chapter files, such as `001.md`, from `reader/` in the novel repo.
 
-平常不必手動匯入。小說 repo 的 main 有 `reader/` 的改動時，它的 `.github/workflows/notify-tod-blog.yml` 會觸發這裡的 `.github/workflows/update-novels.yml`，匯入、建置、檢查都通過後直接推到 main。沒有定時檢查，所以通知失敗時要補跑，就在 GitHub 的 Actions 頁手動執行它，或在本機執行：
+The import is normally automatic. When `reader/` changes on the novel repo's main branch, its `.github/workflows/notify-tod-blog.yml` triggers `.github/workflows/update-novels.yml` here. That workflow imports, builds, checks, and then pushes straight to main. Nothing runs on a schedule. If the notification fails, run the workflow by hand from the GitHub Actions page, or run the import locally:
 
 ```bash
 node packages/tod-blog/scripts/import-novels.mjs
 ```
 
-1. `content/novels/source.json` 記錄每本書的 hash，也就是小說 repo 裡該書 `reader/` 資料夾的 git tree hash。hash 相同就跳過，不同就匯入到最新的一章。
-2. 改了腳本的輸出格式時加 `--force`，讓 hash 相同的書也重新匯入。
-3. 不要手動改章節檔，要改就回小說 repo 改，合併進 main 後才會被匯入。
-4. 小說 repo 刪掉已經匯入的章節時，腳本會報錯。確定要刪，就先刪掉這裡對應的章節檔再匯入。
-5. 作者說明只寫在每本書的簡介，章節頁不重複。寫作的模型有更換時，改簡介裡的說明。
-6. 在本機匯入後，照「新增一篇文章」第 6 步建置與檢查。
-7. workflow 用 secret `NOVEL_DEPLOY_KEY` 讀取小說 repo，它是小說 repo 的唯讀 deploy key。
-8. 小說 repo 用 secret `TOD_BLOG_DISPATCH_TOKEN` 觸發這裡的 workflow，它是只授權 tod-blog 的 Actions 讀寫的 fine-grained token。小說合併後部落格沒有更新時，先到小說 repo 的 Actions 頁看通知是否失敗，例如 token 過期。
+1. `content/novels/source.json` records one hash per book: the git tree hash of the book's `reader/` folder in the novel repo. The script skips a book whose hash is unchanged. Otherwise it imports up to the latest chapter.
+2. If you change the script's output format, pass `--force` to import the unchanged books again.
+3. Do not edit a chapter file here. Edit it in the novel repo. The import picks it up after the merge into main.
+4. The script fails if the novel repo deleted a chapter that is already imported here. If the deletion is intended, delete the matching chapter file here, then import again.
+5. Put the author's note only in each book's introduction, not on chapter pages. If the writing model changes, update that note.
+6. After a local import, build and check as in step 6 of "Add an article".
+7. The workflow reads the novel repo with the secret `NOVEL_DEPLOY_KEY`, a read-only deploy key of that repo.
+8. The novel repo triggers the workflow with the secret `TOD_BLOG_DISPATCH_TOKEN`, a fine-grained token that has only Actions read and write access to tod-blog. If the blog does not update after a novel merge, first check the novel repo's Actions page for a failed notification, such as an expired token.
