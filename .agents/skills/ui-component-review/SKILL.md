@@ -44,7 +44,7 @@ In the AlertDialog pilot each reviewer took 12–19 minutes and about 170–190k
    - A finding that is reasoned but not demonstrated: first write a test or probe that fails because of the problem. If you cannot make it fail, drop the finding. A reviewer once reasoned that a cache was needed; the version without the cache passed the same test, so the cache was dead weight.
    - An undocumented divergence or a taste call: change nothing and list it under 需要你決定.
    - If the design reviewer proposes deleting a sub-component or prop, hold the test reviewer's "missing test" items for it until the owner decides whether it stays.
-6. When the owner decides something, write it into `.agents/docs/ui-conventions.md` §六 or `specs/ui-library/spec.md` in the same session. A decision that lives only in the conversation is invisible to the next review, and the next reviewer will recommend undoing it. When the same visual rule is broken a second time, propose enforcing it with a `no-restricted-syntax` rule in the root `eslint.config.mjs`.
+6. When the owner decides something, write it into `.agents/docs/ui-conventions.md` §6 or `specs/ui-library/spec.md` in the same session. A decision that lives only in the conversation is invisible to the next review, and the next reviewer will recommend undoing it. When the same visual rule is broken a second time, propose enforcing it with a `no-restricted-syntax` rule in the root `eslint.config.mjs`.
 
 ## Report to the owner
 

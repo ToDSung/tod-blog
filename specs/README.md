@@ -1,47 +1,44 @@
-# specs/ 撰寫說明
+# Writing specs
 
-`specs/` 放進行中與已完成的工作規格。一個主題一個資料夾（例如 `specs/ui-library/`），資料夾內固定兩份文件：`spec.md` 寫「要做什麼、為什麼」，`plan.md` 寫「怎麼做、誰做、做完怎麼驗」。範例照 `specs/ui-library/`。
+`specs/` holds the specs of work in progress and finished work. Each topic has one folder with two documents. `spec.md` says what to build and why. `plan.md` says how, who does it, and how to verify it. Use `specs/ui-library/` as the model.
 
-文字風格依全域的 `~/.claude/skills/tod-mode/references/zh-docs.md`。本檔只規定 spec 與 plan 的結構與硬規則。
+For wording, follow the global `~/.claude/skills/tod-mode/references/zh-docs.md`, including its "Current state" section. This file sets only the structure and the rules specific to these two documents.
 
-## spec.md 的固定章節
+## Sections of spec.md
 
-1. 標題與狀態行：`Status: Draft v<n>（日期，一句話說明目前卡在哪或等誰）`。owner 核准後改成 `Approved`。
-2. 目標與定位：這個東西要解決什麼問題、服務誰、長期方向如何影響設計優先序。
-3. Decision Log：目前生效的決策，見下方硬規則。
-4. 技術棧與版本：套件、版本、備註。版本寫實測值，並註明實測日期與來源。
-5. 架構：目錄結構、跨套件接線與約束。
-6. 功能需求（FR）與非功能需求（NFR）：編號，一條一句。
-7. 驗收標準：機械可查，見下方硬規則。
-8. 範圍外：明確寫出這次不做什麼，以及未來復啟時該回頭讀哪一份研究。
-9. 未決事項：實作時才能決定的事，定案後回寫本節。
+Write the headings in Chinese, as in the parentheses.
 
-## plan.md 的固定章節
+1. Title and status line: `Status: Draft v<n>（<date>，<one sentence on what it is waiting for>）`. Change it to `Approved` after the owner approves.
+2. Goal and positioning (目標與定位): the problem, the users, and how the long-term direction sets design priorities.
+3. Decision Log: the decisions in force.
+4. Tech stack and versions (技術棧與版本): package, version, and notes. Record measured versions with the date and source of the measurement.
+5. Architecture (架構): directory structure, wiring between packages, and constraints.
+6. Functional and non-functional requirements (功能需求, 非功能需求): numbered `FR1`, `NFR1`, and so on, one sentence each.
+7. Acceptance criteria (驗收標準).
+8. Out of scope (範圍外): what this work leaves out, and which research to reread if it is picked up later.
+9. Open questions (未決事項): what can be decided only during implementation.
 
-1. 開頭指向對應的 `spec.md`。
-2. 執行紀律：每個任務都適用的規則（測試門檻、commit 規則、審查方式）。
-3. Phase 分節：每個 Phase 一張表，欄位為任務編號、任務、驗收。
-4. 每個 Phase 最後一列是 `<n>.R` 審查任務：新 context 執行，只拿驗收標準與產出位置。
-5. 里程碑與依賴：一張 ASCII 圖說明哪些 Phase 可以平行。
+## Sections of plan.md
 
-## 硬規則
+1. A link to its `spec.md`.
+2. Working rules (執行紀律) that apply to every task: test threshold, commit rules, and review method.
+3. One section per Phase, each with a table of task number, task, and acceptance check.
+4. A last row `<n>.R` in every Phase table: a review task run in a fresh context that gets only the acceptance criteria and the output locations.
+5. Milestones and dependencies (里程碑與依賴): one ASCII diagram that shows which Phases can run in parallel.
 
-驗收欄必須機械可查。可以貼成指令與預期輸出的才算數：`pnpm -F <pkg> test` 全綠、`pnpm exec eslint .` 無輸出、產出的 HTML 含某個字串。禁止「完成」「正常運作」「品質良好」這類無法判定真假的字眼。主觀項（視覺品質、觀感）要明寫由 owner 驗收，不由 agent 自評。
+## Rules
 
-Decision Log 的列格式是「編號、決策、理由」，編號用 `D1`、`D2` 依序遞增。編號一律不重排、不回收，因為 plan.md 與 commit 訊息會引用它。
+- Acceptance checks. Write each one as a command and its expected output, such as `pnpm exec eslint .` printing nothing, or as a string that the built HTML contains. State that the owner accepts subjective items such as visual quality. The agent does not grade them.
+- Decision Log rows. Write number, decision, and reason. Number them `D1`, `D2`, and so on. Never renumber or reuse a number, because `plan.md` and commit messages cite it. When a decision changes, rewrite its row in place.
+- Decision reasons. Write one or two sentences that tell the next agent what breaks if the decision is changed. Leave out who decided it, which version it replaced, the evaluation process, and the owner's preferences.
+- Settled questions. Move the conclusion to the section where it belongs, then delete the question. When the list is empty, delete the section.
+- Rejected options. Record one only if someone is likely to propose it again. Put it under 已評估不採用 in the out-of-scope section, as one line with a factual reason, preferably a measured result.
+- Dates. Use a date only on the status line, for a measurement, or for a finished Phase.
+- Finished Phase. Add ✅ and the completion date to its heading. Below the heading, write two or three lines on what was done and how it was verified.
+- Spec before plan. Keep decisions and reasons only in the spec, and task order and assignment only in the plan. If implementation changes a decision, update the Decision Log first, then the plan.
 
-理由欄只寫這個決策現在成立的技術原因，一到兩句。不寫誰決定的、哪天決定的、推翻了哪一版，也不寫評估過程與 owner 的偏好；判準是這句話能不能讓下一個 agent 知道「改掉會壞在哪裡」。決策被推翻或取消時，就地改寫該列的決策與理由，不留原文、不用刪除線、不加註改動日期，沿革查 git。
+## Life cycle
 
-未決事項定案後，把結論寫進它該去的地方（Decision Log、技術棧或架構章節），再把該條目從未決清單刪掉。清單清空就整節刪掉。
-
-被評估過但不採用的方案，只有在「未來有人會再提一次」時才記，寫進「範圍外」底下的「已評估不採用」子節：一行一個方案，加一句純事實的不採用理由，最好是實測結果。實測日期可以留（那是證據的來源），決策日期、原決策全文、心路歷程都不寫。判準是這一行能不能讓下一個 agent 少走一次冤枉路；不能就不要寫。
-
-需要完整的決策沿革時查版本紀錄，例如 `git log -p --follow specs/<主題>/spec.md`。文件負責現況，git 負責歷史，兩邊不重複。spec 與 plan 裡的日期只有兩種合法用途：量測值的來源（套件版本、實測結果）與 Phase 完成時間。
-
-Phase 完成時在標題加 ✅ 與完成日期，底下用兩三行寫實際做了什麼與驗證結果。這是計畫表格裡唯一允許的圖示用法。
-
-spec 與 plan 的分工界線：決策與理由只寫在 spec，工序與派工只寫在 plan。實作中改變決策時，先回寫 spec 的 Decision Log，再調整 plan 的任務；不要只改 plan，那會讓兩份文件對不上。改寫是覆蓋，不是追加：新的那列讀起來要像這個決策一直都是這樣。
-
-## 生命週期
-
-草稿 → owner 核准 → 實作（每個 Phase 一個以上 commit）→ 實作發現的事實回寫 spec → 全部 Phase 完成後在狀態行標記完成日期。資料夾保留不刪，之後的工作要引用它。
+1. The owner approves the draft.
+2. Implement it, with one or more commits per Phase, and write the facts you find back into the spec.
+3. When every Phase is done, put the completion date on the status line. Keep the folder, because later work cites it.

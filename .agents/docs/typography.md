@@ -1,8 +1,8 @@
-# 頁面排版的專案規定
+# Page layout rules for this blog
 
-間距、字級、行寬、行高、斷行與中英混排照全域的 `~/.claude/skills/readable-layout/SKILL.md` 與同目錄的 `references/web.md`，改完後也照那份檔案的 Verification 驗收。本檔只列這個部落格自己的規定，兩邊不一致時以本檔為準。
+For spacing, type size, line length, line height, line breaks, and mixed Chinese and Latin text, follow the global `~/.claude/skills/readable-layout/SKILL.md` and its `references/web.md`. Check the result by the Verification sections of both files. This file holds only this blog's own rules, and they win over the global ones.
 
-- 元件的字級、間距與外框照 [ui-conventions.md](ui-conventions.md) 第六節。
-- 文章內文的樣式在 `packages/ui/src/styles/typeset.css`，不在頁面上另外覆寫。
-- 文章區域、履歷頁與 Navbar 的內容總寬上限都是 64rem，視窗寬度達到 640px 時左右邊緣對齊。
-- 內容區塊之間不畫分隔線，不用 `divide-y`、`border-t` 或 `hr` 區分項目。元件本身的邊界不受限，例如 Card 的外框、分頁籤的底線。
+- For a component's type size, spacing, and outline, follow section 6 of [ui-conventions.md](ui-conventions.md).
+- Article body styles live in `packages/ui/src/styles/typeset.css`. Do not override them on a page.
+- The article area, the resume page, and the Navbar share a maximum content width of 64rem. Their left and right edges line up at viewport widths of 640px and up.
+- Draw no divider between content blocks: do not separate items with `divide-y`, `border-t`, or `hr`. A component's own edge is exempt, such as a Card outline or a tab underline.

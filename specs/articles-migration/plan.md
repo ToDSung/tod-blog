@@ -9,10 +9,10 @@
 - Phase 1 與 Phase 2 合成一個 PR，稱為 PR A。Phase 3 的 3.3 是另一個 PR，稱為 PR B。PR B 要等 3.1 與 3.2 完成才能合併，理由見 spec D15。
 - 從 1.1 開始到 PR B 合併為止，不修改 packages/articles 的文章。3.3 刪除舊檔前會再比對一次，抓出這段期間的修改。
 - 平行的任務各自使用獨立的 worktree，因為同一個 worktree 會共用 out 與 .next，故意弄壞內容的驗收也會影響別的任務。
-- 新的 worktree 只會有已 commit 的檔案。所以每組平行任務完成後，主線先把結果合併到 PR A 的分支，經 owner 同意後 commit，下一組任務再從那個 commit 開始。合併點有三個：1.1 與 1.2 完成後、1.3 與 1.4 完成後、2.1 與 2.2 完成後。
+- 新的 worktree 只會有已 commit 的檔案。所以每組平行任務完成後，主線先把結果合併到 PR A 的分支並 commit，下一組任務再從那個 commit 開始。合併點有三個：1.1 與 1.2 完成後、1.3 與 1.4 完成後、2.1 與 2.2 完成後。
 - 每個任務只改自己「檔案範圍」內的檔案。
 - 每個任務結束時，pnpm exec eslint . 沒有輸出。
-- commit 與 push 依 AGENTS.md，由 owner 決定時機。subagent 不做 commit。
+- commit 與 push 依全域的 git 規則。subagent 不做 commit。
 - 每個 Phase 的最後一列是審查，由新的 context 執行，只拿驗收標準與產出位置。
 
 ## 開工條件

@@ -8,17 +8,16 @@ Goal: rule on every test of the {component name} component ({test file paths}) �
 Background: the repo is D:\code\tod-blog. `packages/ui` is a shadcn component library on Radix. Tests run on vitest 4 with React Testing Library: `*.test.tsx` in jsdom, `*.browser.test.tsx` in a real Chromium through Playwright. The owner does not read the code line by line and relies on the tests to prove each component correct. That makes a test that still passes after the component is swapped for a bare element worse than no test: it looks like protection and is not.
 
 Read first:
-- `.agents/docs/ui-conventions.md` §五. Items 1 and 7–10 are the rules; the steps below only break them into something you can apply one test at a time.
-- The two entries in `.agents/docs/lessons.md` titled 「照著審查者的推理改，加了一段沒有東西能證明的快取」 and 「委派 prompt 指定錯行為，測試就測到原生繼承來的那一份」. They are the two ways test reviews have gone wrong here before.
+- `.agents/docs/ui-conventions.md` §5. Items 1 and 7–9 are the rules; the steps below only break them into something you can apply one test at a time.
 - The target's source in {target folder}.
 - The source of the Radix primitive it wraps, from GitHub: `https://github.com/radix-ui/primitives/tree/main/packages/react/<primitive>/src` (for example `alert-dialog`, `dialog`). Read only the part you need to confirm. Do not read `node_modules`: AGENTS.md forbids it and `.claude/settings.json` denies it.
 
 Rules, applied to each `it`:
 1. Ownership: which of these four provides the behaviour the test proves? This component's own code (classes, defaults, prop mapping and forwarding, how sub-components are composed); the wrapped primitive; native browser or jsdom semantics; Tailwind's conversion of a class into a value.
-2. Only the first is a candidate to keep. The other three are "delete", with one exception: each family that wraps a primitive keeps one wiring test that fails when the primitive is replaced by a bare element, proving the component is actually connected to it (§五 item 7).
-3. Tautology: a test that asserts what it put in itself — render a child, assert the child is there — is "delete" (§五 item 8).
+2. Only the first is a candidate to keep. The other three are "delete", with one exception: each family that wraps a primitive keeps one wiring test that fails when the primitive is replaced by a bare element, proving the component is actually connected to it (§5 item 7).
+3. Tautology: a test that asserts what it put in itself — render a child, assert the child is there — is "delete".
 4. Duplication: if two tests fail for the same set of changes and only for that set, keep the clearer one and mark the other "delete".
-5. Queries and assertions: an element that has a role or accessible name but is found by test id, class name or DOM structure is "rewrite" (§五 item 1). Layout slots with no role, such as Header and Footer `div`s, may be found by their existing `data-slot`. Class-string assertions and values measured in browser tests follow §五 item 9: keep, rewrite as a jsdom `toHaveClass`, or delete.
+5. Queries and assertions: an element that has a role or accessible name but is found by test id, class name or DOM structure is "rewrite" (§5 item 1). Layout slots with no role, such as Header and Footer `div`s, may be found by their existing `data-slot`. Class-string assertions and values measured in browser tests follow §5 item 8: keep, rewrite as a jsdom `toHaveClass`, or delete.
 6. Missing: every decision this repo made in the component's own code — a default that differs from upstream, a prop added or removed, a behaviour spec §5 describes — needs a test that fails when that decision breaks. List each gap as "missing".
 
 Probe before every "keep":

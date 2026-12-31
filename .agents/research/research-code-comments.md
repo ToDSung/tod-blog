@@ -34,7 +34,7 @@ Google 的 code review 指南把界線講得最短：註解通常只在解釋為
 
 | 範圍 | 程式碼行數 | 註解行數 | 觀察 |
 | --- | --- | --- | --- |
-| `packages/ui/src` | 1,387 | 22 | 全部是「為什麼」型，但其中約三分之一在解釋 `useSyncExternalStore`、next-themes 的官方用法；逐段判定見 `code-comments.md` 第五節 |
+| `packages/ui/src` | 1,387 | 22 | 全部是「為什麼」型，但其中約三分之一在解釋 `useSyncExternalStore`、next-themes 的官方用法 |
 | `packages/tod-blog/app` 與 `components` | 733 | 0 | 無 |
 | `packages/leetcode/src` | 2,386 | 305 | 34 個檔案有 `@param {number}` 這類重複型別的 JSDoc；以字樣估計約 49 行是註解掉的程式碼；7 處 `eslint-disable` 全部沒有理由 |
 
@@ -48,7 +48,7 @@ Google 的 code review 指南把界線講得最短：註解通常只在解釋為
 
 ## 五、已接上的機械防線
 
-設定內容與驗證結果見 [code-comments.md](code-comments.md) 第六節。接線時處理掉的既有違規：leetcode 的 5 處單行 `eslint-disable` 補上 `-- 原因`；`get.ts` 的 `no-useless-escape` 改成修正規表示式，不再 disable；`jest.config.ts` 與 `tod-blog/index.d.ts` 的整檔 disable 改成指定規則並附理由。相依套件版本：`@eslint-community/eslint-plugin-eslint-comments` 4.7.2、`eslint-plugin-jsdoc` 64.3.5（`pnpm add -Dw`，2026-09-04）。
+設定內容見 [code-comments.md](../docs/code-comments.md) 第 4 節與 root 的 `eslint.config.mjs`。接線時處理掉的既有違規：leetcode 的 5 處單行 `eslint-disable` 補上 `-- 原因`；`get.ts` 的 `no-useless-escape` 改成修正規表示式，不再 disable；`jest.config.ts` 與 `tod-blog/index.d.ts` 的整檔 disable 改成指定規則並附理由。相依套件版本：`@eslint-community/eslint-plugin-eslint-comments` 4.7.2、`eslint-plugin-jsdoc` 64.3.5（`pnpm add -Dw`，2026-09-04）。
 
 沒做的：自訂 ESLint 規則用 `getAllComments()` 掃「重述型」字樣。這是 heuristic，等 review 漏網次數變多再評估。
 

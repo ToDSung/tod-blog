@@ -9,7 +9,7 @@ Background: the repo is D:\code\tod-blog. `packages/ui` is a component library b
 
 Read first:
 - The target component's source from the snapshot at {snapshot path}. Another reviewer is temporarily mutating the live folder {target folder} while you work, so read the target only from the snapshot; read every other component from the repo as usual. Cite repo paths, not snapshot paths, in your report.
-- `.agents/docs/ui-conventions.md`, especially §五 item 3 (story rules) and §六 (API conventions and visual baselines).
+- `.agents/docs/ui-conventions.md`, especially §5 item 3 (story rules) and §6 (API conventions and visual baselines).
 - `specs/ui-library/spec.md` §2 (decisions such as D14–D16) and §5 (which sub-components each family keeps and how it differs from upstream).
 - The class inventory at {inventory path}: for each Tailwind class family, which components use which value.
 - The upstream source: run `node .agents/skills/ui-component-review/scripts/upstream-source.mjs {registry name}` (skip this for composed components, which have no upstream).
@@ -26,7 +26,7 @@ Check 1: consistency across components
 2. Compare the target's values in the inventory with the group, family by family: height for each of sm/md/lg, horizontal padding, radius, font size, icon size, gap, focus ring width, invalid ring width, min-width, shadow, overlay opacity. If the group already disagrees internally in a family, report that too.
 3. State coverage: list the states the group styles (hover, focus-visible, disabled, aria-invalid, read-only, data-checked, data-state=indeterminate, open) and confirm the target styles every one of them with the same values.
 4. Matching parts across families: the corresponding sub-components of sibling families (for example DialogFooter, AlertDialogFooter, SheetFooter) should agree on padding, gap, button arrangement and background.
-5. For every divergence, decide whether a written rule supports it: a decision in spec §2, a component note in spec §5, or ui-conventions §六. A divergence with written support is not a finding. Upstream disagreeing with itself is not written support: this repo copies each upstream file separately, so an upstream inconsistency becomes this repo's inconsistency. Report it.
+5. For every divergence, decide whether a written rule supports it: a decision in spec §2, a component note in spec §5, or ui-conventions §6. A divergence with written support is not a finding. Upstream disagreeing with itself is not written support: this repo copies each upstream file separately, so an upstream inconsistency becomes this repo's inconsistency. Report it.
 
 Check 2: API minimalism
 1. List every export of the target (`index.ts`), every prop it declares, every cva variant value and every story.
@@ -34,7 +34,7 @@ Check 2: API minimalism
 3. For each sub-component that was copied or added, decide whether it has a use case. It has one if any of these holds: it appears in one of the family's stories (the stories show how the family is meant to be composed); another kept sub-component renders it internally (as Content renders Overlay and Portal); or code outside `packages/ui`, or a component in `packages/ui/src/composed`, uses it. If none holds and only tests use it, mark it "candidate for deletion", citing spec §5: sub-components are kept only when they have a use case. Never propose adding a story just to make an unused sub-component visible; that inverts the rule.
 4. Apply the same test to props and variant values: one that no story shows and nothing outside `packages/ui` uses is a "candidate for deletion".
 5. A prop whose type was copied from upstream but whose shape serves an integration this repo does not use (for example an array of react-hook-form error objects) is a "candidate for simplification". Write the simpler type.
-6. Stories: per ui-conventions §五 item 3, each story shows one prop value or state of this component. A story that only varies the children, or shows what another story already shows, is a "candidate for deletion".
+6. Stories: per ui-conventions §5 item 3, each story shows one prop value or state of this component. A story that only varies the children, or shows what another story already shows, is a "candidate for deletion".
 
 Do not:
 - modify any file or commit;
