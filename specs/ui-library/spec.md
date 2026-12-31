@@ -106,7 +106,7 @@ Token 層結構（D9/D10，全部集中在 `globals.css`，單一來源）：
 
 ### Tier 1 — shadcn primitives（CLI 直接加，低難度）
 
-表單類：`button` `input` `label` `textarea` `checkbox` `radio-group` `select` `switch` `slider` `field` `input-group`
+表單類：`button` `input` `label` `textarea` `checkbox` `radio-group` `select` `switch` `slider` `field` `input-group` `toggle-group`
 Overlay 類：`dialog` `sheet` `popover` `tooltip` `dropdown-menu` `alert-dialog`
 展示類：`card` `badge` `avatar` `alert` `separator` `skeleton` `table` `accordion` `tabs` `progress` `scroll-area`
 回饋/導航：`sonner`（toast）`breadcrumb` `pagination` `command` `spinner`
@@ -140,6 +140,13 @@ Overlay 類：`dialog` `sheet` `popover` `tooltip` `dropdown-menu` `alert-dialog
 `accordion` 收上游全部子元件，展開圖示用 lucide 的 `ChevronDownIcon` / `ChevronUpIcon`。`AccordionProps` 用 `type` 宣告：Radix Root 的 props 是 single / multiple 聯集，interface 無法 `extends`。`AccordionContent` 的 `className` 落在內層的 div，不在帶 `data-slot` 的外層：外層負責高度動畫，內距加在它身上會讓收合時留下一截。
 
 `tabs` 收上游全部子元件。`orientation` 交給 Radix 處理，`Tabs` 不自己設 `data-orientation`。`TabsTrigger` 的 focus 樣式比照 `Button`，用 `outline-none`，不加上游的 `focus-visible:outline-1`。`TabsList` 的 `p-[3px]` 與 `TabsTrigger` 選中態的 `shadow-sm` 維持上游，這組數值構成分段控制項的外觀，不對齊選單或按鈕。上游靠 `data-icon` 縮小圖示側內距的 class 不收：本 repo 的元件都不標 `data-icon`。
+
+`toggle-group` 收 `ToggleGroup` 與 `ToggleGroupItem`，不收上游的 `spacing`、直向樣式與獨立的 `Toggle`。`variant` 與 `size` 只設在 `ToggleGroup`，以 `group/toggle-group` 加 data 屬性傳給項目，單一項目不能覆寫。`ToggleGroupProps` 用 `type` 宣告，理由同 `accordion`。
+
+- `default` 是分段控制項，用在兩三個短選項選一個。軌道與選中態的數值同 `TabsList` 與 `TabsTrigger`，三種尺寸的軌道圓角都是 `rounded-lg`，讓外圓角大於項目的 `rounded-md`。
+- `outline` 是各自分開、可以換行的標籤，用在多個獨立的開關。未選時同 `Button` 的 `outline`，選中時以 `bg-primary` 填滿，間距 `gap-2`。上游的選中態是 `bg-muted`，和 hover 同色，看不出是否選中。
+- 不加 `aria-invalid` 樣式，因為目前沒有需要驗證的用法。
+- 單選模式再按一次已選的項目會清空，`onValueChange` 收到空字串，這是 Radix 的行為。必選的欄位由呼叫端忽略空字串。
 
 `scroll-area` 收 `ScrollArea` 與 `ScrollBar`；`ScrollArea` 內建一條垂直捲軸，要水平捲動時在 children 裡另放 `<ScrollBar orientation='horizontal' />`。viewport 沒有邊框，focus 只畫 `ring-2`，不搭 `focus-visible:border-ring`。
 
