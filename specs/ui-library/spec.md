@@ -178,6 +178,7 @@ Overlay 類：`dialog` `sheet` `popover` `tooltip` `dropdown-menu` `alert-dialog
 | `ThemeProvider` | next-themes 薄包裝（attribute=`data-theme` + class=`.dark` 雙軌設定收斂於此） | 中 |
 | `ThemeToggle` | DropdownMenu 裡兩組 RadioItem：切 theme 與 light/dark/system | 中 |
 | `Stepper` | 原生 `nav`、`ol`、`button`，編號用 CSS counter | 低 |
+| `FileUpload` | Button 外觀的 `label` 蓋一個透明的原生檔案欄位 + IconButton | 中 |
 
 `CopyButton` 的內容由 `value` 傳入。寫入剪貼簿成功後，圖示換成勾號、可及名稱換成 `Copied`，2 秒後還原；期間再按一次會重新計時。寫入失敗或頁面沒有剪貼簿權限時維持原樣，避免看起來像成功。
 
@@ -190,6 +191,15 @@ Overlay 類：`dialog` `sheet` `popover` `tooltip` `dropdown-menu` `alert-dialog
 呼叫端要先拿掉 front matter，否則它會被當成內文顯示。同一頁只放一個 `MarkdownRenderer`：標題與註腳的 `id` 只在單一份 Markdown 裡不重複。
 
 `Stepper` 是可以點的步驟列，由 `Stepper`（`aria-label` 必填）與 `StepperItem` 組成。目前是哪一步由呼叫端決定，在該項目設 `current`；還不能去的步驟設 `disabled`。編號自動產生，也會讀進按鈕名稱：Chromium 不會把單純的 CSS counter 算進名稱，所以同一個 counter 也寫成替代文字。目前步驟是整塊 `bg-muted` 底色加 `bg-primary` 編號，其他步驟 hover 時只加深文字，同 `TabsTrigger`。高度、圓角與 focus 樣式同 `Button` 的 `md`。放不下時換行。完成狀態、連接線、直向排列、尺寸與圖示尺寸的樣式，在出現使用情境前不收。
+
+`FileUpload` 一次選一個檔案，由呼叫端控制：`onFileSelect` 交出檔案，呼叫端把檔名傳回 `fileName` 後，畫面換成檔名與移除鈕。元件只需要檔名，因為重新整理頁面後，呼叫端手上只剩檔名。
+
+- 透明的原生檔案欄位蓋滿整個控制項，所以點選、鍵盤與拖放都由瀏覽器處理。
+- Chromium 不會拿 `accept` 檢查拖進來的檔案，所以元件自己比對，不符合的檔案直接忽略，不顯示訊息。伺服器仍要驗證檔案內容。
+- 選檔後焦點移到移除鈕，移除後回到檔案欄位。只有焦點因為畫面切換而消失時才移動，避免搶走使用者已移到別處的焦點。
+- 移除鈕用 `InputGroupIconButton`，名稱由 `removeLabel` 傳入。它的說明文字是呼叫端的 `aria-describedby` 加上檔名。呼叫端的 `id` 不會移到移除鈕，否則點標籤就會移除檔案。
+- 檔名太長時從尾端省略。
+- 預覽、上傳進度、錯誤狀態、多檔與尺寸，在出現使用情境前不收。
 
 （Auth 相關元件 — PasswordInput / LoginForm / RegisterForm / OtpForm / AuthCard — 依 D8 取消，見 §9。）
 
