@@ -177,6 +177,7 @@ Overlay 類：`dialog` `sheet` `popover` `tooltip` `dropdown-menu` `alert-dialog
 | `MarkdownRenderer` | `Markdown` + remark-gfm + rehype-slug/autolink + `typeset` 樣式 + 元件映射（code→CodeBlock、GitHub alert→Callout） | **高（本專案核心）** |
 | `ThemeProvider` | next-themes 薄包裝（attribute=`data-theme` + class=`.dark` 雙軌設定收斂於此） | 中 |
 | `ThemeToggle` | DropdownMenu 裡兩組 RadioItem：切 theme 與 light/dark/system | 中 |
+| `Stepper` | 原生 `nav`、`ol`、`button`，編號用 CSS counter | 低 |
 
 `CopyButton` 的內容由 `value` 傳入。寫入剪貼簿成功後，圖示換成勾號、可及名稱換成 `Copied`，2 秒後還原；期間再按一次會重新計時。寫入失敗或頁面沒有剪貼簿權限時維持原樣，避免看起來像成功。
 
@@ -187,6 +188,8 @@ Overlay 類：`dialog` `sheet` `popover` `tooltip` `dropdown-menu` `alert-dialog
 `MarkdownRenderer` 的 `children` 是 Markdown 字串。Markdown 裡的 HTML 標籤一律略過：行內標籤之間的文字保留；獨立成塊的 HTML 連同內容都不顯示，但區塊裡用空行隔開的段落仍是 Markdown，會照常顯示。`> [!NOTE]`、`> [!TIP]`、`> [!IMPORTANT]`、`> [!WARNING]`、`> [!CAUTION]` 轉成 `Callout`，其中 `IMPORTANT` 用 `info`，`CAUTION` 用 `danger`。標題後面有一個 `#` 錨點，滑鼠移上去或鍵盤聚焦時才出現，自動產生的註腳標題沒有錨點。程式碼區塊的語言取 `=` 之前的部分，因為 HackMD 用 `js=` 表示要顯示行號。表格放在可水平捲動的外框裡，內文儲存格最寬 `20em`，超過就換行，表頭不換行。帶 `data-slot` 的元件只從 `typeset` 得到上方間距，其餘樣式不受影響。取代原生元素的三個子元件是 `MarkdownBlockquote`、`MarkdownPre`、`MarkdownTable`，各自一個資料夾，只給內部用，不從 `index.ts` 轉出。除了 `Default`，另有 `Article` 與 `Tables` 兩個 story，因為 `children` 是它唯一的輸入，實際文章與長表格要靠內容才看得到。
 
 呼叫端要先拿掉 front matter，否則它會被當成內文顯示。同一頁只放一個 `MarkdownRenderer`：標題與註腳的 `id` 只在單一份 Markdown 裡不重複。
+
+`Stepper` 是可以點的步驟列，由 `Stepper`（`aria-label` 必填）與 `StepperItem` 組成。目前是哪一步由呼叫端決定，在該項目設 `current`；還不能去的步驟設 `disabled`。編號自動產生，也會讀進按鈕名稱：Chromium 不會把單純的 CSS counter 算進名稱，所以同一個 counter 也寫成替代文字。目前步驟是整塊 `bg-muted` 底色加 `bg-primary` 編號，其他步驟 hover 時只加深文字，同 `TabsTrigger`。高度、圓角與 focus 樣式同 `Button` 的 `md`。放不下時換行。完成狀態、連接線、直向排列、尺寸與圖示尺寸的樣式，在出現使用情境前不收。
 
 （Auth 相關元件 — PasswordInput / LoginForm / RegisterForm / OtpForm / AuthCard — 依 D8 取消，見 §9。）
 
