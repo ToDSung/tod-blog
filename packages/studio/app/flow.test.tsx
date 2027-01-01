@@ -16,11 +16,11 @@ describe('batch flow', () => {
     await elapse(5000);
     await user.click(button('確認並開始生圖'));
     await elapse(0);
-    expect(currentStep()).toBe('生圖');
+    expect(currentStep()).toBe('生圖與結果');
     await elapse(17_000);
 
-    expect(currentStep()).toBe('結果');
-    expect(screen.getByText('已完成 12 張，共 12 張。')).toBeVisible();
+    expect(currentStep()).toBe('生圖與結果');
+    expect(screen.getByText('共 12 張圖片。')).toBeVisible();
   }, 20_000);
 
   it('skips the prompts step when the prompt is used as it is', async () => {
@@ -31,7 +31,7 @@ describe('batch flow', () => {
     await user.click(button('開始生圖'));
     await elapse(0);
 
-    expect(currentStep()).toBe('生圖');
+    expect(currentStep()).toBe('生圖與結果');
     expect(button('確認提示詞')).toBeDisabled();
   });
 
@@ -45,7 +45,7 @@ describe('batch flow', () => {
   });
 
   it.each([
-    ['alpine-lake', '結果', '取消'],
+    ['alpine-lake', '生圖與結果', '取消'],
     ['moor-night', '確認提示詞', '待確認'],
     ['bamboo-path', '設定', '編輯中'],
   ])('cancels %s and shows %s', async (batchId, step, status) => {
@@ -137,13 +137,13 @@ describe('the focus after a step change', () => {
     expect(button('設定')).toHaveFocus();
   });
 
-  it('goes to the current step when a cancelled batch shows its result', async () => {
+  it('goes to the heading when the cancel button goes away', async () => {
     const user = renderStudio('/?batch=alpine-lake');
 
     await user.click(button('取消批次'));
     await elapse(0);
 
-    expect(button('結果')).toHaveFocus();
+    expect(screen.getByRole('heading', { name: '高山湖泊' })).toHaveFocus();
   });
 
   it('goes to the heading after the prompts were discarded', async () => {

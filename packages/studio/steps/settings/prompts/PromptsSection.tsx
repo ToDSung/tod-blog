@@ -17,6 +17,7 @@ import ConfirmDialog from '@/components/ConfirmDialog';
 import ImageTotal from '@/components/ImageTotal';
 import NumberField from '@/components/NumberField';
 import Pane from '@/components/Pane';
+import ReferencePicture from '@/components/ReferencePicture';
 import { acceptsEdits } from '@/lib/batch';
 import { STATUS_LABEL } from '@/lib/labels';
 import { useSnapshot, useStudio } from '@/state/StudioProvider';
@@ -269,6 +270,21 @@ const PromptsSection = ({ batch }: PromptsSectionProps) => {
               onValueChange={promptCount => change({ promptCount })}
             />
           </Field>
+        </div>
+      )}
+
+      {!generates && settings.reference && (
+        <div className='flex items-center gap-3'>
+          <ReferencePicture reference={settings.reference} />
+          <div className='min-w-0 text-[0.8rem] leading-relaxed'>
+            <h3 className='font-medium'>參考圖</h3>
+            <p className='truncate' title={settings.reference.fileName}>
+              {settings.reference.fileName}
+            </p>
+            <p className='text-muted-foreground'>
+              「直接使用」模式不使用參考圖，只顯示來比較。
+            </p>
+          </div>
         </div>
       )}
 

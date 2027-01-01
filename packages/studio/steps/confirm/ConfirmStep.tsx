@@ -23,7 +23,7 @@ import { STATUS_LABEL } from '@/lib/labels';
 import { useSnapshot } from '@/state/StudioProvider';
 import { useBatchDraft } from '@/state/useBatchDraft';
 import PromptRow from '@/steps/confirm/PromptRow';
-import { describeCancel } from '@/steps/generate/describeCancel';
+import { describeCancel } from '@/steps/images/describeCancel';
 
 const statusText = (batch: Batch, ahead?: Batch) => {
   const { prompts, status } = batch;

@@ -203,6 +203,8 @@ export const createHttpClient = (): StudioClient => {
       return (await ask<{ text: string }>('GET', path)).text;
     },
     saveTemplate: template => write('PUT', '/templates', template),
+    referenceUrl: referenceId =>
+      `/api/references/${encodeURIComponent(referenceId)}`,
     // The snapshot has no references, so there is nothing to wait for.
     uploadReference: file =>
       ask<ReferenceImage>(
@@ -220,7 +222,8 @@ export const createHttpClient = (): StudioClient => {
     rescanLoras: () => write('POST', '/loras/rescan'),
     saveMenu: (menuId, content) => write('PUT', menuPath(menuId), content),
 
-    imageBackground: imageId => `url("/api${imagePath(imageId)}")`,
+    deleteImage: imageId => write('DELETE', imagePath(imageId)),
+    imageUrl: imageId => `/api${imagePath(imageId)}`,
     redrawImage: imageId => create(`${imagePath(imageId)}/redraw`),
     restoreSettings: imageId => write('POST', `${imagePath(imageId)}/restore`),
   };

@@ -44,10 +44,7 @@ const clientWithRecord = (changes: Partial<ImageRecord>) =>
 it('shows landscape pictures in their ratio', () => {
   renderStudio('/?batch=autumn-road');
 
-  for (const picture of [
-    button('第 1 張'),
-    screen.getByRole('img', { name: '第 1 張圖片' }),
-  ]) {
+  for (const picture of [button('第 1 張'), button('放大第 1 張圖片')]) {
     expect(Number.parseFloat(picture.style.aspectRatio)).toBeCloseTo(
       1280 / 768
     );
@@ -129,7 +126,7 @@ it('shows values that are zero or not used', () => {
 });
 
 it('marks an incomplete record, which can still be drawn again', async () => {
-  const user = renderStudio('/?batch=cliff-rain&step=result');
+  const user = renderStudio('/?batch=cliff-rain&step=images');
 
   button('第 5 張，未完成').focus();
   await user.keyboard('{Enter}');
@@ -138,44 +135,23 @@ it('marks an incomplete record, which can still be drawn again', async () => {
   expect(
     within(pane()).getByText('這張圖未完成，只有紀錄，沒有圖片。')
   ).toBeVisible();
-  expect(within(pane()).queryByRole('img')).toBeNull();
+  expect(screen.queryByRole('button', { name: /^放大/ })).toBeNull();
   await user.click(button('重畫'));
   await elapse(0);
   expect(screen.getByText(/^第 5 張已送出重畫/)).toBeVisible();
 });
 
-it('keeps the chosen picture while new ones arrive', async () => {
-  const batch = seedBatch(
-    'mine',
-    '我的批次',
-    CREATED_AT,
-    { kind: 'interrupted', work: 'images', reason: '引擎已停止' },
-    { prompts: 2, images: 3 }
-  );
-  const client = createFakeClient({ batches: [batch] });
-  const user = renderStudio('/?batch=mine&step=result', client);
-  await user.click(button('第 2 張'));
-
-  await act(() => client.resumeBatch('mine'));
-  await elapse(600);
-
-  expect(button('第 4 張')).toBeVisible();
-  expect(button('第 2 張')).toHaveAttribute('aria-pressed', 'true');
-  expect(screen.getByRole('img', { name: '第 2 張圖片' })).toBeVisible();
-});
-
 it('starts at the first picture of another batch', async () => {
   const user = renderStudio('/?batch=autumn-road');
-  const picture = () => within(pane()).getByRole('img').style.backgroundImage;
-  const thumbnail = () => button('第 1 張').style.backgroundImage;
+  const srcOf = (name: string) =>
+    button(name).querySelector('img')!.getAttribute('src');
   await user.click(button('第 3 張'));
-  const before = picture();
+  expect(srcOf('放大第 3 張圖片')).toBe(srcOf('第 3 張'));
 
   await user.click(screen.getByRole('button', { name: /^沙丘與風/ }));
 
   expect(button('第 1 張')).toHaveAttribute('aria-pressed', 'true');
-  expect(picture()).toBe(thumbnail());
-  expect(picture()).not.toBe(before);
+  expect(srcOf('放大第 1 張圖片')).toBe(srcOf('第 1 張'));
 });
 
 it.each<[BatchStatus, string]>([
@@ -195,14 +171,14 @@ it.each<[BatchStatus, string]>([
     { kind: 'interrupted', work: 'images', reason: '引擎已停止' },
     '已完成 2 張，共 6 張。引擎已停止。',
   ],
-  [{ kind: 'cancelled' }, '已完成 2 張，共 6 張。其餘 4 張不會再畫。'],
+  [{ kind: 'cancelled' }, '共 2 張圖片。'],
 ])('describes the progress of a batch: %o', (status, text) => {
   const batch = seedBatch('mine', '我的批次', CREATED_AT, status, {
     prompts: 2,
     images: 2,
   });
   renderStudio(
-    '/?batch=mine&step=result',
+    '/?batch=mine&step=images',
     createFakeClient({ batches: [batch] })
   );
 
@@ -210,7 +186,7 @@ it.each<[BatchStatus, string]>([
 });
 
 it('counts the records without a picture', () => {
-  renderStudio('/?batch=cliff-rain&step=result');
+  renderStudio('/?batch=cliff-rain&step=images');
 
   expect(
     screen.getByText(
@@ -223,7 +199,7 @@ it('names the batch that a resumed one waits for', async () => {
   const client = createFakeClient();
   await client.submitBatch('coast-dawn', 'images');
   await client.resumeBatch('cliff-rain');
-  renderStudio('/?batch=cliff-rain&step=result', client);
+  renderStudio('/?batch=cliff-rain&step=images', client);
 
   expect(
     screen.getByText('已完成 4 張，共 12 張。排在「海岸晨光」後面。')
@@ -240,7 +216,7 @@ it('opens a redraw that still waits, with the focus on its heading', async () =>
   await user.click(screen.getByRole('link', { name: '查看新批次' }));
   await elapse(0);
 
-  expect(currentStep()).toBe('生圖');
+  expect(currentStep()).toBe('生圖與結果');
   expect(
     screen.getByText('已完成 0 張，共 1 張。排在「海岸晨光」後面。')
   ).toBeVisible();
@@ -254,7 +230,7 @@ it('leaves the focus on the batch list when another result opens', async () => {
   await user.click(other);
   await elapse(0);
 
-  expect(currentStep()).toBe('結果');
+  expect(currentStep()).toBe('生圖與結果');
   expect(other).toHaveFocus();
 });
 
@@ -310,10 +286,10 @@ it('draws the record again in a new batch, and stays on the picture', async () =
   await elapse(1000);
   await user.click(screen.getByRole('link', { name: '查看新批次' }));
   await elapse(0);
-  expect(currentStep()).toBe('結果');
-  expect(button('結果')).toHaveFocus();
+  expect(currentStep()).toBe('生圖與結果');
+  expect(screen.getByRole('heading', { level: 2 })).toHaveFocus();
 
-  expect(screen.getByText('已完成 1 張，共 1 張。')).toBeVisible();
+  expect(screen.getByText('共 1 張圖片。')).toBeVisible();
   expect(within(pane()).getByRole('list')).toHaveTextContent(record!);
   expect(valueOf('取樣的 seed')).toHaveTextContent('482915');
 });
@@ -391,7 +367,7 @@ it('says why a redraw is refused, and changes nothing', async () => {
     '沒有重畫第 1 張：缺少 LoRA 檔案：lost-river。'
   );
   expect(batchCount()).toBe(1);
-  expect(currentStep()).toBe('結果');
+  expect(currentStep()).toBe('生圖與結果');
   expect(button('重畫')).toHaveFocus();
 });
 
@@ -414,7 +390,7 @@ it('says why the settings were not loaded, until the next try', async () => {
     '沒有載回第 1 張的設定：磁碟已滿'
   );
   expect(batchCount()).toBe(before);
-  expect(currentStep()).toBe('結果');
+  expect(currentStep()).toBe('生圖與結果');
   expect(button('載回設定')).toHaveFocus();
   broken = false;
   await user.click(button('重畫'));
@@ -447,7 +423,7 @@ it('takes one request at a time, and does not pull back a user who left', async 
   expect(calls).toEqual(['restore']);
   await user.click(screen.getByRole('button', { name: /^海岸晨光/ }));
   await elapse(100);
-  expect(screen.getByText(/^離開結果時還沒處理完/)).toBeVisible();
+  expect(screen.getByText(/^離開圖片時還沒處理完/)).toBeVisible();
   await act(async () => resolve());
   await elapse(100);
 

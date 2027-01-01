@@ -8,6 +8,8 @@ import { useId } from 'react';
 import type { ReferenceImage } from '@/api/types';
 import type { ReferenceUpload } from '@/steps/settings/prompts/useReferenceUpload';
 
+import ReferencePicture from '@/components/ReferencePicture';
+
 export interface ReferenceFieldProps {
   disabled: boolean;
   reference: ReferenceImage | null;
@@ -34,16 +36,20 @@ const ReferenceField = ({
         參考圖
       </span>
       {/* FileUpload ignores files outside `accept` without a word, so the upload checks the type. */}
-      <FileUpload
-        aria-describedby={labelId}
-        disabled={disabled}
-        fileName={uploadingName ?? reference?.fileName}
-        removeLabel={uploading ? '取消上傳' : '移除參考圖'}
-        onFileSelect={start}
-        onRemove={uploading ? cancel : onRemove}
-      >
-        上傳 PNG、JPEG 或 WebP
-      </FileUpload>
+      <div className='flex items-start gap-3'>
+        {reference && !uploading && <ReferencePicture reference={reference} />}
+        <FileUpload
+          aria-describedby={labelId}
+          className='min-w-0 flex-1'
+          disabled={disabled}
+          fileName={uploadingName ?? reference?.fileName}
+          removeLabel={uploading ? '取消上傳' : '移除參考圖'}
+          onFileSelect={start}
+          onRemove={uploading ? cancel : onRemove}
+        >
+          上傳 PNG、JPEG 或 WebP
+        </FileUpload>
+      </div>
       <p
         className={
           uploading

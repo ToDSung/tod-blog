@@ -27,9 +27,10 @@ import type { FormEvent } from 'react';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import StatusBadge from '@/components/StatusBadge';
 import {
-  acceptsEdits,
+  canBeDeleted,
   completedImages,
   formatTime,
+  hasEnded,
   plannedImages,
   progressPercent,
   promptProgress,
@@ -45,7 +46,17 @@ const progressText = (batch: Batch) => {
   if (status.kind === 'review') return `${prompts.length} 則提示詞`;
   const progress = promptProgress(batch);
   if (progress) return `${progress.done} / ${progress.total} 則`;
-  return `${completedImages(batch)} / ${plannedImages(batch)} 張`;
+  const completed = completedImages(batch);
+  return hasEnded(status)
+    ? `${completed} 張`
+    : `${completed} / ${plannedImages(batch)} 張`;
+};
+
+const describeDeletion = (batch: Batch) => {
+  const completed = completedImages(batch);
+  const lost =
+    completed > 0 ? `設定、提示詞與 ${completed} 張圖片` : '設定與提示詞';
+  return `${lost}會一起刪除，不能復原。`;
 };
 
 export interface BatchListProps {
@@ -55,7 +66,7 @@ export interface BatchListProps {
 const BatchList = ({ selectedId }: BatchListProps) => {
   const { client } = useStudio();
   const { pending: creating, run: create } = usePendingOperation();
-  const { batches } = useSnapshot();
+  const { batches, clearsOnExit } = useSnapshot();
   const [renaming, setRenaming] = useState<Batch | null>(null);
   const [deleting, setDeleting] = useState<Batch | null>(null);
   const [returnFocusId, setReturnFocusId] = useState<string>();
@@ -75,8 +86,11 @@ const BatchList = ({ selectedId }: BatchListProps) => {
     setRenaming(null);
   };
 
+  const deletedElsewhere =
+    deleting !== null && !batches.some(({ id }) => id === deleting.id);
+
   const remove = () => {
-    if (!deleting) return;
+    if (!deleting || deletedElsewhere) return;
     const index = batches.findIndex(({ id }) => id === deleting.id);
     const neighbour = batches[index + 1] ?? batches[index - 1];
     // The dialog closes in this same event, and must know by then where to return.
@@ -160,7 +174,7 @@ const BatchList = ({ selectedId }: BatchListProps) => {
                   >
                     改名
                   </DropdownMenuItem>
-                  {acceptsEdits(status) && (
+                  {canBeDeleted(status) && (
                     <DropdownMenuItem
                       variant='destructive'
                       onSelect={() => {
@@ -177,6 +191,11 @@ const BatchList = ({ selectedId }: BatchListProps) => {
           );
         })}
       </ul>
+      {clearsOnExit && (
+        <p className='px-3.5 text-xs leading-relaxed text-pretty text-muted-foreground'>
+          關閉 server 時會清除批次與圖片。
+        </p>
+      )}
 
       <Dialog
         open={renaming !== null}
@@ -214,9 +233,9 @@ const BatchList = ({ selectedId }: BatchListProps) => {
 
       <ConfirmDialog
         confirmLabel='刪除'
-        description='設定與提示詞會一起刪除，不能復原。'
-        open={deleting !== null}
-        returnFocusId={returnFocusId}
+        description={deleting ? describeDeletion(deleting) : ''}
+        open={deleting !== null && !deletedElsewhere}
+        returnFocusId={deletedElsewhere ? createId : returnFocusId}
         title={`刪除「${deleting?.name ?? ''}」？`}
         variant='destructive'
         onConfirm={remove}

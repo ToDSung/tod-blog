@@ -388,6 +388,22 @@ describe('reference image', () => {
     expect(statusOf(client)).not.toBe('draft');
   });
 
+  it('shows the picture also to direct use, which cannot change it', async () => {
+    const client = batchWith({
+      reference: { id: 'reference-1', fileName: 'shore.png' },
+    });
+    const user = renderStudio('/', client);
+    const src = () =>
+      button('放大參考圖').querySelector('img')!.getAttribute('src');
+    expect(src()).toBe(client.referenceUrl('reference-1'));
+
+    await user.click(screen.getByRole('radio', { name: '直接使用' }));
+
+    expect(src()).toBe(client.referenceUrl('reference-1'));
+    expect(screen.getByText('shore.png')).toBeVisible();
+    expect(screen.queryByRole('button', { name: '移除參考圖' })).toBeNull();
+  });
+
   it('does not block direct use, which has no picture', async () => {
     const { client } = hold(batchWith({}), 'uploadReference');
     const user = renderStudio('/', client);

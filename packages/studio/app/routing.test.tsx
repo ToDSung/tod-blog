@@ -9,14 +9,28 @@ const url = () => window.location.pathname + window.location.search;
 
 describe('the URL', () => {
   it('opens the batch and the step that it names', () => {
-    renderStudio('/?batch=autumn-road&step=generate');
+    renderStudio('/?batch=autumn-road&step=images');
 
-    expect(currentStep()).toBe('生圖');
-    expect(url()).toBe('/?batch=autumn-road&step=generate');
+    expect(currentStep()).toBe('生圖與結果');
+    expect(url()).toBe('/?batch=autumn-road&step=images');
   });
 
+  it.each([
+    ['autumn-road', 'generate', '生圖與結果', 'images'],
+    ['alpine-lake', 'result', '生圖與結果', 'images'],
+    ['coast-dawn', 'result', '確認提示詞', 'confirm'],
+  ])(
+    'opens the step that fits %s when it names the old step %s',
+    (batchId, old, label, step) => {
+      renderStudio(`/?batch=${batchId}&step=${old}`);
+
+      expect(currentStep()).toBe(label);
+      expect(url()).toBe(`/?batch=${batchId}&step=${step}`);
+    }
+  );
+
   it('is corrected when it names a disabled step', () => {
-    renderStudio('/?batch=coast-dawn&step=result');
+    renderStudio('/?batch=coast-dawn&step=images');
 
     expect(currentStep()).toBe('確認提示詞');
     expect(url()).toBe('/?batch=coast-dawn&step=confirm');

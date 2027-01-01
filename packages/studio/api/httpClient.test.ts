@@ -181,6 +181,7 @@ describe('a write', () => {
     ['POST /batches/a%2Fb/continue', c => c.continuePausedBatch('a/b')],
     ['POST /batches/a%2Fb/resume', c => c.resumeBatch('a/b')],
     ['DELETE /batches/a%2Fb', c => c.deleteBatch('a/b')],
+    ['DELETE /images/a%2Fb', c => c.deleteImage('a/b')],
     ['PUT /batches/a%2Fb', c => c.saveBatch('a/b', batchContent), batchContent],
     [
       'PUT /batches/a%2Fb/name',
@@ -322,5 +323,6 @@ describe('an error', () => {
 it('shows pictures from the server', async () => {
   const { client } = await connect();
 
-  expect(client.imageBackground('a"/b')).toBe('url("/api/images/a%22%2Fb")');
+  expect(client.imageUrl('a"/b')).toBe('/api/images/a%22%2Fb');
+  expect(client.referenceUrl('a"/b')).toBe('/api/references/a%22%2Fb');
 });

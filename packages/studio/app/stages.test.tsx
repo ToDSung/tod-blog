@@ -577,14 +577,14 @@ describe('sets that stopped fitting', () => {
   });
 
   it.each([
-    ['generate', '繼續批次', '沒有繼續'],
+    ['images', '繼續批次', '沒有繼續'],
     ['confirm', '繼續批次', '沒有繼續'],
-    ['result', '重畫', '沒有重畫第 1 張'],
+    ['images', '重畫', '沒有重畫第 1 張'],
   ])(
     'show the refusal beside the button in the step %s',
     async (step, name, attempt) => {
       const status: Batch['status'] =
-        step === 'result'
+        name === '重畫'
           ? { kind: 'done' }
           : { kind: 'interrupted', work: 'images', reason: '引擎已停止' };
       const batch = seedBatch('old', '舊的批次', CREATED_AT, status, {

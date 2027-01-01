@@ -1,7 +1,8 @@
-import { screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { act, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 
-import { createPendingClient } from '@/test/clients';
+import { createPendingClient, withSnapshot } from '@/test/clients';
+import { holdExitAnimations } from '@/test/exitAnimation';
 import { createFakeClient } from '@/test/fake/client';
 import { seedBatch } from '@/test/fake/seed';
 import { button, elapse, renderStudio } from '@/test/renderStudio';
@@ -30,6 +31,38 @@ describe('BatchList', () => {
     expect(actionsOf('霧中梯田')).toHaveFocus();
   });
 
+  it('sends one request when the user clicks twice', async () => {
+    const client = createFakeClient();
+    const deleteBatch = vi.fn(client.deleteBatch);
+    const user = renderStudio('/', { ...client, deleteBatch });
+    await user.click(button('「湖泊與山谷」的操作'));
+    holdExitAnimations();
+    await user.click(screen.getByRole('menuitem', { name: '刪除' }));
+    const confirm = button('刪除');
+
+    await user.click(confirm);
+    expect(confirm).toBeInTheDocument();
+    await user.click(confirm);
+    await elapse(500);
+
+    expect(deleteBatch.mock.calls).toEqual([['lake-valley']]);
+  });
+
+  it('closes the question when the batch is deleted elsewhere', async () => {
+    const client = createFakeClient();
+    const deleteBatch = vi.fn(client.deleteBatch);
+    const user = renderStudio('/', { ...client, deleteBatch });
+    await user.click(button('「湖泊與山谷」的操作'));
+    await user.click(screen.getByRole('menuitem', { name: '刪除' }));
+
+    await act(() => client.deleteBatch('lake-valley'));
+    await elapse(500);
+
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(button('新批次')).toHaveFocus();
+    expect(deleteBatch).not.toHaveBeenCalled();
+  });
+
   it.each([
     [2, '「留下的」的操作'],
     [1, '新批次'],
@@ -52,6 +85,34 @@ describe('BatchList', () => {
       await elapse(500);
 
       expect(button(name)).toHaveFocus();
+    }
+  );
+
+  it.each([
+    ['湖泊與山谷', '設定與提示詞會一起刪除，不能復原。'],
+    ['海岸晨光', '設定與提示詞會一起刪除，不能復原。'],
+    ['雨中的斷崖', '設定、提示詞與 4 張圖片會一起刪除，不能復原。'],
+    ['秋日林道', '設定、提示詞與 8 張圖片會一起刪除，不能復原。'],
+    ['沙丘與風', '設定、提示詞與 5 張圖片會一起刪除，不能復原。'],
+  ])('says what goes with %s, and deletes it', async (name, text) => {
+    const user = renderStudio();
+    await user.click(button(`「${name}」的操作`));
+    await user.click(screen.getByRole('menuitem', { name: '刪除' }));
+
+    expect(screen.getByRole('alertdialog')).toHaveAccessibleDescription(text);
+    await user.click(button('刪除'));
+
+    expect(actionsOf(name)).toBeNull();
+  });
+
+  it.each([true, false])(
+    'says that closing the server clears everything only if it does: %s',
+    clearsOnExit => {
+      renderStudio('/', withSnapshot(createFakeClient(), { clearsOnExit }));
+
+      expect(
+        screen.queryAllByText('關閉 server 時會清除批次與圖片。')
+      ).toHaveLength(clearsOnExit ? 1 : 0);
     }
   );
 

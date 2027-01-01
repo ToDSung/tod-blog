@@ -19,8 +19,10 @@ import type {
 import {
   ENGINE_FOR_WORK,
   acceptsEdits,
+  canBeDeleted,
   completedImages,
   formatTime,
+  hasEnded,
   heldEngine,
   pendingWork,
   plannedImages,
@@ -30,11 +32,7 @@ import { ENGINE_LABEL, STAGE_LABEL, STATUS_LABEL } from '@/lib/labels';
 import { fittingSets } from '@/lib/modelSets';
 import { NUMBER_SETTINGS, describeProblem } from '@/lib/numbers';
 import { describeOversize, stageSettings, stagesInUse } from '@/lib/stages';
-import {
-  engineOutput,
-  landscapeBackground,
-  landscapePrompt,
-} from '@/test/fake/content';
+import { engineOutput, landscapePrompt } from '@/test/fake/content';
 import { PromptSyntaxError, parsePrompt } from '@/test/fake/dynamicPrompts';
 import { seededRandom } from '@/test/fake/random';
 import {
@@ -102,6 +100,7 @@ export const createFakeClient = ({
   let snapshot: LoadedSnapshot = {
     connection: 'connected',
     batches: initialBatches,
+    clearsOnExit: false,
     engine: initialEngine,
     loras: LORA_FILES,
     menus: seedMenus(),
@@ -459,7 +458,8 @@ export const createFakeClient = ({
 
   return {
     getSnapshot: () => snapshot,
-    imageBackground: landscapeBackground,
+    imageUrl: imageId => `/fake/images/${imageId}`,
+    referenceUrl: referenceId => `/fake/references/${referenceId}`,
     subscribe: listener => {
       listeners.add(listener);
       return () => listeners.delete(listener);
@@ -508,7 +508,7 @@ export const createFakeClient = ({
     },
     deleteBatch: async batchId => {
       const { status } = findBatch(batchId);
-      if (!acceptsEdits(status)) rejectStatus(status, '刪除');
+      if (!canBeDeleted(status)) rejectStatus(status, '刪除');
       update({
         batches: snapshot.batches.filter(({ id }) => id !== batchId),
       });
@@ -733,6 +733,13 @@ export const createFakeClient = ({
       });
     },
 
+    deleteImage: async imageId => {
+      const { batch } = findImage(imageId);
+      if (!hasEnded(batch.status)) rejectStatus(batch.status, '刪除圖片');
+      changeBatch(batch.id, {
+        images: batch.images.filter(({ id }) => id !== imageId),
+      });
+    },
     redrawImage: async imageId => {
       const { batch, record } = findImage(imageId);
       const stages = record.secondStage

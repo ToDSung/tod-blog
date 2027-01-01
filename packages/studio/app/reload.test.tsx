@@ -1,6 +1,8 @@
 import { act, cleanup, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import type { StudioClient } from '@/api/client';
+
 import { createConnectionClient, loadedSnapshot } from '@/test/clients';
 import { createFakeClient } from '@/test/fake/client';
 import { elapse, renderStudio } from '@/test/renderStudio';
@@ -22,8 +24,8 @@ const editAndLeave = async (url: string, name: string, value: string) => {
   vi.clearAllTimers();
 };
 
-const reopen = (url: string) => {
-  const connection = createConnectionClient('connecting');
+const reopen = (url: string, server?: StudioClient) => {
+  const connection = createConnectionClient('connecting', server);
   renderStudio(url, connection.client);
   return connection;
 };
@@ -68,6 +70,42 @@ describe('an edit right before a reload', () => {
     ).toBeVisible();
     expect(loadedSnapshot(client).batches[0].settings.width).toBe(768);
     expect(sessionStorage).toHaveLength(0);
+  });
+});
+
+describe('the edits of a batch that the server cleared', () => {
+  const clearedClient = () => createFakeClient({ batches: [] });
+
+  it('are dropped after a reload', async () => {
+    await editAndLeave('/?batch=lake-valley', '寬', '640');
+
+    const { setConnection } = reopen('/?batch=lake-valley', clearedClient());
+    await setConnection('connected');
+    await elapse(1000);
+
+    expect(screen.getByText(/^還沒有批次/)).toBeVisible();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(sessionStorage).toHaveLength(0);
+  });
+
+  it('are dropped in a page that stayed open', async () => {
+    const { client, setConnection } = createConnectionClient('connected');
+    const user = renderStudio('/?batch=lake-valley', client);
+    await setConnection('lost');
+    await user.tripleClick(field('寬'));
+    await user.keyboard('640');
+    await elapse(1000);
+
+    await act(() => client.deleteBatch('lake-valley'));
+    await setConnection('connected');
+    await elapse(1000);
+
+    expect(sessionStorage).toHaveLength(0);
+    expect(screen.queryByText(/沒有儲存/)).toBeNull();
+    expect(screen.getByRole('button', { name: /^霧中梯田/ })).toHaveAttribute(
+      'aria-current',
+      'true'
+    );
   });
 });
 

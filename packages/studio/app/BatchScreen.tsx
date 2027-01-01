@@ -14,15 +14,13 @@ import { useFittingSecondStage } from '@/state/useFittingSecondStage';
 import { batchHref, useRequestedStage } from '@/state/useSelectedBatch';
 import { useStep } from '@/state/useStep';
 import ConfirmStep from '@/steps/confirm/ConfirmStep';
-import GenerateStep from '@/steps/generate/GenerateStep';
-import ResultStep from '@/steps/result/ResultStep';
+import ImagesStep from '@/steps/images/ImagesStep';
 import SettingsStep from '@/steps/settings/SettingsStep';
 
 const STEP_LABEL: Record<Step, string> = {
   settings: '設定',
   confirm: '確認提示詞',
-  generate: '生圖',
-  result: '結果',
+  images: '生圖與結果',
 };
 
 export interface BatchScreenProps {
@@ -62,8 +60,7 @@ const BatchScreen = ({ batch }: BatchScreenProps) => {
         onBackToSettings={() => openStep('settings')}
       />
     ),
-    generate: () => <GenerateStep key={batch.id} batch={batch} />,
-    result: () => <ResultStep key={batch.id} batch={batch} />,
+    images: () => <ImagesStep key={batch.id} batch={batch} />,
   };
 
   return (

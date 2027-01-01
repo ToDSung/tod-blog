@@ -1,32 +1,25 @@
 import type { BatchSettings, BatchStatus } from '@/api/types';
 
-import { acceptsEdits, statusWork } from '@/lib/batch';
+import { acceptsEdits, hasEnded, statusWork } from '@/lib/batch';
 
-export const STEPS = ['settings', 'confirm', 'generate', 'result'] as const;
+export const STEPS = ['settings', 'confirm', 'images'] as const;
 
 export type Step = (typeof STEPS)[number];
 
 export interface StepView {
-  hasImages: boolean;
   promptMode: BatchSettings['promptMode'];
   status: BatchStatus;
 }
 
 export const canOpenStep = (step: Step, view: StepView): boolean => {
-  const { hasImages, promptMode, status } = view;
+  const { promptMode, status } = view;
   switch (step) {
     case 'settings':
       return true;
     case 'confirm':
       return promptMode === 'generate' && status.kind !== 'draft';
-    case 'generate':
-      return (
-        statusWork(status) === 'images' ||
-        status.kind === 'done' ||
-        status.kind === 'cancelled'
-      );
-    case 'result':
-      return hasImages;
+    case 'images':
+      return statusWork(status) === 'images' || hasEnded(status);
   }
 };
 
@@ -38,14 +31,13 @@ const stepOfStatus = (status: BatchStatus): Step => {
     case 'review':
       return 'confirm';
     case 'generating':
-      return 'generate';
+    case 'done':
+    case 'cancelled':
+      return 'images';
     case 'queued':
     case 'paused':
     case 'interrupted':
-      return status.work === 'prompts' ? 'confirm' : 'generate';
-    case 'done':
-    case 'cancelled':
-      return 'result';
+      return status.work === 'prompts' ? 'confirm' : 'images';
   }
 };
 

@@ -190,6 +190,8 @@ export type BatchContent = Pick<Batch, 'prompts' | 'settings'>;
 
 export interface StudioData {
   batches: Batch[];
+  /** The config file tells the server to delete all batches and pictures when it ends. */
+  clearsOnExit: boolean;
   engine: EngineState;
   loras: string[];
   /** In the order in which they apply. */

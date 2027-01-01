@@ -15,7 +15,6 @@ const since = '2026-12-31T00:00:00Z';
 const reason = 'stopped';
 
 interface Case {
-  hasImages?: boolean;
   home: Step;
   open: Step[];
   promptMode?: StepView['promptMode'];
@@ -47,25 +46,24 @@ const CASES: Case[] = [
   },
   {
     status: { kind: 'queued', work: 'images' },
-    home: 'generate',
-    open: ['settings', 'confirm', 'generate'],
+    home: 'images',
+    open: ['settings', 'confirm', 'images'],
   },
   {
     status: { kind: 'queued', work: 'images' },
     promptMode: 'direct',
-    home: 'generate',
-    open: ['settings', 'generate'],
+    home: 'images',
+    open: ['settings', 'images'],
   },
   {
     status: { kind: 'generating', samplingStep: 0, stage: 'first' },
-    home: 'generate',
-    open: ['settings', 'confirm', 'generate'],
+    home: 'images',
+    open: ['settings', 'confirm', 'images'],
   },
   {
     status: { kind: 'generating', samplingStep: 0, stage: 'first' },
-    hasImages: true,
-    home: 'generate',
-    open: ['settings', 'confirm', 'generate', 'result'],
+    home: 'images',
+    open: ['settings', 'confirm', 'images'],
   },
   {
     status: { kind: 'paused', since, work: 'prompts', regeneratingId: null },
@@ -74,9 +72,8 @@ const CASES: Case[] = [
   },
   {
     status: { kind: 'paused', since, work: 'images' },
-    hasImages: true,
-    home: 'generate',
-    open: ['settings', 'confirm', 'generate', 'result'],
+    home: 'images',
+    open: ['settings', 'confirm', 'images'],
   },
   {
     status: {
@@ -90,34 +87,31 @@ const CASES: Case[] = [
   },
   {
     status: { kind: 'interrupted', reason, work: 'images' },
-    home: 'generate',
-    open: ['settings', 'confirm', 'generate'],
+    home: 'images',
+    open: ['settings', 'confirm', 'images'],
   },
   {
     status: { kind: 'done' },
-    hasImages: true,
-    home: 'result',
-    open: ['settings', 'confirm', 'generate', 'result'],
+    home: 'images',
+    open: ['settings', 'confirm', 'images'],
   },
   {
     status: { kind: 'done' },
-    hasImages: true,
     promptMode: 'direct',
-    home: 'result',
-    open: ['settings', 'generate', 'result'],
+    home: 'images',
+    open: ['settings', 'images'],
   },
   {
     status: { kind: 'cancelled' },
-    hasImages: true,
-    home: 'result',
-    open: ['settings', 'confirm', 'generate', 'result'],
+    home: 'images',
+    open: ['settings', 'confirm', 'images'],
   },
 ];
 
 const view = (
   status: BatchStatus,
-  { hasImages = false, promptMode = 'generate' }: Partial<StepView> = {}
-): StepView => ({ hasImages, promptMode, status });
+  { promptMode = 'generate' }: Partial<StepView> = {}
+): StepView => ({ promptMode, status });
 
 describe('steps of each batch status', () => {
   it.each(
@@ -142,18 +136,19 @@ describe('followStep', () => {
   const prompting = view({ kind: 'prompting', regeneratingId: null });
   const review = view({ kind: 'review' });
   const queued = view({ kind: 'queued', work: 'images' });
-  const generating = view(
-    { kind: 'generating', samplingStep: 1, stage: 'first' },
-    { hasImages: true }
-  );
-  const done = view({ kind: 'done' }, { hasImages: true });
+  const generating = view({
+    kind: 'generating',
+    samplingStep: 1,
+    stage: 'first',
+  });
+  const done = view({ kind: 'done' });
   const direct = view({ kind: 'review' }, { promptMode: 'direct' });
 
   it.each<[string, Step, StepView, StepView, Step]>([
     ['watching the draft', 'settings', draft, prompting, 'confirm'],
-    ['watching the review', 'confirm', review, queued, 'generate'],
-    ['watching the last image', 'generate', generating, done, 'result'],
-    ['settings that become locked', 'settings', review, queued, 'generate'],
+    ['watching the review', 'confirm', review, queued, 'images'],
+    ['watching the last image', 'images', generating, done, 'images'],
+    ['settings that become locked', 'settings', review, queued, 'images'],
     ['settings that were locked', 'settings', queued, generating, 'settings'],
     ['settings that unlock', 'settings', prompting, review, 'settings'],
     ['reading the settings', 'settings', generating, done, 'settings'],

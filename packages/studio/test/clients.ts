@@ -40,9 +40,9 @@ export const createPendingClient = (
 
 /** A client whose connection the test decides. */
 export const createConnectionClient = (
-  initial: StudioSnapshot['connection']
+  initial: StudioSnapshot['connection'],
+  client = createFakeClient()
 ) => {
-  const client = createFakeClient();
   const listeners = new Set<() => void>();
   const snapshotFor = (
     connection: StudioSnapshot['connection']

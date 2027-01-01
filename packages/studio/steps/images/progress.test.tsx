@@ -15,7 +15,7 @@ it.each([
     renderStudio(`/?batch=${batchId}`);
 
     for (const picture of [
-      screen.getByRole('img', { name: '第 1 張' }),
+      button('第 1 張'),
       screen.getByText(label, { selector: 'li' }),
     ]) {
       expect(Number.parseFloat(picture.style.aspectRatio)).toBeCloseTo(ratio);
@@ -82,7 +82,7 @@ it.each([
   }
 );
 
-it.each(['confirm', 'generate'])(
+it.each(['confirm', 'images'])(
   'offers both ways out of an interrupted batch in the step %s',
   async step => {
     const user = renderStudio(`/?batch=cliff-rain&step=${step}`);
@@ -93,9 +93,9 @@ it.each(['confirm', 'generate'])(
     ).toBeVisible();
     expect(button('繼續批次')).toBeEnabled();
     await user.click(button('取消批次'));
-    await user.click(button('結果'));
+    await user.click(button('生圖與結果'));
 
-    expect(currentStep()).toBe('結果');
+    expect(currentStep()).toBe('生圖與結果');
     expect(screen.getAllByRole('button', { name: /^第 \d+ 張/ })).toHaveLength(
       5
     );

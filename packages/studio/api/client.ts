@@ -45,6 +45,7 @@ export interface StudioClient {
   readPromptFile: (fileId: string) => Promise<string>;
   /** Replaces the template that has the same kind and name. */
   saveTemplate: (template: Omit<PromptTemplate, 'id'>) => Promise<void>;
+  referenceUrl: (referenceId: string) => string;
   /** Only stores the file. The batch uses it once its settings name it. */
   uploadReference: (file: File) => Promise<ReferenceImage>;
 
@@ -59,8 +60,8 @@ export interface StudioClient {
   rescanLoras: () => Promise<void>;
   saveMenu: (menuId: string, content: LoraMenuContent) => Promise<void>;
 
-  /** A CSS `background-image` value. */
-  imageBackground: (imageId: string) => string;
+  deleteImage: (imageId: string) => Promise<void>;
+  imageUrl: (imageId: string) => string;
   /** Resolves with the id of the new batch. */
   redrawImage: (imageId: string) => Promise<string>;
   restoreSettings: (

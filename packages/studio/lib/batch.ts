@@ -48,6 +48,14 @@ type PlannedBatch = Pick<Batch, 'prompts' | 'settings' | 'status'>;
 export const acceptsEdits = (status: BatchStatus) =>
   status.kind === 'draft' || status.kind === 'review';
 
+/** Only an ended batch can lose a picture, because resuming would draw it again. */
+export const hasEnded = (status: BatchStatus) =>
+  status.kind === 'done' || status.kind === 'cancelled';
+
+/** Any other batch has to be cancelled first. */
+export const canBeDeleted = (status: BatchStatus) =>
+  acceptsEdits(status) || hasEnded(status) || status.kind === 'interrupted';
+
 export const plannedPrompts = ({ prompts, settings, status }: PlannedBatch) => {
   if (settings.promptMode === 'direct') return 1;
   const hasWholeList =

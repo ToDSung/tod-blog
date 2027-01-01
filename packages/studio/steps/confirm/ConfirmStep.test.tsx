@@ -69,7 +69,7 @@ describe('the list of prompts', () => {
     await user.click(confirmButton());
     await elapse(0);
 
-    expect(currentStep()).toBe('生圖');
+    expect(currentStep()).toBe('生圖與結果');
     expect(sentTexts(client)).toEqual(shown);
   });
 

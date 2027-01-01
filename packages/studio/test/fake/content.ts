@@ -13,54 +13,6 @@ export const landscapePrompt = (index: number): Prompt => ({
   text: LANDSCAPES[index % LANDSCAPES.length],
 });
 
-const SCENES = [
-  {
-    sky: ['#b9d3e6', '#eef3f1'],
-    sun: '#ffffff',
-    far: '#6f8fa6',
-    near: '#3d5a6c',
-  },
-  {
-    sky: ['#e9c89b', '#f6ead2'],
-    sun: '#fff3c9',
-    far: '#a88c5a',
-    near: '#5e6b45',
-  },
-  {
-    sky: ['#8fa9a3', '#d5dfd8'],
-    sun: '#eef4ee',
-    far: '#55756b',
-    near: '#2f4a43',
-  },
-  {
-    sky: ['#d98a5c', '#f3cf9f'],
-    sun: '#ffe9b0',
-    far: '#7d6480',
-    near: '#46405e',
-  },
-  {
-    sky: ['#22304f', '#5b6d94'],
-    sun: '#f4f1d8',
-    far: '#39476b',
-    near: '#1b2440',
-  },
-];
-
-export const landscapeBackground = (imageId: string) => {
-  const hash = [...imageId].reduce(
-    (sum, character) => (sum * 31 + character.charCodeAt(0)) % 9973,
-    7
-  );
-  const { far, near, sky, sun } = SCENES[hash % SCENES.length];
-  const left = 15 + (hash % 7) * 10;
-  return [
-    `radial-gradient(ellipse 90% 34% at ${100 - left}% 102%, ${near} 99%, transparent)`,
-    `radial-gradient(ellipse 75% 46% at ${left}% 100%, ${far} 99%, transparent)`,
-    `radial-gradient(circle at ${100 - left}% 28%, ${sun} 9%, transparent 9.6%)`,
-    `linear-gradient(${sky[0]}, ${sky[1]})`,
-  ].join(', ');
-};
-
 const OUTPUT_MESSAGES = [
   'prompt accepted',
   'sampling step 1/5',

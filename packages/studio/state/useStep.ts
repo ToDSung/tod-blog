@@ -5,7 +5,6 @@ import { useEffect, useRef } from 'react';
 import type { Batch, BatchSettings } from '@/api/types';
 import type { Step, StepView } from '@/state/steps';
 
-import { completedImages } from '@/lib/batch';
 import { followStep, resolveStep } from '@/state/steps';
 import {
   batchHref,
@@ -21,14 +20,13 @@ export const useStep = (
   const { id, status } = batch;
   const requested = useRequestedStep(batch);
   const stage = useRequestedStage(batch);
-  const hasImages = completedImages(batch) > 0;
-  const view: StepView = { hasImages, promptMode, status };
+  const view: StepView = { promptMode, status };
   const step = resolveStep(requested, view);
   const previous = useRef<{ id: string; step: Step; view: StepView }>(null);
 
   useEffect(() => {
     const before = previous.current;
-    const after: StepView = { hasImages, promptMode, status };
+    const after: StepView = { promptMode, status };
     const next =
       before?.id === id && before.step === requested
         ? followStep(before.step, before.view, after)
@@ -37,7 +35,7 @@ export const useStep = (
     if (next !== requested) {
       window.history.replaceState(null, '', batchHref(id, next, stage));
     }
-  }, [hasImages, id, promptMode, status, requested, stage, step]);
+  }, [id, promptMode, status, requested, stage, step]);
 
   return { step, view };
 };
