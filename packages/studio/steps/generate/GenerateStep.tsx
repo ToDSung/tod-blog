@@ -16,7 +16,8 @@ import {
   progressPercent,
   statusWork,
 } from '@/lib/batch';
-import { STATUS_LABEL } from '@/lib/labels';
+import { STAGE_LABEL, STATUS_LABEL } from '@/lib/labels';
+import { stageSettings } from '@/lib/stages';
 import { useSnapshot, useStudio } from '@/state/StudioProvider';
 import { describeCancel } from '@/steps/generate/describeCancel';
 import { describeRun } from '@/steps/generate/describeRun';
@@ -41,6 +42,11 @@ const GenerateStep = ({ batch }: GenerateStepProps) => {
   }, [status.kind]);
 
   const detail = describeRun(batch, snapshot);
+  const sampling = status.kind === 'generating' && {
+    stage: settings.secondStage.enabled ? STAGE_LABEL[status.stage] : '',
+    step: status.samplingStep,
+    steps: stageSettings(settings, status.stage).steps,
+  };
 
   const thumbnails = Array.from({ length: total }, (_, index): Thumbnail => {
     const image = images.at(index);
@@ -78,7 +84,7 @@ const GenerateStep = ({ batch }: GenerateStepProps) => {
             {name}
           </h2>
           <StatusBadge status={status} />
-          <div className='ml-auto'>
+          <div className='ml-auto min-w-0'>
             <RunActions batch={batch} />
           </div>
         </div>
@@ -94,15 +100,16 @@ const GenerateStep = ({ batch }: GenerateStepProps) => {
           className='h-1.5'
           value={progressPercent(batch) ?? (completed / total) * 100}
         />
-        {status.kind === 'generating' && (
+        {sampling && (
           <div className='flex items-center gap-3 text-[0.8rem] text-muted-foreground'>
             <span className='tabular-nums'>
-              目前這張圖：取樣 {status.samplingStep} / {settings.steps}
+              目前這張圖：{sampling.stage}取樣 {sampling.step} /{' '}
+              {sampling.steps}
             </span>
             <Progress
               aria-label='目前這張圖的取樣進度'
               className='w-48'
-              value={(status.samplingStep / settings.steps) * 100}
+              value={(sampling.step / sampling.steps) * 100}
             />
           </div>
         )}

@@ -9,9 +9,11 @@ import type {
   LoadedSnapshot,
   LoraMenu,
   LoraMenuContent,
+  ModelSet,
   PendingWork,
   PromptTemplate,
   Resources,
+  Stage,
 } from '@/api/types';
 
 import {
@@ -43,8 +45,10 @@ import {
   plannedImages,
   statusWork,
 } from '@/lib/batch';
-import { ENGINE_LABEL, STATUS_LABEL } from '@/lib/labels';
+import { ENGINE_LABEL, STAGE_LABEL, STATUS_LABEL } from '@/lib/labels';
+import { fittingSets } from '@/lib/modelSets';
 import { NUMBER_SETTINGS, describeProblem } from '@/lib/numbers';
+import { describeOversize, stageSettings, stagesInUse } from '@/lib/stages';
 
 const TICK_MS = 80;
 const START_TICKS = 15;
@@ -83,6 +87,7 @@ const resourcesFor = (batches: Batch[], engine: EngineState): Resources => {
 interface FakeClientOptions {
   batches?: Batch[];
   engine?: EngineState;
+  modelSets?: ModelSet[];
 }
 
 /**
@@ -92,6 +97,7 @@ interface FakeClientOptions {
 export const createFakeClient = ({
   batches: initialBatches = seedBatches(Date.now()),
   engine: initialEngine = { state: 'running', engine: 'comfyUi' },
+  modelSets = MODEL_SETS,
 }: FakeClientOptions = {}): StudioClient => {
   let snapshot: LoadedSnapshot = {
     connection: 'connected',
@@ -99,7 +105,7 @@ export const createFakeClient = ({
     engine: initialEngine,
     loras: LORA_FILES,
     menus: seedMenus(),
-    modelSets: MODEL_SETS,
+    modelSets,
     queue: [],
     resources: resourcesFor(initialBatches, initialEngine),
     samplers: SAMPLERS,
@@ -157,8 +163,22 @@ export const createFakeClient = ({
     });
   };
 
-  const withoutDeletedMenus = (menuIds: string[]) =>
-    menuIds.filter(menuId => snapshot.menus.some(({ id }) => id === menuId));
+  const filterMenuIds = (
+    settings: BatchSettings,
+    keeps: (menuId: string) => boolean
+  ): BatchSettings => ({
+    ...settings,
+    menuIds: settings.menuIds.filter(keeps),
+    secondStage: {
+      ...settings.secondStage,
+      menuIds: settings.secondStage.menuIds.filter(keeps),
+    },
+  });
+
+  const withoutDeletedMenus = (settings: BatchSettings) =>
+    filterMenuIds(settings, menuId =>
+      snapshot.menus.some(({ id }) => id === menuId)
+    );
 
   const addBatch = (changes: Partial<Batch> = {}) => {
     const createdAt = new Date().toISOString();
@@ -166,7 +186,7 @@ export const createFakeClient = ({
       id: createId('batch'),
       createdAt,
       name: formatTime(createdAt),
-      settings: defaultSettings(),
+      settings: defaultSettings(modelSets),
       appliedMenus: null,
       prompts: [],
       images: [],
@@ -209,7 +229,7 @@ export const createFakeClient = ({
         status:
           status.work === 'prompts'
             ? { kind: 'prompting', regeneratingId: status.regeneratingId }
-            : { kind: 'generating', samplingStep: 0 },
+            : { kind: 'generating', samplingStep: 0, stage: 'first' },
       });
       return;
     }
@@ -238,13 +258,19 @@ export const createFakeClient = ({
       return;
     }
     if (status.kind !== 'generating') return;
-    if (status.samplingStep < settings.steps) {
+    if (status.samplingStep < stageSettings(settings, status.stage).steps) {
       changeBatch(id, {
-        status: { kind: 'generating', samplingStep: status.samplingStep + 1 },
+        status: { ...status, samplingStep: status.samplingStep + 1 },
       });
       return;
     }
-    const image = fakeImage(batch, images.length);
+    if (status.stage !== stagesInUse(settings).at(-1)) {
+      changeBatch(id, {
+        status: { kind: 'generating', samplingStep: 0, stage: 'second' },
+      });
+      return;
+    }
+    const image = fakeImage(batch, images.length, modelSets);
     const nextImages = [
       ...images,
       { ...image, record: redrawnRecords.get(id) ?? image.record },
@@ -256,7 +282,7 @@ export const createFakeClient = ({
         images: nextImages,
         status: finished
           ? { kind: 'done' }
-          : { kind: 'generating', samplingStep: 0 },
+          : { kind: 'generating', samplingStep: 0, stage: 'first' },
       },
       finished ? snapshot.queue.slice(1) : snapshot.queue
     );
@@ -325,11 +351,45 @@ export const createFakeClient = ({
     }
   };
 
-  const rejectMissingLoras = (loras: string[]) => {
-    const missing = loras.filter(lora => !snapshot.loras.includes(lora));
-    if (missing.length > 0) {
-      throw new Error(`缺少 LoRA 檔案：${missing.join('、')}。`);
+  /** Names the stages when there are two of them. */
+  const rejectMissingLoras = (...lorasOfStages: string[][]) => {
+    const problems = lorasOfStages.flatMap((loras, index) => {
+      const missing = loras.filter(lora => !snapshot.loras.includes(lora));
+      if (missing.length === 0) return [];
+      const stage: Stage = index === 0 ? 'first' : 'second';
+      const prefix = lorasOfStages.length > 1 ? STAGE_LABEL[stage] : '';
+      return [`${prefix}缺少 LoRA 檔案：${missing.join('、')}`];
+    });
+    if (problems.length > 0) throw new Error(`${problems.join('；')}。`);
+  };
+
+  /** Takes one set per stage. A set that is gone comes as its name. */
+  const rejectUnusableSets = ([first, second]: (ModelSet | string)[]) => {
+    const problems = [first, second].flatMap((modelSet, index) => {
+      if (typeof modelSet !== 'string') return [];
+      const stage = second
+        ? `${STAGE_LABEL[index === 0 ? 'first' : 'second']}的`
+        : '';
+      return [`${stage}模型組合「${modelSet}」已從設定檔移除`];
+    });
+    if (problems.length > 0) throw new Error(`${problems.join('；')}。`);
+    if (typeof first === 'string' || typeof second !== 'object') return;
+    if (!fittingSets(modelSets, first.id).includes(second)) {
+      throw new Error(
+        `第二段的模型組合「${second.name}」不能和第一段的「${first.name}」搭配。`
+      );
     }
+  };
+
+  const setsInUse = (settings: BatchSettings) =>
+    stagesInUse(settings).map(stage => {
+      const { modelSetId } = stageSettings(settings, stage);
+      return modelSets.find(({ id }) => id === modelSetId) ?? modelSetId;
+    });
+
+  const rejectOversize = (settings: BatchSettings) => {
+    const problem = describeOversize(settings);
+    if (problem) throw new Error(problem);
   };
 
   const rejectInvalidPrompt = ({
@@ -346,14 +406,17 @@ export const createFakeClient = ({
     }
   };
 
-  const rejectInvalidNumbers = (settings: BatchSettings) => {
+  const rejectInvalidNumbers = (
+    values: Partial<Record<keyof typeof NUMBER_SETTINGS, number>>,
+    prefix = ''
+  ) => {
     const keys = Object.keys(
       NUMBER_SETTINGS
     ) as (keyof typeof NUMBER_SETTINGS)[];
-    for (const key of keys) {
+    for (const key of keys.filter(name => name in values)) {
       const { label, ...range } = NUMBER_SETTINGS[key];
-      const problem = describeProblem(label, String(settings[key]), range);
-      if (problem) throw new Error(problem);
+      const problem = describeProblem(label, String(values[key]), range);
+      if (problem) throw new Error(`${prefix}${problem}`);
     }
   };
 
@@ -454,8 +517,13 @@ export const createFakeClient = ({
       const { status } = findBatch(batchId);
       if (!acceptsEdits(status)) rejectStatus(status, '修改設定');
       rejectInvalidNumbers(settings);
-      const menuIds = withoutDeletedMenus(settings.menuIds);
-      changeBatch(batchId, { prompts, settings: { ...settings, menuIds } });
+      if (settings.secondStage.enabled) {
+        rejectInvalidNumbers(settings.secondStage, `${STAGE_LABEL.second}的 `);
+      }
+      changeBatch(batchId, {
+        prompts,
+        settings: withoutDeletedMenus(settings),
+      });
     },
     submitBatch: async (batchId, next) => {
       const { prompts, settings, status } = findBatch(batchId);
@@ -469,6 +537,8 @@ export const createFakeClient = ({
         throw new Error('還沒有提示詞，先產生提示詞再開始生圖。');
       }
       if (!keepsPrompts) rejectInvalidPrompt(settings);
+      rejectUnusableSets(setsInUse(settings));
+      rejectOversize(settings);
       if (next === 'prompts') {
         enqueue(
           batchId,
@@ -477,14 +547,22 @@ export const createFakeClient = ({
         );
         return;
       }
-      const appliedMenus = snapshot.menus.filter(({ id }) =>
-        settings.menuIds.includes(id)
-      );
+      const stages = stagesInUse(settings);
+      const menusOf = (stage: Stage) => {
+        const { menuIds } = stageSettings(settings, stage);
+        return snapshot.menus.filter(({ id }) => menuIds.includes(id));
+      };
       rejectMissingLoras(
-        appliedMenus.flatMap(({ items }) =>
-          items.filter(({ enabled }) => enabled).map(({ lora }) => lora)
+        ...stages.map(stage =>
+          menusOf(stage).flatMap(({ items }) =>
+            items.filter(({ enabled }) => enabled).map(({ lora }) => lora)
+          )
         )
       );
+      const appliedMenus = {
+        first: menusOf('first'),
+        second: stages.includes('second') ? menusOf('second') : [],
+      };
       enqueue(
         batchId,
         { appliedMenus, prompts: keepsPrompts ? prompts : [] },
@@ -510,24 +588,25 @@ export const createFakeClient = ({
       }
       redrawnRecords.delete(batchId);
       const { prompts, settings } = batch;
-      const menuIds = withoutDeletedMenus(settings.menuIds);
       changeBatch(
         batchId,
         {
           appliedMenus: null,
           images: [],
-          settings: { ...settings, menuIds },
+          settings: withoutDeletedMenus(settings),
           status: { kind: prompts.length > 0 ? 'review' : 'draft' },
         },
         queue
       );
     },
     resumeBatch: async batchId => {
-      const { images, status } = findBatch(batchId);
+      const { images, settings, status } = findBatch(batchId);
       const pending = pendingWork(status);
       if (status.kind !== 'interrupted' || !pending) {
         return rejectStatus(status, '繼續');
       }
+      rejectUnusableSets(setsInUse(settings));
+      rejectOversize(settings);
       enqueue(
         batchId,
         { images: images.filter(image => image.state === 'complete') },
@@ -631,10 +710,7 @@ export const createFakeClient = ({
             ? batch
             : {
                 ...batch,
-                settings: {
-                  ...batch.settings,
-                  menuIds: batch.settings.menuIds.filter(id => id !== menuId),
-                },
+                settings: filterMenuIds(batch.settings, id => id !== menuId),
               }
         ),
       });
@@ -659,14 +735,24 @@ export const createFakeClient = ({
 
     redrawImage: async imageId => {
       const { batch, record } = findImage(imageId);
-      rejectMissingLoras(record.loras.map(({ lora }) => lora));
+      const stages = record.secondStage
+        ? [record, record.secondStage]
+        : [record];
+      rejectUnusableSets(
+        stages.map(
+          ({ modelSetName }) =>
+            modelSets.find(({ name }) => name === modelSetName) ?? modelSetName
+        )
+      );
+      const settings = settingsOfRecord(record, batch.settings, modelSets);
+      rejectOversize(settings);
+      rejectMissingLoras(
+        ...stages.map(({ loras }) => loras.map(({ lora }) => lora))
+      );
       rejectWhenEngineFailed();
       const id = addBatch({
         appliedMenus: batch.appliedMenus,
-        settings: {
-          ...settingsOfRecord(record, batch.settings),
-          imagesPerPrompt: 1,
-        },
+        settings: { ...settings, imagesPerPrompt: 1 },
       });
       redrawnRecords.set(id, record);
       enqueue(id, {}, { work: 'images' });
@@ -674,13 +760,18 @@ export const createFakeClient = ({
     },
     restoreSettings: async imageId => {
       const { batch, record } = findImage(imageId);
-      const settings = settingsOfRecord(record, batch.settings);
-      const menuIds = withoutDeletedMenus(settings.menuIds);
-      const batchId = addBatch({ settings: { ...settings, menuIds } });
-      const deletedMenuNames = (batch.appliedMenus ?? [])
-        .filter(({ id }) => !menuIds.includes(id))
-        .map(({ name }) => name);
-      return { batchId, deletedMenuNames };
+      const batchId = addBatch({
+        settings: withoutDeletedMenus(
+          settingsOfRecord(record, batch.settings, modelSets)
+        ),
+      });
+      const { first = [], second = [] } = batch.appliedMenus ?? {};
+      const deletedNames = new Map(
+        [...first, ...second]
+          .filter(({ id }) => !snapshot.menus.some(menu => menu.id === id))
+          .map(({ id, name }) => [id, name])
+      );
+      return { batchId, deletedMenuNames: [...deletedNames.values()] };
     },
   };
 };

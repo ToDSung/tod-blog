@@ -1,4 +1,4 @@
-import type { BatchStatus, Engine, EngineState } from '@/api/types';
+import type { BatchStatus, Engine, EngineState, Stage } from '@/api/types';
 
 export const ENGINE_LABEL: Record<Engine, string> = {
   basalt: 'basalt',
@@ -11,6 +11,11 @@ export const ENGINE_STATE_LABEL: Record<EngineState['state'], string> = {
   running: '執行中',
   stopping: '停止中',
   failed: '失敗',
+};
+
+export const STAGE_LABEL: Record<Stage, string> = {
+  first: '第一段',
+  second: '第二段',
 };
 
 export const STATUS_LABEL: Record<BatchStatus['kind'], string> = {

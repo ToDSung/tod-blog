@@ -9,7 +9,8 @@ import { button, elapse, renderStudio } from '@/test/renderStudio';
 
 const DRAFT = '/?batch=lake-valley';
 
-const section = () => screen.getByRole('region', { name: 'LoRA 選單' });
+const section = () =>
+  screen.getByRole('region', { name: /^(第[一二]段的 )?LoRA 選單$/ });
 
 const cards = () =>
   within(section())

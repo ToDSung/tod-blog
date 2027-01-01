@@ -1,12 +1,13 @@
 'use client';
 
 import Button from '@tod-workspace/ui/components/Button';
+import { useState } from 'react';
 
 import type { Batch } from '@/api/types';
 
 import { statusWork } from '@/lib/batch';
 import { useStudio } from '@/state/StudioProvider';
-import { usePendingOperation } from '@/state/usePendingOperation';
+import { useTask } from '@/state/useTask';
 
 export interface RunActionsProps {
   batch: Batch;
@@ -14,24 +15,38 @@ export interface RunActionsProps {
 
 const RunActions = ({ batch }: RunActionsProps) => {
   const { client } = useStudio();
-  const { pending, run } = usePendingOperation();
+  const { error, run, running } = useTask();
+  const [attempt, setAttempt] = useState('');
   const { id, status } = batch;
   if (!statusWork(status)) return null;
 
+  const start = (label: string, operation: () => Promise<void>) => {
+    setAttempt(label);
+    void run(operation, () => {});
+  };
+
   return (
-    <div className='flex shrink-0 gap-2'>
+    <div className='flex min-w-0 items-center gap-2'>
+      {error && (
+        <p
+          className='min-w-0 text-[0.8rem] leading-relaxed text-pretty wrap-anywhere text-destructive'
+          role='alert'
+        >
+          {attempt}：{error}
+        </p>
+      )}
       {status.kind === 'interrupted' && (
         <Button
-          disabled={pending}
-          onClick={() => run(() => client.resumeBatch(id))}
+          disabled={running}
+          onClick={() => start('沒有繼續', () => client.resumeBatch(id))}
         >
           繼續批次
         </Button>
       )}
       <Button
-        disabled={pending}
+        disabled={running}
         variant='destructive'
-        onClick={() => run(() => client.cancelBatch(id))}
+        onClick={() => start('沒有取消', () => client.cancelBatch(id))}
       >
         取消批次
       </Button>

@@ -1,11 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import type { StudioClient } from '@/api/client';
-import type { Batch, LoadedSnapshot } from '@/api/types';
+import type { Batch, LoadedSnapshot, ModelSet } from '@/api/types';
 
 import { createFakeClient } from '@/api/fake/client';
 import { drawLoras } from '@/api/fake/drawLoras';
-import { seedMenus } from '@/api/fake/seed';
+import {
+  MODEL_SETS,
+  defaultSettings,
+  seedBatch,
+  seedMenus,
+} from '@/api/fake/seed';
 import { loadedSnapshot } from '@/test/clients';
 
 const findBatch = (client: StudioClient, id: string): Batch => {
@@ -219,7 +224,7 @@ describe('LoRA menus', () => {
     ]);
     expect(findBatch(client, 'alpine-lake').settings.menuIds).toHaveLength(2);
     expect(
-      findBatch(client, 'alpine-lake').appliedMenus?.map(({ id }) => id)
+      findBatch(client, 'alpine-lake').appliedMenus?.first.map(({ id }) => id)
     ).toEqual(['menu-base', 'menu-weather']);
   });
 
@@ -227,7 +232,7 @@ describe('LoRA menus', () => {
     const client = createFakeClient();
     await client.submitBatch('coast-dawn', 'images');
     await client.renameMenu('menu-base', '底色');
-    expect(findBatch(client, 'coast-dawn').appliedMenus?.[0].name).toBe(
+    expect(findBatch(client, 'coast-dawn').appliedMenus?.first[0].name).toBe(
       '基礎風格'
     );
 
@@ -292,6 +297,222 @@ describe('LoRA menus', () => {
       'snow-fall',
       'soft-light',
     ]);
+  });
+});
+
+describe('two stages', () => {
+  const drawBoth = async (
+    changes: Partial<Batch['settings']>,
+    secondIds: string[]
+  ) => {
+    const client = createFakeClient();
+    const { secondStage } = findBatch(client, 'coast-dawn').settings;
+    await changeSettings(client, 'coast-dawn', {
+      ...changes,
+      secondStage: { ...secondStage, menuIds: secondIds },
+    });
+    await client.submitBatch('coast-dawn', 'images');
+    await vi.advanceTimersByTimeAsync(5000);
+    const { loras, secondStage: second } = imageOf(client, 'coast-dawn').record;
+    return { first: loras, second: second!.loras };
+  };
+
+  it('draw with the same seed, each on its own', async () => {
+    const { first, second } = await drawBoth({ menuIds: ['menu-weather'] }, [
+      'menu-weather',
+    ]);
+
+    expect(first.filter(({ drawn }) => drawn)).toHaveLength(2);
+    expect(second).toEqual(first);
+  });
+
+  it('do not take candidates from each other', async () => {
+    const [, weather] = seedMenus();
+    const own = weather.items.map(({ lora }) => lora);
+
+    for (let value = 0; value < 12; value++) {
+      const { second } = await drawBoth(
+        { loraSeed: { mode: 'fixed', value }, menuIds: ['menu-base'] },
+        ['menu-weather']
+      );
+      for (const { lora } of second) expect(own).toContain(lora);
+    }
+  });
+
+  it('are refused outside the range, and name the second one', async () => {
+    const client = createFakeClient();
+    const { secondStage } = findBatch(client, 'lake-valley').settings;
+
+    await expect(
+      changeSettings(client, 'lake-valley', {
+        secondStage: { ...secondStage, denoise: 0 },
+      })
+    ).rejects.toThrow('第二段的 denoise 要大於 0');
+  });
+
+  it('do not check the second one while it is off', async () => {
+    const client = createFakeClient();
+    const { secondStage } = findBatch(client, 'lake-valley').settings;
+    const unused = { ...secondStage, denoise: 0, enabled: false };
+
+    await changeSettings(client, 'lake-valley', { secondStage: unused });
+
+    expect(findBatch(client, 'lake-valley').settings.secondStage).toEqual(
+      unused
+    );
+  });
+});
+
+const operations: [
+  string,
+  Batch['status'],
+  (client: StudioClient) => Promise<unknown>,
+][] = [
+  [
+    'a submit for images',
+    { kind: 'review' },
+    client => client.submitBatch('mine', 'images'),
+  ],
+  [
+    'a redraw',
+    { kind: 'done' },
+    client => client.redrawImage(imageOf(client, 'mine').id),
+  ],
+  [
+    'a resume',
+    { kind: 'interrupted', work: 'images', reason: '引擎已停止' },
+    client => client.resumeBatch('mine'),
+  ],
+];
+
+describe.each(operations)('the final size of %s', (_, status, operation) => {
+  const clientWith = (width: number, enabled = true) =>
+    createFakeClient({
+      batches: [
+        seedBatch('mine', '我的批次', '2026-12-31T00:00:00Z', status, {
+          images: 1,
+          prompts: 1,
+          settings: {
+            height: 1280,
+            secondStage: { ...defaultSettings().secondStage, enabled },
+            width,
+          },
+        }),
+      ],
+    });
+
+  it('can be 2048 × 2560', async () => {
+    const client = clientWith(1024);
+
+    await operation(client);
+
+    expect(loadedSnapshot(client).queue).toHaveLength(1);
+  });
+
+  it('is refused above that, and changes nothing', async () => {
+    const client = clientWith(1040);
+    const before = loadedSnapshot(client);
+
+    await expect(operation(client)).rejects.toThrow(
+      '最後的尺寸是 2080 × 2560，超過上限'
+    );
+
+    expect(loadedSnapshot(client)).toBe(before);
+  });
+
+  it('is not checked with one stage', async () => {
+    const client = clientWith(1040, false);
+
+    await operation(client);
+
+    expect(loadedSnapshot(client).queue).toHaveLength(1);
+  });
+});
+
+describe('model sets that changed in the config file', () => {
+  const [PLAIN, SOFT] = MODEL_SETS;
+
+  /** Uses the plain set in the first stage and the soft one in the second. */
+  const clientWith = (
+    modelSets: ModelSet[],
+    status: Batch['status'],
+    enabled = true
+  ) =>
+    createFakeClient({
+      batches: [
+        seedBatch('mine', '我的批次', '2026-12-31T00:00:00Z', status, {
+          images: 1,
+          prompts: 1,
+          settings: {
+            secondStage: { ...defaultSettings().secondStage, enabled },
+          },
+        }),
+      ],
+      modelSets,
+    });
+
+  describe.each(operations)('%s', (_, status, operation) => {
+    it.each<[string, ModelSet[], RegExp]>([
+      [
+        'the first set is gone',
+        [SOFT],
+        /^第一段的模型組合「Z-Image」已從設定檔移除。$/i,
+      ],
+      [
+        'the second set is gone',
+        [PLAIN],
+        /^第二段的模型組合「(Z-Image（柔和）|z-image-soft)」已從設定檔移除。$/,
+      ],
+      [
+        'the stages do not fit',
+        [PLAIN, { ...SOFT, vae: 'vae-b' }],
+        /^第二段的模型組合「Z-Image（柔和）」不能和第一段的「Z-Image」搭配。$/,
+      ],
+    ])('is refused when %s', async (_problem, modelSets, reason) => {
+      const client = clientWith(modelSets, status);
+      const before = loadedSnapshot(client);
+
+      await expect(operation(client)).rejects.toThrow(reason);
+
+      expect(loadedSnapshot(client).batches).toEqual(before.batches);
+      expect(loadedSnapshot(client).queue).toEqual([]);
+    });
+
+    it('does not need the second set while the switch is off', async () => {
+      const client = clientWith([PLAIN], status, false);
+
+      await operation(client);
+      await vi.advanceTimersByTimeAsync(5000);
+
+      expect(loadedSnapshot(client).batches[0].status.kind).toBe('done');
+    });
+
+    it('names no stage when there is only one', async () => {
+      await expect(
+        operation(clientWith([SOFT], status, false))
+      ).rejects.toThrow(/^模型組合「Z-Image」已從設定檔移除。$/i);
+    });
+  });
+
+  it('refuse a redraw even when the set of the batch is still there', async () => {
+    const client = clientWith([{ ...PLAIN, name: '另一組' }, SOFT], {
+      kind: 'done',
+    });
+    const { id } = imageOf(client, 'mine');
+
+    await expect(client.redrawImage(id)).rejects.toThrow(
+      '第一段的模型組合「Z-Image」已從設定檔移除。'
+    );
+  });
+
+  it('do not stop a load back', async () => {
+    const client = clientWith([PLAIN], { kind: 'done' });
+
+    const { batchId } = await client.restoreSettings(
+      imageOf(client, 'mine').id
+    );
+
+    expect(findBatch(client, batchId).status.kind).toBe('draft');
   });
 });
 

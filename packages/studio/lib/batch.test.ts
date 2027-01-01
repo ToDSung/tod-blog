@@ -42,7 +42,7 @@ describe('progressPercent', () => {
   it('leaves out incomplete images', () => {
     const { images, ...rest } = batch(
       'a',
-      { kind: 'generating', samplingStep: 0 },
+      { kind: 'generating', samplingStep: 0, stage: 'first' },
       { prompts: 4, images: 4 }
     );
     images[3] = { ...images[3], state: 'incomplete' };

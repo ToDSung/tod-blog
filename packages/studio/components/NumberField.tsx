@@ -27,6 +27,7 @@ export interface NumberFieldProps extends NumberRange {
  * corrected or the field goes away.
  */
 const NumberField = ({
+  above,
   'aria-label': ariaLabel,
   className,
   disabled = false,
@@ -48,7 +49,7 @@ const NumberField = ({
   const inputRef = useRef<HTMLInputElement>(null);
   const problemId = useId();
 
-  const range = { max, min, step };
+  const range = { above, max, min, step };
   const problem = edit && describeProblem(label, edit.text, range);
   const visibleProblem = wasLeft ? problem : null;
 

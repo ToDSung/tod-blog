@@ -5,10 +5,12 @@ import { PlusIcon } from 'lucide-react';
 import { useId } from 'react';
 import { flushSync } from 'react-dom';
 
-import type { Batch } from '@/api/types';
+import type { Batch, Stage } from '@/api/types';
 
 import { useAnnouncement } from '@/components/useAnnouncement';
 import { acceptsEdits } from '@/lib/batch';
+import { STAGE_LABEL } from '@/lib/labels';
+import { changeStage, stageSettings } from '@/lib/stages';
 import { applyEdits } from '@/state/draftStore';
 import { useStudio } from '@/state/StudioProvider';
 import { useBatchDraft } from '@/state/useBatchDraft';
@@ -20,9 +22,10 @@ import MenuCard from '@/steps/settings/menus/MenuCard';
 
 export interface MenusSectionProps {
   batch: Batch;
+  stage: Stage;
 }
 
-const MenusSection = ({ batch }: MenusSectionProps) => {
+const MenusSection = ({ batch, stage }: MenusSectionProps) => {
   const { client, draftStore } = useStudio();
   const { change: changeMenu, menus } = useMenus();
   const { change, editable, settings } = useBatchDraft(batch);
@@ -31,10 +34,13 @@ const MenusSection = ({ batch }: MenusSectionProps) => {
   const { pending: creating, run } = usePendingOperation();
   const fieldId = useId();
   const createId = `${fieldId}-create`;
-  const { menuIds } = settings;
+  const { menuIds } = stageSettings(settings, stage);
+  const stageName = settings.secondStage.enabled ? STAGE_LABEL[stage] : null;
+  const title = stageName ? `${stageName}的 LoRA 選單` : 'LoRA 選單';
   const locked = !acceptsEdits(batch.status);
   const applied =
-    batch.appliedMenus ?? menus.filter(({ id }) => menuIds.includes(id));
+    batch.appliedMenus?.[stage] ??
+    menus.filter(({ id }) => menuIds.includes(id));
   const others = menus.filter(
     menu => !applied.some(({ id }) => id === menu.id)
   );
@@ -43,8 +49,12 @@ const MenusSection = ({ batch }: MenusSectionProps) => {
     `${fieldId}-${kind}-${menuId}`;
 
   /** A pressed button that goes away leaves its focus to the one that undoes it. */
-  const changeApplied = (nextIds: string[], nextFocusId?: string) => {
-    flushSync(() => change({ menuIds: nextIds }));
+  const changeApplied = (
+    nextIds: string[],
+    nextFocusId?: string,
+    current = settings
+  ) => {
+    flushSync(() => change(changeStage(current, stage, { menuIds: nextIds })));
     if (nextFocusId) document.getElementById(nextFocusId)?.focus();
   };
 
@@ -64,9 +74,11 @@ const MenusSection = ({ batch }: MenusSectionProps) => {
     const { edits } = draftStore.getDraft(batch.id);
     const active = document.activeElement;
     const focusIsFree = active === document.body || active?.id === createId;
+    const current = applyEdits(latest, edits).settings;
     changeApplied(
-      [...applyEdits(latest, edits).settings.menuIds, menuId],
-      focusIsFree ? controlId('edit', menuId) : undefined
+      [...stageSettings(current, stage).menuIds, menuId],
+      focusIsFree ? controlId('edit', menuId) : undefined,
+      current
     );
   };
 
@@ -74,16 +86,16 @@ const MenusSection = ({ batch }: MenusSectionProps) => {
     if (batch.appliedMenus) {
       return '這是開始生圖時存下的內容，之後修改選單不會影響這個批次。';
     }
-    if (applied.length === 0) return '這個批次沒有套用選單。';
+    if (applied.length === 0) return `${stageName ?? '這個批次'}沒有套用選單。`;
     return locked
       ? null
       : '切換項目或調整順序會修改選單本身，其他套用它而且還沒開始生圖的批次也會改變。';
   };
 
   return (
-    <section aria-label='LoRA 選單' className='flex flex-col gap-2.5'>
+    <section aria-label={title} className='flex flex-col gap-2.5'>
       <div className='flex min-h-7 items-center justify-between'>
-        <h2 className='text-base font-semibold'>LoRA 選單</h2>
+        <h2 className='text-base font-semibold'>{title}</h2>
         {!locked && (
           <Button
             disabled={!editable || creating}
@@ -130,7 +142,7 @@ const MenusSection = ({ batch }: MenusSectionProps) => {
             }
             editHref={
               menus.some(other => other.id === id)
-                ? lorasHref(batch.id, 'settings', id)
+                ? lorasHref(batch.id, 'settings', stage, id)
                 : null
             }
             editId={controlId('edit', id)}

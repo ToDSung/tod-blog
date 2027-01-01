@@ -57,12 +57,12 @@ const CASES: Case[] = [
     open: ['settings', 'generate'],
   },
   {
-    status: { kind: 'generating', samplingStep: 0 },
+    status: { kind: 'generating', samplingStep: 0, stage: 'first' },
     home: 'generate',
     open: ['settings', 'confirm', 'generate'],
   },
   {
-    status: { kind: 'generating', samplingStep: 0 },
+    status: { kind: 'generating', samplingStep: 0, stage: 'first' },
     hasImages: true,
     home: 'generate',
     open: ['settings', 'confirm', 'generate', 'result'],
@@ -143,7 +143,7 @@ describe('followStep', () => {
   const review = view({ kind: 'review' });
   const queued = view({ kind: 'queued', work: 'images' });
   const generating = view(
-    { kind: 'generating', samplingStep: 1 },
+    { kind: 'generating', samplingStep: 1, stage: 'first' },
     { hasImages: true }
   );
   const done = view({ kind: 'done' }, { hasImages: true });

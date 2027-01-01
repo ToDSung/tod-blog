@@ -143,7 +143,7 @@ describe('submitting images', () => {
 
     expect(calls).toEqual(['save menu-base', 'save batch', 'submit images']);
     const batch = loadedSnapshot(client).batches.find(({ id }) => id === BATCH);
-    expect(batch?.appliedMenus?.[0].draw).toEqual(DRAW);
+    expect(batch?.appliedMenus?.first[0].draw).toEqual(DRAW);
   });
 
   it('is blocked by a failed save, and names the menu', async () => {
@@ -167,6 +167,31 @@ describe('submitting images', () => {
 
     expect(await draftStore.submit(BATCH, 'images')).toBe(false);
   });
+
+  it.each([
+    [true, ['save menu-base', 'save menu-night', 'save batch']],
+    [false, ['save menu-base', 'save batch']],
+  ])(
+    'saves the menus of the second stage only when it is on: %s',
+    async (enabled, saves) => {
+      const { calls, client, draftStore, menuStore } = createStores();
+      const batch = loadedSnapshot(client).batches.find(
+        ({ id }) => id === BATCH
+      )!;
+      const secondStage = {
+        ...batch.settings.secondStage,
+        enabled,
+        menuIds: ['menu-base', 'menu-night'],
+      };
+
+      draftStore.change(BATCH, { settings: { secondStage } });
+      menuStore.change('menu-base', { draw: DRAW });
+      menuStore.change('menu-night', { draw: DRAW });
+      expect(await draftStore.submit(BATCH, 'images')).toBe(true);
+
+      expect(calls).toEqual([...saves, 'submit images']);
+    }
+  );
 
   it('is not blocked by a menu that the batch does not apply', async () => {
     const { draftStore, menuStore } = createStores({

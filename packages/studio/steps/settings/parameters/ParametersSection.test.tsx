@@ -52,6 +52,7 @@ it('says that the negative prompt has no effect at CFG 1, and keeps its text', a
   const user = renderStudio('/?batch=lake-valley');
   const negative = () => screen.getByRole('textbox', { name: '負面提示詞' });
   const note = 'CFG 為 1 時，負面提示詞沒有作用。';
+  await user.click(screen.getByRole('switch', { name: '雙採樣' }));
   expect(negative()).toHaveAccessibleDescription(note);
 
   await user.type(negative(), '過度曝光的天空');

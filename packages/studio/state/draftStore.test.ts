@@ -68,6 +68,51 @@ describe('draftStore', () => {
     expect(submitBatch).toHaveBeenCalledTimes(1);
   });
 
+  describe('with a final size above the limit', () => {
+    const OVERSIZE = { height: 1280, width: 1040 };
+    const REASON =
+      '最後的尺寸是 2080 × 2560，超過上限（寬乘高 5,242,880 像素，相當於 2048 × 2560）。請降低放大倍率、寬或高。';
+
+    it.each(['prompts', 'images'] as const)(
+      'neither saves nor sends the %s, until the settings change',
+      async work => {
+        const saveBatch = vi.fn(() => Promise.resolve());
+        const submitBatch = vi.fn(() => Promise.resolve());
+        const { store } = createStore({ saveBatch, submitBatch });
+        store.change('coast-dawn', { settings: OVERSIZE });
+
+        expect(await store.submit('coast-dawn', work)).toBe(false);
+        expect(store.getSubmission('coast-dawn').error).toBe(REASON);
+        expect(saveBatch).not.toHaveBeenCalled();
+        expect(submitBatch).not.toHaveBeenCalled();
+
+        store.change('coast-dawn', { settings: { width: 1024 } });
+        expect(store.getSubmission('coast-dawn').error).toBeNull();
+        expect(await store.submit('coast-dawn', work)).toBe(true);
+      }
+    );
+
+    it('still regenerates a prompt', async () => {
+      const { store } = createStore();
+      store.change('coast-dawn', { settings: OVERSIZE });
+
+      expect(await store.regenerate('coast-dawn', 'prompt-1')).toBe(true);
+    });
+
+    it('reports an invalid text first', async () => {
+      const { store } = createStore();
+      store.change('coast-dawn', { settings: OVERSIZE });
+      store.addProblem({
+        element: document.createElement('input'),
+        reason: '寬不對。',
+      });
+
+      await store.submit('coast-dawn', 'images');
+
+      expect(store.getSubmission('coast-dawn').error).toBe('寬不對。');
+    });
+  });
+
   it('forgets a deleted batch', async () => {
     const { client, store } = createStore();
     store.change('coast-dawn', { settings: { steps: 9 } });

@@ -9,6 +9,8 @@ import type {
   ModelSet,
   PromptTemplate,
   Seed,
+  StageRecord,
+  StageSettings,
 } from '@/api/types';
 
 import { landscapePrompt } from '@/api/fake/content';
@@ -16,6 +18,7 @@ import { drawLoras } from '@/api/fake/drawLoras';
 import { parsePrompt } from '@/api/fake/dynamicPrompts';
 import { seededRandom } from '@/api/fake/random';
 import { statusWork } from '@/lib/batch';
+import { otherFittingSet, stageDefaults } from '@/lib/modelSets';
 
 const item = (
   lora: string,
@@ -127,6 +130,8 @@ export const MODEL_SETS: ModelSet[] = [
   {
     id: 'z-image',
     name: 'Z-Image',
+    textEncoder: 'text-encoder-a',
+    vae: 'vae-a',
     defaults: {
       width: 768,
       height: 960,
@@ -139,6 +144,8 @@ export const MODEL_SETS: ModelSet[] = [
   {
     id: 'z-image-soft',
     name: 'Z-Image（柔和）',
+    textEncoder: 'text-encoder-a',
+    vae: 'vae-a',
     defaults: {
       width: 1024,
       height: 768,
@@ -148,13 +155,40 @@ export const MODEL_SETS: ModelSet[] = [
       scheduler: 'normal',
     },
   },
+  {
+    id: 'ink-landscape',
+    name: '水墨山水',
+    textEncoder: 'text-encoder-b',
+    vae: 'vae-a',
+    defaults: {
+      width: 960,
+      height: 960,
+      steps: 12,
+      cfg: 3,
+      sampler: 'res_multistep',
+      scheduler: 'beta',
+    },
+  },
 ];
 
 export const SAMPLERS = ['euler', 'dpmpp_2m', 'res_multistep'];
 
 export const SCHEDULERS = ['simple', 'normal', 'beta'];
 
-export const defaultSettings = (): BatchSettings => ({
+const defaultSecondStage = (
+  modelSets: ModelSet[]
+): BatchSettings['secondStage'] => {
+  const other = otherFittingSet(modelSets, modelSets[0].id);
+  return {
+    ...stageDefaults(other ?? modelSets[0]),
+    enabled: other !== undefined,
+    menuIds: [],
+    upscale: 2,
+    denoise: 0.5,
+  };
+};
+
+export const defaultSettings = (modelSets = MODEL_SETS): BatchSettings => ({
   promptMode: 'generate',
   systemPrompt:
     '你負責把使用者的主題改寫成生圖提示詞。每則描述一個風景，依序寫出主體、時間與天氣、光線、色調與筆觸，不超過 80 字。',
@@ -166,8 +200,9 @@ export const defaultSettings = (): BatchSettings => ({
   dynamicSeed: { mode: 'random' },
   menuIds: ['menu-base', 'menu-weather'],
   loraSeed: { mode: 'random' },
-  modelSetId: MODEL_SETS[0].id,
-  ...MODEL_SETS[0].defaults,
+  modelSetId: modelSets[0].id,
+  ...modelSets[0].defaults,
+  secondStage: defaultSecondStage(modelSets),
   negativePrompt: '',
   samplingSeed: { mode: 'random' },
   imagesPerPrompt: 3,
@@ -176,6 +211,22 @@ export const defaultSettings = (): BatchSettings => ({
 const seedValue = (seed: Seed, random: number) =>
   seed.mode === 'fixed' ? seed.value : random;
 
+const recordStage = (
+  settings: StageSettings,
+  menus: LoraMenu[],
+  loraSeed: number,
+  modelSets: ModelSet[]
+): StageRecord => ({
+  modelSetName:
+    modelSets.find(({ id }) => id === settings.modelSetId)?.name ??
+    settings.modelSetId,
+  steps: settings.steps,
+  cfg: settings.cfg,
+  sampler: settings.sampler,
+  scheduler: settings.scheduler,
+  loras: drawLoras(menus, loraSeed),
+});
+
 export const fakeImage = (
   {
     appliedMenus,
@@ -183,10 +234,11 @@ export const fakeImage = (
     prompts,
     settings,
   }: Pick<Batch, 'appliedMenus' | 'id' | 'prompts' | 'settings'>,
-  index: number
+  index: number,
+  modelSets = MODEL_SETS
 ): BatchImage => {
   const promptIndex = Math.floor(index / settings.imagesPerPrompt);
-  const { samplingSeed } = settings;
+  const { samplingSeed, secondStage } = settings;
   const loraSeed = seedValue(settings.loraSeed, 77120 + index * 13);
   const dynamicSeed = settings.dynamicPrompts
     ? seedValue(settings.dynamicSeed, 5120 + index * 17)
@@ -201,47 +253,68 @@ export const fakeImage = (
     record: {
       prompt,
       template: settings.userPrompt,
-      modelSetName:
-        MODEL_SETS.find(
-          ({ id: modelSetId }) => modelSetId === settings.modelSetId
-        )?.name ?? settings.modelSetId,
+      ...recordStage(settings, appliedMenus?.first ?? [], loraSeed, modelSets),
+      secondStage: secondStage.enabled
+        ? {
+            ...recordStage(
+              secondStage,
+              appliedMenus?.second ?? [],
+              loraSeed,
+              modelSets
+            ),
+            upscale: secondStage.upscale,
+            denoise: secondStage.denoise,
+          }
+        : null,
       negativePrompt: settings.negativePrompt,
       width: settings.width,
       height: settings.height,
-      steps: settings.steps,
-      cfg: settings.cfg,
-      sampler: settings.sampler,
-      scheduler: settings.scheduler,
       dynamicSeed,
       loraSeed,
       samplingSeed:
         samplingSeed.mode === 'fixed'
           ? samplingSeed.value + (index % settings.imagesPerPrompt)
           : 482913 + index * 7919,
-      loras: drawLoras(appliedMenus ?? [], loraSeed),
     },
   };
 };
 
+const settingsOfStage = (
+  { cfg, modelSetName, sampler, scheduler, steps }: StageRecord,
+  { modelSetId }: StageSettings,
+  modelSets: ModelSet[]
+) => ({
+  modelSetId:
+    modelSets.find(({ name }) => name === modelSetName)?.id ?? modelSetId,
+  steps,
+  cfg,
+  sampler,
+  scheduler,
+});
+
 /** The settings that reproduce one image. */
 export const settingsOfRecord = (
   record: ImageRecord,
-  settings: BatchSettings
+  settings: BatchSettings,
+  modelSets: ModelSet[]
 ): BatchSettings => ({
   ...settings,
+  ...settingsOfStage(record, settings, modelSets),
+  secondStage: record.secondStage
+    ? {
+        ...settings.secondStage,
+        ...settingsOfStage(record.secondStage, settings.secondStage, modelSets),
+        enabled: true,
+        upscale: record.secondStage.upscale,
+        denoise: record.secondStage.denoise,
+      }
+    : { ...settings.secondStage, enabled: false },
   promptMode: 'direct',
   userPrompt: record.prompt,
   dynamicPrompts: false,
-  modelSetId:
-    MODEL_SETS.find(({ name }) => name === record.modelSetName)?.id ??
-    settings.modelSetId,
   negativePrompt: record.negativePrompt,
   width: record.width,
   height: record.height,
-  steps: record.steps,
-  cfg: record.cfg,
-  sampler: record.sampler,
-  scheduler: record.scheduler,
   samplingSeed: { mode: 'fixed', value: record.samplingSeed },
   loraSeed: { mode: 'fixed', value: record.loraSeed },
 });
@@ -252,6 +325,11 @@ interface SeedOptions {
   settings?: Partial<BatchSettings>;
 }
 
+const withSecondStage = (
+  changes: Partial<BatchSettings['secondStage']> = {}
+) => ({ secondStage: { ...defaultSettings().secondStage, ...changes } });
+
+/** With the second stage off, unless the settings say otherwise. */
 export const seedBatch = (
   id: string,
   name: string,
@@ -259,7 +337,13 @@ export const seedBatch = (
   status: BatchStatus,
   { images = 0, prompts = 0, settings: changes }: SeedOptions = {}
 ): Batch => {
-  const settings = { ...defaultSettings(), ...changes };
+  const settings = {
+    ...defaultSettings(),
+    ...withSecondStage({ enabled: false }),
+    ...changes,
+  };
+  const { menuIds, secondStage } = settings;
+  const secondMenuIds = secondStage.enabled ? secondStage.menuIds : [];
   const promptList = Array.from({ length: prompts }, (_, index) =>
     landscapePrompt(index)
   );
@@ -274,7 +358,14 @@ export const seedBatch = (
     status,
     settings,
     appliedMenus: drawsImages
-      ? seedMenus().filter(menu => settings.menuIds.includes(menu.id))
+      ? {
+          first: seedMenus().filter(({ id: menuId }) =>
+            menuIds.includes(menuId)
+          ),
+          second: seedMenus().filter(({ id: menuId }) =>
+            secondMenuIds.includes(menuId)
+          ),
+        }
       : null,
     prompts: promptList,
     images: [],
@@ -298,15 +389,22 @@ export const seedBatches = (now: number): Batch[] => {
   interrupted.images[4] = { ...interrupted.images[4], state: 'incomplete' };
 
   return [
-    seedBatch('lake-valley', '湖泊與山谷', '2026-12-31T20:10:00+08:00', {
-      kind: 'draft',
-    }),
+    seedBatch(
+      'lake-valley',
+      '湖泊與山谷',
+      '2026-12-31T20:10:00+08:00',
+      { kind: 'draft' },
+      { settings: withSecondStage({ menuIds: ['menu-composition'] }) }
+    ),
     seedBatch(
       'misty-terraces',
       '霧中梯田',
       '2026-12-31T19:42:00+08:00',
       { kind: 'prompting', regeneratingId: null },
-      { prompts: 2 }
+      {
+        prompts: 2,
+        settings: withSecondStage({ menuIds: ['menu-composition'] }),
+      }
     ),
     seedBatch(
       'coast-dawn',
@@ -316,6 +414,7 @@ export const seedBatches = (now: number): Batch[] => {
       {
         prompts: 4,
         settings: {
+          ...withSecondStage(),
           reference: { id: 'reference-1', fileName: 'coast-sketch.png' },
         },
       }
@@ -336,7 +435,7 @@ export const seedBatches = (now: number): Batch[] => {
       'alpine-lake',
       '高山湖泊',
       '2026-12-31T15:48:00+08:00',
-      { kind: 'generating', samplingStep: 3 },
+      { kind: 'generating', samplingStep: 3, stage: 'first' },
       { prompts: 4, images: 5, settings: { width: 1280, height: 768 } }
     ),
     seedBatch(
@@ -384,7 +483,15 @@ export const seedBatches = (now: number): Batch[] => {
       '沙丘與風',
       '2026-12-27T09:12:00+08:00',
       { kind: 'cancelled' },
-      { prompts: 4, images: 5, settings: { width: 1024, height: 1024 } }
+      {
+        prompts: 4,
+        images: 5,
+        settings: {
+          ...withSecondStage({ menuIds: ['menu-base', 'menu-composition'] }),
+          width: 1024,
+          height: 1024,
+        },
+      }
     ),
   ];
 };

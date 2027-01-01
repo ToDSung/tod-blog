@@ -52,6 +52,7 @@ describe('TopBar', () => {
         seedBatch('busy', '高山湖泊', createdAt, {
           kind: 'generating',
           samplingStep: 1,
+          stage: 'first',
         }),
       ],
     });

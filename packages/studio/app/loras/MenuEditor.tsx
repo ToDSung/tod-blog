@@ -29,7 +29,7 @@ import { itemLabels } from '@/steps/settings/menus/itemLabels';
 
 export interface MenuEditorProps extends Pick<
   DrawContext,
-  'appliedIds' | 'batchName'
+  'appliedIds' | 'batchName' | 'stage'
 > {
   /** Whether a new menu or a copy is being made. */
   adding: boolean;
@@ -49,6 +49,7 @@ const MenuEditor = ({
   menu,
   naming,
   rescan,
+  stage,
   onDelete,
   onDuplicate,
 }: MenuEditorProps) => {
@@ -65,6 +66,7 @@ const MenuEditor = ({
     batchName,
     menuId,
     menus,
+    stage,
   });
 
   const changeItems = (next: LoraMenuItem[]) => change(menuId, { items: next });

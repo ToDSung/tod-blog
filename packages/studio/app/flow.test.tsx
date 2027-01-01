@@ -6,7 +6,7 @@ import { seedBatch } from '@/api/fake/seed';
 import { button, currentStep, elapse, renderStudio } from '@/test/renderStudio';
 
 describe('batch flow', () => {
-  it('takes a new batch from the settings to the result within 15 seconds', async () => {
+  it('takes a new batch from the settings to the result within 25 seconds', async () => {
     const user = renderStudio();
 
     await user.click(button('新批次'));
@@ -17,7 +17,7 @@ describe('batch flow', () => {
     await user.click(button('確認並開始生圖'));
     await elapse(0);
     expect(currentStep()).toBe('生圖');
-    await elapse(9500);
+    await elapse(17_000);
 
     expect(currentStep()).toBe('結果');
     expect(screen.getByText('已完成 12 張，共 12 張。')).toBeVisible();

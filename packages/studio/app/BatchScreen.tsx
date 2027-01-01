@@ -10,7 +10,8 @@ import type { ReactNode } from 'react';
 import SaveStatus from '@/components/SaveStatus';
 import { STEPS, canOpenStep } from '@/state/steps';
 import { useBatchDraft } from '@/state/useBatchDraft';
-import { batchHref } from '@/state/useSelectedBatch';
+import { useFittingSecondStage } from '@/state/useFittingSecondStage';
+import { batchHref, useRequestedStage } from '@/state/useSelectedBatch';
 import { useStep } from '@/state/useStep';
 import ConfirmStep from '@/steps/confirm/ConfirmStep';
 import GenerateStep from '@/steps/generate/GenerateStep';
@@ -29,8 +30,10 @@ export interface BatchScreenProps {
 }
 
 const BatchScreen = ({ batch }: BatchScreenProps) => {
-  const { settings } = useBatchDraft(batch);
-  const { step, view } = useStep(batch, settings.promptMode);
+  const draft = useBatchDraft(batch);
+  const { step, view } = useStep(batch, draft.settings.promptMode);
+  const stage = useRequestedStage(batch);
+  useFittingSecondStage(batch, draft);
 
   const stepperRef = useRef<HTMLDivElement>(null);
   const shown = useRef({ batchId: batch.id, step });
@@ -47,7 +50,7 @@ const BatchScreen = ({ batch }: BatchScreenProps) => {
   }, [batch.id, step]);
 
   const openStep = (next: Step) => {
-    window.history.pushState(null, '', batchHref(batch.id, next));
+    window.history.pushState(null, '', batchHref(batch.id, next, stage));
   };
 
   const content: Record<Step, () => ReactNode> = {

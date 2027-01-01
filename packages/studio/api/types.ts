@@ -67,6 +67,8 @@ export interface ReferenceImage {
 
 export interface ModelSet {
   id: string;
+  textEncoder: string;
+  vae: string;
   defaults: Pick<
     BatchSettings,
     'cfg' | 'height' | 'sampler' | 'scheduler' | 'steps' | 'width'
@@ -74,24 +76,38 @@ export interface ModelSet {
   name: string;
 }
 
-export interface BatchSettings {
+export type Stage = 'first' | 'second';
+
+export interface StageSettings {
   cfg: number;
+  /** Unordered: menus always apply in the order of the library. */
+  menuIds: string[];
+  modelSetId: string;
+  sampler: string;
+  scheduler: string;
+  steps: number;
+}
+
+export interface SecondStageSettings extends StageSettings {
+  denoise: number;
+  /** When off, the other values are kept but not used. */
+  enabled: boolean;
+  upscale: 1 | 1.5 | 2;
+}
+
+/** The first stage is always used, so its values stand next to the shared ones. */
+export interface BatchSettings extends StageSettings {
   dynamicPrompts: boolean;
   dynamicSeed: Seed;
   height: number;
   imagesPerPrompt: number;
   loraSeed: Seed;
-  /** Unordered: menus always apply in the order of the library. */
-  menuIds: string[];
-  modelSetId: string;
   negativePrompt: string;
   promptCount: number;
   promptMode: 'generate' | 'direct';
   reference: ReferenceImage | null;
-  sampler: string;
   samplingSeed: Seed;
-  scheduler: string;
-  steps: number;
+  secondStage: SecondStageSettings;
   systemPrompt: string;
   userPrompt: string;
   width: number;
@@ -109,7 +125,7 @@ export type BatchStatus =
   | { kind: 'prompting'; regeneratingId: string | null }
   | { kind: 'review' }
   | ({ kind: 'queued' } & PendingWork)
-  | { kind: 'generating'; samplingStep: number }
+  | { kind: 'generating'; samplingStep: number; stage: Stage }
   | ({ kind: 'paused'; since: string } & PendingWork)
   | ({ kind: 'interrupted'; reason: string } & PendingWork)
   | { kind: 'done' }
@@ -121,19 +137,25 @@ export interface Prompt {
   text: string;
 }
 
-export interface ImageRecord {
-  dynamicSeed: number | null;
-  height: number;
+export interface StageRecord {
   cfg: number;
   loras: { drawn: boolean; lora: string; weight: number }[];
-  loraSeed: number;
   modelSetName: string;
-  negativePrompt: string;
-  prompt: string;
   sampler: string;
-  samplingSeed: number;
   scheduler: string;
   steps: number;
+}
+
+export interface ImageRecord extends StageRecord {
+  dynamicSeed: number | null;
+  /** Of the first stage, as the width is. */
+  height: number;
+  loraSeed: number;
+  negativePrompt: string;
+  prompt: string;
+  samplingSeed: number;
+  secondStage:
+    (StageRecord & Pick<SecondStageSettings, 'denoise' | 'upscale'>) | null;
   template: string;
   width: number;
 }
@@ -147,8 +169,11 @@ export interface BatchImage {
 
 export interface Batch {
   id: string;
-  /** The menus as they were when image generation was requested, in order. */
-  appliedMenus: LoraMenu[] | null;
+  /**
+   * The menus as they were when image generation was requested, in order.
+   * The second stage has none when it is off.
+   */
+  appliedMenus: Record<Stage, LoraMenu[]> | null;
   createdAt: string;
   images: BatchImage[];
   name: string;

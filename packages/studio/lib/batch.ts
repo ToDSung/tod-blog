@@ -7,6 +7,8 @@ import type {
   Work,
 } from '@/api/types';
 
+import { sampledFraction } from '@/lib/stages';
+
 export const ENGINE_FOR_WORK: Record<Work, Engine> = {
   prompts: 'basalt',
   images: 'comfyUi',
@@ -85,11 +87,8 @@ export const progressPercent = (batch: Batch) => {
   }
   const prompts = promptProgress(batch);
   if (prompts) return (prompts.done / prompts.total) * 100;
-  const sampled =
-    batch.status.kind === 'generating'
-      ? batch.status.samplingStep / batch.settings.steps
-      : 0;
-  return ((completedImages(batch) + sampled) / plannedImages(batch)) * 100;
+  const drawn = completedImages(batch) + sampledFraction(batch);
+  return (drawn / plannedImages(batch)) * 100;
 };
 
 export const formatTime = (iso: string) =>

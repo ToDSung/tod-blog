@@ -182,7 +182,7 @@ it.each<[BatchStatus, string]>([
     '已完成 2 張，共 6 張。等待 ComfyUI 就緒。',
   ],
   [
-    { kind: 'generating', samplingStep: 1 },
+    { kind: 'generating', samplingStep: 1, stage: 'first' },
     '已完成 2 張，共 6 張。正在畫第 3 張。',
   ],
   [

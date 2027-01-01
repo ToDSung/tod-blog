@@ -1,4 +1,6 @@
-import type { LoraMenu } from '@/api/types';
+import type { LoraMenu, Stage } from '@/api/types';
+
+import { STAGE_LABEL } from '@/lib/labels';
 
 export interface DrawContext {
   /** Null when no batch decides which menus apply together. */
@@ -8,6 +10,8 @@ export interface DrawContext {
   menuId: string;
   /** In the order in which they apply. */
   menus: LoraMenu[];
+  /** When the batch has two, the one that applies `appliedIds`. */
+  stage?: Stage;
 }
 
 /** Follows the drawing rules of FR-5.7 in specs/studio/spec.md. */
@@ -16,6 +20,7 @@ export const describeDraw = ({
   batchName,
   menuId,
   menus,
+  stage,
 }: DrawContext): { text: string; warning: string | null } => {
   const index = menus.findIndex(({ id }) => id === menuId);
   const menu = menus[index];
@@ -78,7 +83,7 @@ export const describeDraw = ({
   const scopeNote = () => {
     if (!usesPrevious) return '';
     return isApplied
-      ? `前面的選單只計算「${batchName}」套用的。`
+      ? `前面的選單只計算「${batchName}」${stage ? STAGE_LABEL[stage] : ''}套用的。`
       : '這裡計算前面的全部選單，生圖時只計算批次套用的。';
   };
   if (candidates === 0) {

@@ -7,7 +7,7 @@ import { useSearchParams } from 'next/navigation';
 import { useEffect, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
-import type { Batch, LoraMenu } from '@/api/types';
+import type { Batch, LoraMenu, Stage } from '@/api/types';
 
 import { describeDeletion } from '@/app/loras/describeDeletion';
 import MenuEditor from '@/app/loras/MenuEditor';
@@ -15,6 +15,9 @@ import MenuList from '@/app/loras/MenuList';
 import { useRescan } from '@/app/loras/useRescan';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import SaveStatus from '@/components/SaveStatus';
+import StageToggle from '@/components/StageToggle';
+import { STAGE_LABEL } from '@/lib/labels';
+import { stageSettings } from '@/lib/stages';
 import { applyEdits } from '@/state/draftStore';
 import { useSnapshot, useStudio } from '@/state/StudioProvider';
 import { useMenus } from '@/state/useMenus';
@@ -22,6 +25,7 @@ import { usePendingOperation } from '@/state/usePendingOperation';
 import {
   batchHref,
   lorasHref,
+  useRequestedStage,
   useRequestedStep,
 } from '@/state/useSelectedBatch';
 
@@ -29,13 +33,18 @@ export interface LoraLibraryProps {
   /** Null when the batch does not accept changes. */
   appliedIds?: string[] | null;
   batch?: Batch;
+  /** The stage that `appliedIds` belongs to, when the batch has two. */
+  stage?: Stage;
   onAppliedChange?: (menuIds: string[]) => void;
+  onStageChange?: (stage: Stage) => void;
 }
 
 const LoraLibrary = ({
   appliedIds = null,
   batch,
+  stage,
   onAppliedChange,
+  onStageChange,
 }: LoraLibraryProps) => {
   const { client, draftStore } = useStudio();
   const { batches } = useSnapshot();
@@ -44,6 +53,7 @@ const LoraLibrary = ({
   const { pending: removing, run: runRemoving } = usePendingOperation();
   const rescan = useRescan();
   const step = useRequestedStep(batch);
+  const requestedStage = useRequestedStage(batch);
   const menuId = useSearchParams().get('menu');
   // The first menu opens by default, and stays open when the order changes.
   const [defaultId] = useState(menus.at(0)?.id);
@@ -74,7 +84,11 @@ const LoraLibrary = ({
     // A late answer must not change the URL of the screen that the user went to.
     if (!mounted.current) return;
     setNamingId(null);
-    window.history.replaceState(null, '', lorasHref(batch?.id, step, id));
+    window.history.replaceState(
+      null,
+      '',
+      lorasHref(batch?.id, step, requestedStage, id)
+    );
   };
 
   const openNew = (id: string) => {
@@ -86,8 +100,11 @@ const LoraLibrary = ({
     // A batch that stored its menus keeps them, whatever happens to the library.
     const applying = batches.filter(other => {
       const { edits } = draftStore.getDraft(other.id);
-      const { menuIds } = applyEdits(other, edits).settings;
-      return other.appliedMenus === null && menuIds.includes(target.id);
+      const { settings } = applyEdits(other, edits);
+      const uses = (['first', 'second'] as const).some(name =>
+        stageSettings(settings, name).menuIds.includes(target.id)
+      );
+      return other.appliedMenus === null && uses;
     });
     setDeletion({
       menu: target,
@@ -114,7 +131,9 @@ const LoraLibrary = ({
   };
 
   const description = () => {
-    if (appliedIds) return '由上到下依序套用，開關決定批次是否套用。';
+    if (appliedIds) {
+      return `由上到下依序套用，開關決定${stage ? STAGE_LABEL[stage] : '批次'}是否套用。`;
+    }
     return batch
       ? '由上到下依序套用。批次不能修改設定，所以沒有開關。'
       : '由上到下依序套用。新增批次後，可以選擇要套用的選單。';
@@ -125,7 +144,7 @@ const LoraLibrary = ({
       <div className='flex shrink-0 items-center justify-between gap-4 pt-1'>
         {batch ? (
           <Button asChild variant='outline'>
-            <Link href={batchHref(batch.id, step)}>
+            <Link href={batchHref(batch.id, step, requestedStage)}>
               <ArrowLeftIcon />
               回到「{batch.name}」
             </Link>
@@ -144,6 +163,13 @@ const LoraLibrary = ({
           menus={menus}
           rowId={rowId}
           selectedId={menu?.id}
+          stageToggle={
+            appliedIds &&
+            stage &&
+            onStageChange && (
+              <StageToggle stage={stage} onStageChange={onStageChange} />
+            )
+          }
           onAppliedChange={onAppliedChange}
           onCreate={() => runAdding(() => client.createMenu().then(openNew))}
           onSelect={open}
@@ -158,6 +184,7 @@ const LoraLibrary = ({
             menu={menu}
             naming={menu.id === namingId}
             rescan={rescan}
+            stage={stage}
             onDelete={() => askToDelete(menu)}
             onDuplicate={() =>
               runAdding(() => duplicate(menu.id).then(openNew))

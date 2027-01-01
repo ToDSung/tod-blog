@@ -7,7 +7,11 @@ import type { Step, StepView } from '@/state/steps';
 
 import { completedImages } from '@/lib/batch';
 import { followStep, resolveStep } from '@/state/steps';
-import { batchHref, useRequestedStep } from '@/state/useSelectedBatch';
+import {
+  batchHref,
+  useRequestedStage,
+  useRequestedStep,
+} from '@/state/useSelectedBatch';
 
 /** Keeps the URL on the batch and on a step that the batch can open. */
 export const useStep = (
@@ -16,6 +20,7 @@ export const useStep = (
 ) => {
   const { id, status } = batch;
   const requested = useRequestedStep(batch);
+  const stage = useRequestedStage(batch);
   const hasImages = completedImages(batch) > 0;
   const view: StepView = { hasImages, promptMode, status };
   const step = resolveStep(requested, view);
@@ -30,9 +35,9 @@ export const useStep = (
         : step;
     previous.current = { id, step: next, view: after };
     if (next !== requested) {
-      window.history.replaceState(null, '', batchHref(id, next));
+      window.history.replaceState(null, '', batchHref(id, next, stage));
     }
-  }, [hasImages, id, promptMode, status, requested, step]);
+  }, [hasImages, id, promptMode, status, requested, stage, step]);
 
   return { step, view };
 };
