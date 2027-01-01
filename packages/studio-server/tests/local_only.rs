@@ -149,6 +149,7 @@ async fn ac_32_covers_every_kind_of_route() {
         "POST /api/engine/retry",
         "POST /api/batches",
         "DELETE /api/batches/some-id",
+        "DELETE /api/images/some-id",
         "PUT /api/menus/some-id",
         "PUT /api/templates",
         "POST /api/references?fileName=lake.png",
@@ -164,7 +165,13 @@ async fn ac_32_covers_every_kind_of_route() {
         }
     }
     let foreign_host = "Host: example.com".to_string();
-    for path in ["events", "images/some-id", "prompt-files", "engine/output"] {
+    for path in [
+        "events",
+        "images/some-id",
+        "references/some-id",
+        "prompt-files",
+        "engine/output",
+    ] {
         let request_line = format!("GET /api/{path}");
         let response = send(port, &request_line, std::slice::from_ref(&foreign_host)).await;
         assert!(response.starts_with("HTTP/1.1 403"), "{response}");

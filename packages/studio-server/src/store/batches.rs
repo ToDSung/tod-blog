@@ -5,7 +5,7 @@ use std::path::Path;
 
 use super::LocalTime;
 use super::json_folder::{JsonFolder, UnreadableFile, new_id};
-use crate::batch::{AppliedMenus, Batch, BatchSettings, BatchStatus, ImageRecord};
+use crate::batch::{AppliedMenus, Batch, BatchSettings, BatchStatus, ImageRecord, PendingWork};
 
 const FILE_VERSION: u32 = 1;
 
@@ -121,7 +121,7 @@ impl BatchStore {
         Ok(())
     }
 
-    /// Leaves the images alone.
+    /// Leaves the images and the reference image alone.
     pub fn delete(&mut self, id: &str) -> Result<(), BatchError> {
         let position = self.position(id)?;
         self.folder.delete(id).map_err(|error| {
@@ -147,6 +147,19 @@ impl BatchStore {
         if let Ok(position) = self.position(id) {
             self.interrupt_at(position, reason);
         }
+    }
+
+    /// Shows that the batch has lost a part of its images. Also when the write fails, because the
+    /// user deletes batches to get space on a full disk.
+    pub fn mark_partly_deleted(&mut self, id: &str, reason: &str) -> Result<(), BatchError> {
+        let position = self.position(id)?;
+        self.batches[position].status = BatchStatus::Interrupted {
+            reason: reason.to_string(),
+            pending: PendingWork::Images,
+        };
+        // `write` logs the failure.
+        let _ = self.write(&self.batches[position]);
+        Ok(())
     }
 
     fn interrupt_at(&mut self, position: usize, reason: &str) {

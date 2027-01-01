@@ -20,7 +20,7 @@ pub enum Command {
     Stop(Reply),
     Connect(Engine, oneshot::Sender<Option<Connection>>),
     /// Ends the engine and the supervisor.
-    Shutdown(oneshot::Sender<()>),
+    Shutdown(oneshot::Sender<bool>),
 }
 
 pub struct StartRequest {
@@ -165,8 +165,8 @@ impl EngineManager {
         }
     }
 
-    /// Returns when the processes of the engine have ended. Every later request is refused.
-    pub async fn shutdown(&self) {
+    /// Ends the engine, and refuses every later request. Returns whether all processes have ended.
+    pub async fn shutdown(&self) -> bool {
         self.stops.send_modify(|stops| {
             stops.count += 1;
             stops.is_shutting_down = true;
@@ -174,7 +174,7 @@ impl EngineManager {
         let (reply, answer) = oneshot::channel();
         let _ = self.commands.send(Command::Shutdown(reply));
         // An error means that the supervisor has already ended, and the engine with it.
-        let _ = answer.await;
+        answer.await.unwrap_or(true)
     }
 
     /// The last 200 lines of the engine that was started last. Empty before the first start.

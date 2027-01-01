@@ -60,6 +60,7 @@ server 重新啟動後，`revision` 仍然比之前大，所以重新連線後�
 ```json
 {
   "revision": 1769821500041,
+  "clearsOnExit": false,
   "batches": [
     {
       "id": "5f0c1b7a9e3d4c2f8a6b0d1e2f3a4b5c",
@@ -230,6 +231,7 @@ server 重新啟動後，`revision` 仍然比之前大，所以重新連線後�
 下列欄位需要特別處理：
 
 - `progress`：正在生圖的批次目前的取樣進度，沒有批次在生圖時是 `null`。批次 `status` 裡的 `samplingStep` 一律是 0、`stage` 一律是 `first`，所以顯示時要以 `progress` 的值取代。取樣進度經常改變，分開傳送可以避免每一步都重送全部批次。
+- `clearsOnExit`：設定檔的 `clear_on_exit`。值是 `true` 時，使用者以 Ctrl+C 或關閉終端機視窗結束 server 後，全部批次、圖片與參考圖都會永久刪除。登出或關機時不會刪除。server 執行期間不會改變。
 - `resources`：讀不到的數值是 `null`，包含 GPU 不提供的數值。
 - `loras`：相對於設定檔 `lora_dirs` 的路徑，以 `\` 分隔資料夾，包含副檔名。
 
@@ -353,7 +355,14 @@ server 重新啟動後，`revision` 仍然比之前大，所以重新連線後�
 
 ### `DELETE /api/batches/{batchId}`
 
-刪除編輯中或待確認的批次。其他狀態回傳 409。成功時回傳 204。
+永久刪除批次、它的全部圖片與圖片紀錄，以及沒有其他批次使用的參考圖，不進資源回收筒。只接受編輯中、待確認、中斷、完成或取消的批次，其他狀態回傳 409，要先取消。成功時回傳 204。
+
+圖片或批次的檔案無法刪除時回傳 500，批次會保留。這時有圖片的批次會變成中斷，`reason` 說明刪除沒有完成，再刪除一次就會刪除其餘的檔案。
+
+下列檔案會留在磁碟，這時仍然回傳 204，server 的紀錄會寫出檔名：
+
+- 無法讀取的圖片紀錄與它的圖片，因為 server 無法判斷它屬於哪個批次。
+- 無法刪除的參考圖。
 
 ### `PUT /api/batches/{batchId}/name`
 
@@ -463,6 +472,10 @@ server 重新啟動後，`revision` 仍然比之前大，所以重新連線後�
 { "id": "0a1b2c3d4e5f60718293a4b5c6d7e8f9", "fileName": "lake.png" }
 ```
 
+### `GET /api/references/{referenceId}`
+
+參考圖，內容與上傳時相同，`Content-Type` 是 `image/png`、`image/jpeg` 或 `image/webp`。編號不存在或格式不正確時回傳 404。回應有 `Cache-Control: no-store`，所以刪除的圖片不會留在瀏覽器的快取裡。
+
 ## LoRA 選單
 
 ### `POST /api/menus`
@@ -532,11 +545,15 @@ server 重新啟動後，`revision` 仍然比之前大，所以重新連線後�
 
 ### `GET /api/images/{imageId}`
 
-PNG 圖片，`Content-Type` 是 `image/png`。未完成的圖片回傳 404。同一個編號的圖片不會改變，所以瀏覽器可以一直使用快取。
+PNG 圖片，`Content-Type` 是 `image/png`。未完成的圖片回傳 404。回應有 `Cache-Control: no-store`，所以刪除的圖片不會留在瀏覽器的快取裡。
+
+### `DELETE /api/images/{imageId}`
+
+永久刪除一張圖片與它的紀錄，不進資源回收筒。只接受完成或取消的批次，其他狀態回傳 409。刪除最後一張圖片後，批次仍然保留。檔案無法刪除時回傳 500，再刪除一次就會刪除其餘的檔案。成功時回傳 204。
 
 ### `POST /api/images/{imageId}/redraw`
 
-以圖片的紀錄重畫，建立只有一張圖的新批次並排隊。沒有請求內容。回應是新批次的編號。
+以圖片的紀錄重畫，建立只有一張圖的新批次並排隊。新批次保留原批次的參考圖。沒有請求內容。回應是新批次的編號。
 
 回應：
 
@@ -546,7 +563,7 @@ PNG 圖片，`Content-Type` 是 `image/png`。未完成的圖片回傳 404。同
 
 ### `POST /api/images/{imageId}/restore`
 
-以圖片的設定建立編輯中的新批次。`deletedMenuNames` 是原批次套用過，但已經刪除的選單。沒有請求內容。
+以圖片的設定建立編輯中的新批次，包含原批次的參考圖。`deletedMenuNames` 是原批次套用過，但已經刪除的選單。沒有請求內容。
 
 回應：
 

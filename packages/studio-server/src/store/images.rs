@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use super::json_folder::{JsonFolder, UnreadableFile, new_id};
-use super::with_path;
+use super::{delete_file, with_path};
 use crate::batch::{BatchImage, ImageRecord, ImageState};
 
 const FILE_VERSION: u32 = 1;
@@ -30,7 +30,7 @@ impl fmt::Display for ImageError {
             ImageError::PictureNotMoved => "無法把圖片移到 images 資料夾，原因寫在 server 的紀錄。",
             ImageError::PictureMissing => "找不到這張圖的圖片檔，它可能已被移動或刪除。",
             ImageError::PictureUnreadable => "無法讀取圖片，原因寫在 server 的紀錄。",
-            ImageError::NotDeleted => "無法刪除未完成的圖片紀錄，原因寫在 server 的紀錄。",
+            ImageError::NotDeleted => "無法刪除圖片，原因寫在 server 的紀錄。",
         };
         write!(f, "{text}")
     }
@@ -163,14 +163,34 @@ impl ImageStore {
             .map(|image| image.id.clone())
             .collect();
         for id in incomplete {
-            self.folder.delete(&id).map_err(|error| {
-                tracing::error!("{error}");
-                ImageError::NotDeleted
-            })?;
-            self.images.retain(|image| image.id != id);
+            self.delete_record(&id)?;
         }
         Ok(())
     }
+
+    /// Deletes the picture, then the record. In the other order, a failure would leave a picture
+    /// that nothing shows.
+    pub fn delete(&mut self, id: &str) -> Result<(), ImageError> {
+        let path = self.folder.path(&self.get(id)?.id, "png");
+        delete_file(&path).map_err(not_deleted)?;
+        for image in &mut self.images {
+            if image.id == id {
+                image.state = ImageState::Incomplete;
+            }
+        }
+        self.delete_record(id)
+    }
+
+    fn delete_record(&mut self, id: &str) -> Result<(), ImageError> {
+        self.folder.delete(id).map_err(not_deleted)?;
+        self.images.retain(|image| image.id != id);
+        Ok(())
+    }
+}
+
+fn not_deleted(error: io::Error) -> ImageError {
+    tracing::error!("{error}");
+    ImageError::NotDeleted
 }
 
 /// Incomplete only when the picture is surely missing, because such a record can be deleted.

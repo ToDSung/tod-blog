@@ -1,12 +1,14 @@
 use axum::body::Bytes;
 use axum::extract::{DefaultBodyLimit, Path, Query, State};
-use axum::http::StatusCode;
+use axum::http::{StatusCode, header};
+use axum::response::IntoResponse;
 use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 
 use super::answer::done;
 use super::body::MAX_UPLOAD_BYTES;
+use super::images::NEVER_CACHE;
 use crate::batch::queue::{BatchQueue, PromptPreview, QueueError};
 use crate::batch::{ReferenceImage, Seed};
 use crate::store::{PromptFile, PromptTemplateContent};
@@ -37,6 +39,7 @@ pub fn routes() -> Router<BatchQueue> {
         .route("/prompt-files/{file_id}", get(read_file))
         .route("/templates", put(save_template))
         .route("/references", post(save_reference).layer(limit))
+        .route("/references/{reference_id}", get(reference))
 }
 
 async fn preview(
@@ -76,4 +79,17 @@ async fn save_reference(
 ) -> Result<Json<ReferenceImage>, QueueError> {
     let save = move |queue: &BatchQueue| queue.save_reference(&file_name, &bytes);
     queue.on_blocking_thread(save).await.map(Json)
+}
+
+async fn reference(
+    State(queue): State<BatchQueue>,
+    Path(reference_id): Path<String>,
+) -> Result<impl IntoResponse, QueueError> {
+    let read = move |queue: &BatchQueue| queue.read_reference(&reference_id);
+    let file = queue.on_blocking_thread(read).await?;
+    let headers = [
+        (header::CONTENT_TYPE, file.format.media_type()),
+        (header::CACHE_CONTROL, NEVER_CACHE),
+    ];
+    Ok((headers, file.bytes))
 }

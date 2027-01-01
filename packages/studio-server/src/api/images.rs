@@ -1,18 +1,18 @@
 use axum::extract::{Path, State};
-use axum::http::header;
+use axum::http::{StatusCode, header};
 use axum::response::IntoResponse;
 use axum::routing::{get, post};
 use axum::{Json, Router};
 
-use super::answer::{Created, created};
+use super::answer::{Created, created, done};
 use crate::batch::queue::{BatchQueue, QueueError, Restored};
 
-/// The picture of an id never changes.
-const KEEP_FOREVER: &str = "private, max-age=31536000, immutable";
+/// A deleted picture must not stay in the cache of the browser.
+pub const NEVER_CACHE: &str = "no-store";
 
 pub fn routes() -> Router<BatchQueue> {
     Router::new()
-        .route("/images/{image_id}", get(picture))
+        .route("/images/{image_id}", get(picture).delete(delete))
         .route("/images/{image_id}/redraw", post(redraw))
         .route("/images/{image_id}/restore", post(restore))
 }
@@ -25,9 +25,16 @@ async fn picture(
     let bytes = queue.on_blocking_thread(read).await?;
     let headers = [
         (header::CONTENT_TYPE, "image/png"),
-        (header::CACHE_CONTROL, KEEP_FOREVER),
+        (header::CACHE_CONTROL, NEVER_CACHE),
     ];
     Ok((headers, bytes))
+}
+
+async fn delete(
+    State(queue): State<BatchQueue>,
+    Path(image_id): Path<String>,
+) -> Result<StatusCode, QueueError> {
+    done(queue, move |queue| queue.delete_image(&image_id)).await
 }
 
 async fn redraw(

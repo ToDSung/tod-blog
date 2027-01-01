@@ -4,7 +4,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use super::json_folder::{is_id, new_id};
-use super::{atomic_file, with_path};
+use super::{atomic_file, delete_file, with_path};
 use crate::batch::ReferenceImage;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -60,6 +60,7 @@ pub enum ReferenceError {
     NotFound,
     NotSaved,
     Unreadable,
+    NotDeleted,
 }
 
 impl fmt::Display for ReferenceError {
@@ -69,6 +70,7 @@ impl fmt::Display for ReferenceError {
             ReferenceError::NotFound => "找不到這張參考圖。",
             ReferenceError::NotSaved => "無法儲存參考圖，原因寫在 server 的紀錄。",
             ReferenceError::Unreadable => "無法讀取參考圖，原因寫在 server 的紀錄。",
+            ReferenceError::NotDeleted => "無法刪除參考圖，原因寫在 server 的紀錄。",
         };
         write!(f, "{text}")
     }
@@ -118,6 +120,21 @@ impl ReferenceStore {
             }
         }
         Err(ReferenceError::NotFound)
+    }
+
+    /// Does not check whether a batch uses the picture. A missing one is no failure.
+    pub fn delete(&self, id: &str) -> Result<(), ReferenceError> {
+        // The id comes from a batch file, which the user can have changed.
+        if !is_id(id) {
+            return Ok(());
+        }
+        for format in PictureFormat::ALL {
+            delete_file(&self.path(id, format)).map_err(|error| {
+                tracing::error!("{error}");
+                ReferenceError::NotDeleted
+            })?;
+        }
+        Ok(())
     }
 
     fn path(&self, id: &str, format: PictureFormat) -> PathBuf {

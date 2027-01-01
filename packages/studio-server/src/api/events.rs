@@ -63,6 +63,7 @@ impl Events {
         let model_sets: Vec<_> = config.model_sets.iter().map(ModelSetView::new).collect();
         let (revision, mut parts) = read_queue(&queue).await;
         parts.extend([
+            ("clearsOnExit", to_json(&config.clear_on_exit)),
             ("modelSets", to_json(&model_sets)),
             ("samplers", to_json(&config.samplers)),
             ("schedulers", to_json(&config.schedulers)),

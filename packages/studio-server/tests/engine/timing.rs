@@ -587,7 +587,7 @@ async fn shutdown_ends_the_engine_and_refuses_later_requests() {
     world.started()[0].process.lock().unwrap().exit_delay = Some(seconds(3));
     let started_at = Instant::now();
 
-    world.manager.shutdown().await;
+    assert!(world.manager.shutdown().await);
 
     assert!(started_at.elapsed() >= seconds(3));
     assert!(world.manager.start(BASALT).await.is_err());
@@ -611,4 +611,13 @@ async fn connect_from_before_a_stop_is_refused_and_keeps_the_running_engine() {
     time::sleep(seconds(60)).await;
     assert_eq!(world.manager.state(), running(BASALT));
     assert_eq!(world.started().len(), 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn shutdown_tells_when_a_process_has_not_ended() {
+    let world = World::new();
+    world.run(COMFY_UI).await;
+    world.started()[0].process.lock().unwrap().exit_delay = Some(seconds(3_600));
+
+    assert!(!world.manager.shutdown().await);
 }

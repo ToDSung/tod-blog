@@ -100,7 +100,9 @@ impl From<ReferenceError> for QueueError {
         let kind = match error {
             ReferenceError::NotFound => ErrorKind::NotFound,
             ReferenceError::UnknownFormat => ErrorKind::Invalid,
-            ReferenceError::NotSaved | ReferenceError::Unreadable => ErrorKind::Storage,
+            ReferenceError::NotSaved | ReferenceError::Unreadable | ReferenceError::NotDeleted => {
+                ErrorKind::Storage
+            }
         };
         Self::new(kind, error.to_string())
     }

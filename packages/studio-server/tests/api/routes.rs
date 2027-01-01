@@ -50,6 +50,7 @@ async fn batch_goes_from_the_prompts_to_the_picture() {
     let response = request.send().await.unwrap();
     assert_eq!(response.status(), 200);
     assert_eq!(response.headers()["content-type"], "image/png");
+    assert_eq!(response.headers()["cache-control"], "no-store");
     assert_eq!(response.headers()["x-content-type-options"], "nosniff");
     assert_eq!(response.text().await.unwrap(), "picture");
 
@@ -168,4 +169,59 @@ async fn prompt_files_and_templates_are_read_and_saved() {
     events
         .wait_until(|data| data["templates"][0]["name"] == "lake")
         .await;
+}
+
+#[tokio::test]
+async fn reference_is_served_with_its_own_type() {
+    let studio = Studio::new();
+    let api = Api::serve(&studio).await;
+    let pictures: [(&[u8], &str); 3] = [
+        (b"\x89PNG\r\n\x1a\n lake", "image/png"),
+        (b"\xff\xd8\xff lake", "image/jpeg"),
+        (b"RIFF1234WEBP lake", "image/webp"),
+    ];
+    for (bytes, media_type) in pictures {
+        let id = studio.queue.save_reference("lake", bytes).unwrap().id;
+        let request = api.request(Method::GET, &format!("/references/{id}"));
+        let response = request.send().await.unwrap();
+        assert_eq!(response.status(), 200);
+        assert_eq!(response.headers()["content-type"], media_type);
+        assert_eq!(response.headers()["x-content-type-options"], "nosniff");
+        assert_eq!(response.headers()["cache-control"], "no-store");
+        assert_eq!(response.bytes().await.unwrap(), bytes);
+    }
+}
+
+#[tokio::test]
+async fn image_and_batch_are_deleted() {
+    let studio = Studio::new();
+    let api = Api::serve(&studio).await;
+    let id = studio.direct_draft(|_| {});
+    let image = studio.drawn_image(&id).await;
+    let image = format!("/images/{image}");
+    let batch = format!("/batches/{id}");
+
+    assert_done(api.send(Method::DELETE, &image, None).await);
+    assert_eq!(api.get(&image).await.0, 404);
+    assert_eq!(api.send(Method::DELETE, &image, None).await.0, 404);
+    assert!(studio.batch(&id).images.is_empty());
+    assert_done(api.send(Method::DELETE, &batch, None).await);
+    assert_eq!(api.send(Method::DELETE, &batch, None).await.0, 404);
+}
+
+#[tokio::test]
+async fn image_of_a_batch_that_is_drawn_is_refused() {
+    let studio = Studio::new();
+    let api = Api::serve(&studio).await;
+    studio.clients.hold();
+    let id = studio.direct_draft(|settings| settings.images_per_prompt = 2);
+    studio.submit_images(&id);
+    studio.clients.release(1);
+    studio.wait_for_jobs(2).await;
+    let image = studio.batch(&id).images[0].id.clone();
+
+    for path in [format!("/images/{image}"), format!("/batches/{id}")] {
+        assert_eq!(api.send(Method::DELETE, &path, None).await.0, 409);
+    }
+    assert!(studio.queue.read_picture(&image).is_ok());
 }

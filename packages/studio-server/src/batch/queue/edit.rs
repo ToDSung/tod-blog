@@ -39,13 +39,6 @@ impl BatchQueue {
             Ok(data.batches.save(batch)?)
         })
     }
-
-    pub fn delete_batch(&self, batch_id: &str) -> Result<(), QueueError> {
-        self.change(|data| {
-            require_editable(data.batches.get(batch_id)?, "刪除")?;
-            Ok(data.batches.delete(batch_id)?)
-        })
-    }
 }
 
 pub fn require_editable(batch: &Batch, action: &str) -> Result<(), QueueError> {

@@ -5,6 +5,7 @@ use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
 use serde_json::Value;
+use studio_server::store::mark_for_clearing;
 use tempfile::{NamedTempFile, TempDir};
 
 /// Ends the server by force when it goes out of scope.
@@ -205,4 +206,104 @@ fn start_deletes_old_key_files() {
     // The first record is written after the cleanup.
     wait_for_record(&folder.path().join("data"), 0);
     assert!(!key_path.exists());
+}
+
+/// One file in each folder that `clear_on_exit` clears, as the server would name it.
+fn write_private_files(data_dir: &Path) -> Vec<PathBuf> {
+    let id = "0a1b2c3d4e5f60718293a4b5c6d7e8f9";
+    let files = [
+        format!("batches/{id}.json.tmp"),
+        format!("images/{id}.png"),
+        format!("references/{id}.png"),
+        format!("comfyui-output/{id}_00001_.png"),
+    ];
+    let paths = files.map(|file| data_dir.join(file));
+    for path in &paths {
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, "lake").unwrap();
+    }
+    paths.to_vec()
+}
+
+/// Starts the server with these files, and returns whether all of them, or none, are still there.
+fn keeps_files(folder: &Path, config_path: &Path, prepare: impl Fn(&Path)) -> bool {
+    let data_dir = folder.join("data");
+    let paths = write_private_files(&data_dir);
+    prepare(&data_dir);
+    let log_length = read_resource_logs(&data_dir).len();
+    let mut server = Server::start(config_path);
+    wait_for_record(&data_dir, log_length);
+    server.end_by_force();
+    let kept = paths.iter().filter(|path| path.exists()).count();
+    assert!(kept == 0 || kept == paths.len(), "{}", server.stderr());
+    kept > 0
+}
+
+#[test]
+fn ac_58_forced_end_deletes_nothing() {
+    let folder = tempfile::tempdir().unwrap();
+    let config_path = write_config(folder.path(), "clear_on_exit = true");
+    for _ in 0..2 {
+        assert!(keeps_files(folder.path(), &config_path, |_| {}));
+    }
+}
+
+#[test]
+fn ac_59_start_finishes_the_deletion_only_once() {
+    let folder = tempfile::tempdir().unwrap();
+    let config_path = write_config(folder.path(), "clear_on_exit = true");
+    let mark = |data_dir: &Path| mark_for_clearing(data_dir).unwrap();
+
+    assert!(!keeps_files(folder.path(), &config_path, mark));
+    assert!(keeps_files(folder.path(), &config_path, |_| {}));
+}
+
+#[test]
+fn ac_60_leftover_marker_deletes_nothing_without_the_setting() {
+    let folder = tempfile::tempdir().unwrap();
+    let mark = |data_dir: &Path| mark_for_clearing(data_dir).unwrap();
+    let config_path = write_config(folder.path(), "");
+    assert!(keeps_files(folder.path(), &config_path, mark));
+
+    let config_path = write_config(folder.path(), "clear_on_exit = true");
+    assert!(keeps_files(folder.path(), &config_path, |_| {}));
+}
+
+/// Each server gets its own free port.
+#[test]
+fn second_server_with_the_same_data_folder_is_refused() {
+    let [first_folder, second_folder] = [(); 2].map(|()| tempfile::tempdir().unwrap());
+    let data_dir = first_folder.path().join("data");
+    let paths = write_private_files(&data_dir);
+    let settings = format!("data_dir = '{}'\nclear_on_exit = true", data_dir.display());
+    let mut first = Server::start(&write_config(first_folder.path(), &settings));
+    wait_for_record(&data_dir, 0);
+    // The second one would delete everything if it came as far as the check of the marker.
+    mark_for_clearing(&data_dir).unwrap();
+
+    let config_path = write_config(second_folder.path(), &settings);
+    let mut second = Server::start(&config_path);
+    let deadline = Instant::now() + Duration::from_secs(20);
+    let status = loop {
+        if let Some(status) = second.process.try_wait().unwrap() {
+            break status;
+        }
+        assert!(Instant::now() < deadline, "the second server did not end");
+        thread::sleep(Duration::from_millis(20));
+    };
+
+    assert!(!status.success());
+    let message = format!(
+        "another Studio server already uses the data folder {}; end it first",
+        data_dir.display()
+    );
+    assert!(second.stderr().contains(&message), "{}", second.stderr());
+    assert!(paths.iter().all(|path| path.exists()));
+    assert!(first.process.try_wait().unwrap().is_none());
+
+    // The lock ends with its server, also after a forced end.
+    first.end_by_force();
+    let log_length = read_resource_logs(&data_dir).len();
+    let _third = Server::start(&config_path);
+    wait_for_record(&data_dir, log_length);
 }

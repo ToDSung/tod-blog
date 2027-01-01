@@ -1,5 +1,6 @@
 #[path = "../common/mod.rs"]
 mod common;
+mod deletion;
 mod edit;
 #[path = "../engine/support.rs"]
 #[expect(dead_code, reason = "only the engine tests use the rest")]

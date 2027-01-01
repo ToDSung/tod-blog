@@ -7,6 +7,10 @@ port = 4600
 # Git ignores the content of the data folder.
 # data_dir = 'X:\path\to\studio-data'
 
+# With true, Ctrl+C and closing the terminal window delete all batches, images and reference images
+# for good, not into the recycle bin. LoRA menus, prompt templates and logs stay. The default is false.
+clear_on_exit = false
+
 # The UI, which `pnpm -F studio build` writes here. Optional; without it, the server has only the API.
 ui_dir = '../studio/out'
 

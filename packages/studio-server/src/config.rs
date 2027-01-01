@@ -16,6 +16,9 @@ pub struct Config {
     pub port: u16,
     #[serde(default = "default_data_dir")]
     pub data_dir: PathBuf,
+    /// Deletes the batches and all pictures when the user ends the server (FR-9.10).
+    #[serde(default)]
+    pub clear_on_exit: bool,
     /// The export of `packages/studio`.
     pub ui_dir: Option<PathBuf>,
     #[serde(default)]
@@ -400,6 +403,7 @@ mod tests {
         let config: Config = toml::from_str(include_str!("../studio.example.toml")).unwrap();
 
         assert_eq!(config.port, 4600);
+        assert!(!config.clear_on_exit);
         assert_eq!(config.ui_dir, Some("../studio/out".into()));
         assert_eq!(config.lora_exclude_dirs.len(), 1);
         assert_eq!(config.thresholds, Thresholds::default());

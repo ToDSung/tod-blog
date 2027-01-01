@@ -25,6 +25,7 @@ const API_MD: &str = include_str!("../../API.md");
 struct FullMessage {
     revision: u64,
     batches: Vec<BatchView>,
+    clears_on_exit: bool,
     engine: EngineState,
     loras: Vec<String>,
     menus: Vec<MarkedLoraMenu>,

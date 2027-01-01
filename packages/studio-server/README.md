@@ -51,6 +51,8 @@ cargo run --release
 
 按 Ctrl+C 停止 server，引擎也會一起結束。server 意外結束時，Windows 同樣會結束引擎。尚未完成的批次在下次啟動後顯示為「中斷」，可以從介面繼續。
 
+`clear_on_exit` 是 `true` 時，以 Ctrl+C 或關閉終端機視窗結束 server，會永久刪除全部的批次、圖片與參考圖，只保留 LoRA 選單與提示詞範本。要留下的圖片先從介面下載。關閉瀏覽器不會清除。
+
 更新程式碼後，重新執行 `pnpm -F studio build` 與 `cargo run --release`。
 
 圖片、提示詞與 LoRA 選單存在 `data` 資料夾，git 不會追蹤。備份方式與可能刪除資料的 git 指令見 [data/README.md](data/README.md)。
@@ -98,6 +100,7 @@ cargo run --release
 | `lora_exclude_dirs is missing or empty` | 至少指定一個存在的資料夾 |
 | `which has no index.html` | 執行 `pnpm -F studio build` |
 | `cannot listen on 127.0.0.1:<port>` | 關閉另一個 server，或修改 `port` |
+| `another Studio server already uses the data folder` | 關閉另一個 server，或修改 `data_dir` |
 | `--fake-engines is only available in a debug build` | 移除 `--release` |
 
 ### 引擎無法啟動

@@ -3,7 +3,9 @@
 
 use std::fs;
 use std::io::{BufRead, BufReader};
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
@@ -17,7 +19,8 @@ struct Server {
     child: Child,
     origin: String,
     client: Client,
-    _folder: TempDir,
+    folder: TempDir,
+    log: Arc<Mutex<Vec<String>>>,
 }
 
 impl Drop for Server {
@@ -30,17 +33,25 @@ impl Drop for Server {
 impl Server {
     /// Without the tables of the engines, and with thresholds that refuse every real engine.
     fn start() -> Self {
+        Self::start_with("", |_| {})
+    }
+
+    /// `prepare` gets the data folder before the server starts.
+    fn start_with(setting: &str, prepare: impl FnOnce(&Path)) -> Self {
         let folder = tempfile::tempdir().unwrap();
+        prepare(&folder.path().join("data"));
         fs::create_dir_all(folder.path().join("loras/excluded")).unwrap();
-        let config = "port = 0\ndata_dir = 'data'\nlora_dirs = ['loras']\n\
+        let config = format!(
+            "{setting}\nport = 0\ndata_dir = 'data'\nlora_dirs = ['loras']\n\
             lora_exclude_dirs = ['loras/excluded']\n\
             samplers = ['euler']\nschedulers = ['simple']\n\
             [thresholds]\nstart_ram_mib = 1000000000\nwarning_ram_mib = 1000000000\n\
             critical_ram_mib = 1000000000\n\
             [[model_sets]]\nid = 'soft'\nname = 'Soft'\ndiffusion_model = 'soft.safetensors'\n\
             text_encoder = 'text.safetensors'\nvae = 'vae.safetensors'\n\
-            defaults = { width = 768, height = 960, steps = 5, cfg = 1, \
-            sampler = 'euler', scheduler = 'simple' }\n";
+            defaults = {{ width = 768, height = 960, steps = 5, cfg = 1, \
+            sampler = 'euler', scheduler = 'simple' }}\n"
+        );
         let config_path = folder.path().join("studio.toml");
         fs::write(&config_path, config).unwrap();
         let mut child = Command::new(env!("CARGO_BIN_EXE_studio-server"))
@@ -57,13 +68,29 @@ impl Server {
             .find_map(|line| Some(line.split_once("listening on ")?.1.to_string()))
             .expect("the server did not start");
         // A full pipe would block the server.
-        thread::spawn(move || lines.for_each(drop));
+        let log = Arc::new(Mutex::new(Vec::new()));
+        let writer = log.clone();
+        thread::spawn(move || {
+            for line in lines.map_while(Result::ok) {
+                writer.lock().unwrap().push(line);
+            }
+        });
         Self {
             child,
             origin,
             client: Client::new(),
-            _folder: folder,
+            folder,
+            log,
         }
+    }
+
+    fn data_dir(&self) -> PathBuf {
+        self.folder.path().join("data")
+    }
+
+    /// Everything after the line with the address.
+    fn log(&self) -> String {
+        self.log.lock().unwrap().join("\n")
     }
 
     async fn send(&self, method: Method, path: &str, body: Value) -> Vec<u8> {
@@ -162,4 +189,28 @@ async fn batch_is_drawn_and_the_engine_ends_with_the_server() {
     };
     let has_ended = time::timeout(Duration::from_secs(10), wait).await.is_ok();
     assert!(has_ended, "the fake engine is still there");
+}
+
+#[tokio::test]
+async fn picture_with_an_unreadable_record_stays_and_is_named_in_the_log() {
+    let name = "images/0a1b2c3d4e5f60718293a4b5c6d7e8f9";
+    let server = Server::start_with("", |data_dir| {
+        fs::create_dir_all(data_dir.join("images")).unwrap();
+        fs::write(data_dir.join(format!("{name}.json")), "{").unwrap();
+        fs::write(data_dir.join(format!("{name}.png")), "lake").unwrap();
+    });
+    let id = server.post("/batches", Value::Null).await["id"].take();
+    let path = format!("/batches/{}", id.as_str().unwrap());
+
+    server.send(Method::DELETE, &path, Value::Null).await;
+
+    let expected = format!("{name}.json is unreadable and could belong to the deleted batch");
+    let wait = async {
+        while !server.log().contains(&expected) {
+            time::sleep(Duration::from_millis(20)).await;
+        }
+    };
+    let is_logged = time::timeout(Duration::from_secs(10), wait).await.is_ok();
+    assert!(is_logged, "{}", server.log());
+    assert!(server.data_dir().join(format!("{name}.png")).exists());
 }

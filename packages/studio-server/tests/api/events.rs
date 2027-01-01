@@ -9,8 +9,9 @@ use tokio::time;
 use crate::http::Api;
 use crate::support::Studio;
 
-const PARTS: [&str; 12] = [
+const PARTS: [&str; 13] = [
     "batches",
+    "clearsOnExit",
     "engine",
     "loras",
     "menus",
@@ -254,4 +255,14 @@ async fn end_of_the_server_ends_the_streams() {
 
     assert!(started_at.elapsed() < Duration::from_secs(2));
     while events.next().await.is_some() {}
+}
+
+#[tokio::test]
+async fn first_message_says_whether_the_data_is_cleared_on_exit() {
+    let studio = Studio::new();
+    for clears in [false, true] {
+        let api = Api::serve_with(&studio, |config| config.clear_on_exit = clears).await;
+        let first = api.events().await.next().await.unwrap();
+        assert_eq!(first["clearsOnExit"], json!(clears));
+    }
 }

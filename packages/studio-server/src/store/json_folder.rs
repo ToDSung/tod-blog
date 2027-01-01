@@ -6,7 +6,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::error::Category;
 
-use super::{atomic_file, with_path};
+use super::{atomic_file, delete_file, with_path};
 
 /// A file that the server leaves alone until the user repairs it and restarts the server.
 #[derive(Debug, Clone, PartialEq)]
@@ -90,8 +90,7 @@ impl JsonFolder {
     }
 
     pub fn delete(&self, id: &str) -> io::Result<()> {
-        let path = self.path(id, "json");
-        fs::remove_file(&path).map_err(|error| with_path("cannot delete", &path, error))
+        delete_file(&self.path(id, "json"))
     }
 }
 

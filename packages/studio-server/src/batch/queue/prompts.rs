@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{BatchQueue, QueueError};
 use crate::batch::{ReferenceImage, Seed};
-use crate::store::{PromptFile, PromptTemplateContent};
+use crate::store::{PromptFile, PromptTemplateContent, ReferenceFile};
 use crate::template;
 
 const PREVIEW_COUNT: usize = 5;
@@ -34,6 +34,10 @@ impl BatchQueue {
         bytes: &[u8],
     ) -> Result<ReferenceImage, QueueError> {
         Ok(self.shared.references.save(file_name, bytes)?)
+    }
+
+    pub fn read_reference(&self, reference_id: &str) -> Result<ReferenceFile, QueueError> {
+        Ok(self.shared.references.read(reference_id)?)
     }
 
     pub fn list_prompt_files(&self) -> Vec<PromptFile> {

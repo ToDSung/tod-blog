@@ -1,6 +1,7 @@
 //! Everything that a batch does between the click of the user and the finished image.
 //!
 //! - `edit`, `menus` and `prompts`: what the user changes.
+//! - `deletion`: what the user deletes for good.
 //! - `submit` and `history`: how a batch gets into the queue and out of it.
 //! - `worker`: takes the first batch in the queue and does one piece of work at a time.
 
@@ -8,6 +9,7 @@ mod activity;
 mod checks;
 mod clients;
 mod data;
+mod deletion;
 mod edit;
 mod engines;
 mod error;

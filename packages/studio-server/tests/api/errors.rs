@@ -82,6 +82,7 @@ async fn ids_are_never_used_as_a_path() {
     let studio = Studio::new();
     std::fs::create_dir(studio.folder.path().join("texts")).unwrap();
     std::fs::write(studio.folder.path().join("secret.txt"), "secret").unwrap();
+    std::fs::write(studio.data_dir().join("secret.png"), "secret").unwrap();
     let texts = studio.folder.path().join("texts");
     let studio = studio.restart_with(|config| config.prompt_file_dirs = vec![texts]);
     let api = Api::serve(&studio).await;
@@ -92,6 +93,10 @@ async fn ids_are_never_used_as_a_path() {
         "/prompt-files/C%3A%5CWindows%5Cwin.ini",
         "/images/..%2F..%2Fsecret.txt",
         "/images/..%5Cbatches",
+        "/references/..%2Fsecret",
+        "/references/..%5Csecret",
+        "/references/0A1B2C3D4E5F60718293A4B5C6D7E8F9",
+        "/references/0a1b2c3d4e5f60718293a4b5c6d7e8f9",
     ] {
         assert_refused(api.request(Method::GET, path), 404).await;
     }

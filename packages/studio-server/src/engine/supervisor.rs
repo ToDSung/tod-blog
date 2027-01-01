@@ -65,7 +65,7 @@ impl<H: HealthCheck> Supervisor<H> {
                     }
                     Some(Command::Shutdown(reply)) => {
                         self.end_processes(&EngineEnd::Stopped).await;
-                        let _ = reply.send(());
+                        let _ = reply.send(self.has_no_leftover());
                         return;
                     }
                     None => return,
@@ -317,6 +317,12 @@ impl<H: HealthCheck> Supervisor<H> {
         self.leftover = self.run.take().map(|run| run.process);
         self.set_state(EngineState::Failed { engine, reason });
         None
+    }
+
+    fn has_no_leftover(&self) -> bool {
+        self.leftover
+            .as_ref()
+            .is_none_or(|process| matches!(process.active_processes(), Ok(0)))
     }
 
     /// Does nothing in `Stopped`. The error says why the state stays `Failed`.
