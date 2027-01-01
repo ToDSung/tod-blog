@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use super::apply::{MissingLoras, reject_missing};
 use super::menu::{DrawScope, DrawSettings, LoraMenu, LoraMenuContent, LoraMenuItem};
+use super::ranges::{NumberOutOfRange, check_ranges};
 use crate::store::{atomic_file, new_id};
 
 const FILE_VERSION: u32 = 1;
@@ -65,6 +66,7 @@ pub enum MenuError {
     ListChanged,
     OrderFileUnreadable { reason: String },
     MissingLoras(MissingLoras),
+    OutOfRange(NumberOutOfRange),
     NotSaved { name: String },
     NotDeleted { name: String },
     OrderNotSaved,
@@ -81,6 +83,7 @@ impl fmt::Display for MenuError {
                 "選單的順序檔 {ORDER_FILE_NAME} 無法使用：{reason}。修好檔案並重新啟動 server 後，才能新增、複製或排序選單。"
             ),
             MenuError::MissingLoras(missing) => write!(f, "{missing}"),
+            MenuError::OutOfRange(number) => write!(f, "{number}"),
             MenuError::NotSaved { name } => {
                 write!(f, "無法儲存選單「{name}」，原因寫在 server 的紀錄。")
             }
@@ -198,7 +201,8 @@ impl MenuStore {
         self.replace(position, renamed)
     }
 
-    /// Refuses LoRAs without a file, except those that the menu already had.
+    /// Refuses LoRAs without a file, except those that the menu already had, and numbers out of
+    /// range.
     pub fn save_content(
         &mut self,
         id: &str,
@@ -209,6 +213,7 @@ impl MenuStore {
         let is_new = |lora: &str| menu.items.iter().all(|item| item.lora != lora);
         let new_items = content.items.iter().filter(|item| is_new(&item.lora));
         reject_missing(new_items, existing).map_err(MenuError::MissingLoras)?;
+        check_ranges(&content.draw, &content.items).map_err(MenuError::OutOfRange)?;
 
         let saved = LoraMenu {
             id: menu.id.clone(),

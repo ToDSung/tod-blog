@@ -1,6 +1,6 @@
 use std::net::Ipv4Addr;
 
-use studio_server::api;
+use studio_server::api::{self, Events};
 use studio_server::batch::queue::{BatchQueue, EngineClients};
 use studio_server::config::Config;
 use studio_server::engine::{
@@ -37,11 +37,14 @@ async fn start_server() -> u16 {
     config.data_dir = data_dir.clone();
     let manager = EngineManager::new(config.clone(), Ports::default(), dependencies);
     let samples = mpsc::unbounded_channel().1;
-    let queue = BatchQueue::start(config, manager, EngineClients { data_dir }, samples).unwrap();
+    let clients = EngineClients { data_dir };
+    let queue = BatchQueue::start(config.clone(), manager, clients, samples).unwrap();
+    let events = Events::start(&config, queue.clone(), NoResources).await;
 
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
     let port = listener.local_addr().unwrap().port();
-    tokio::spawn(async move { axum::serve(listener, api::router(port, queue)).await });
+    let router = api::router(port, queue, events);
+    tokio::spawn(async move { axum::serve(listener, router).await });
     port
 }
 
@@ -134,20 +137,40 @@ async fn ac_32_rejects_write_without_own_origin() {
 }
 
 #[tokio::test]
-async fn ac_32_covers_the_engine_routes() {
+async fn ac_32_covers_every_kind_of_route() {
     let port = start_server().await;
     let host = format!("Host: 127.0.0.1:{port}");
     let origin = format!("Origin: http://127.0.0.1:{port}");
     let foreign_origin = "Origin: http://example.com".to_string();
 
-    for path in ["start", "stop", "retry"] {
-        let request_line = format!("POST /api/engine/{path}");
+    for request_line in [
+        "POST /api/engine/start",
+        "POST /api/engine/stop",
+        "POST /api/engine/retry",
+        "POST /api/batches",
+        "DELETE /api/batches/some-id",
+        "PUT /api/menus/some-id",
+        "PUT /api/templates",
+        "POST /api/references?fileName=lake.png",
+        "POST /api/images/some-id/redraw",
+        "POST /api/loras/rescan",
+    ] {
         for headers in [
             vec![host.clone()],
             vec![host.clone(), foreign_origin.clone()],
         ] {
-            assert_eq!(status(port, &request_line, &headers).await, 403, "{path}");
+            let status = status(port, request_line, &headers).await;
+            assert_eq!(status, 403, "{request_line}");
         }
+    }
+    let foreign_host = "Host: example.com".to_string();
+    for path in ["events", "images/some-id", "prompt-files", "engine/output"] {
+        let request_line = format!("GET /api/{path}");
+        let response = send(port, &request_line, std::slice::from_ref(&foreign_host)).await;
+        assert!(response.starts_with("HTTP/1.1 403"), "{response}");
+        assert!(response.contains(r#"{"message":""#), "{response}");
+        let has_nosniff = response.contains("x-content-type-options: nosniff");
+        assert!(has_nosniff, "{response}");
     }
     assert_eq!(
         status(port, "POST /api/engine/stop", &[host, origin]).await,

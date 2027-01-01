@@ -4,14 +4,14 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use serde_json::{Value, json};
-use studio_server::api;
+use studio_server::api::{self, Events};
 use studio_server::batch::queue::{BatchQueue, EngineClients};
 use studio_server::engine::{Engine, EngineManager, EngineState};
 use tokio::net::TcpListener;
 use tokio::sync::mpsc;
 
 use crate::processes::start_manager;
-use crate::support::{World, config, wait_for_state};
+use crate::support::{FakeResources, World, config, wait_for_state};
 
 struct Api {
     origin: String,
@@ -24,10 +24,12 @@ impl Api {
             data_dir: data_dir.to_path_buf(),
         };
         let samples = mpsc::unbounded_channel().1;
-        let queue = BatchQueue::start(config(data_dir), manager, clients, samples).unwrap();
+        let config = config(data_dir);
+        let queue = BatchQueue::start(config.clone(), manager, clients, samples).unwrap();
+        let events = Events::start(&config, queue.clone(), FakeResources::plenty()).await;
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
         let port = listener.local_addr().unwrap().port();
-        let router = api::router(port, queue);
+        let router = api::router(port, queue, events);
         tokio::spawn(async move { axum::serve(listener, router).await });
         Self {
             origin: format!("http://127.0.0.1:{port}"),
@@ -38,6 +40,17 @@ impl Api {
     async fn get(&self, path: &str) -> (u16, String) {
         let request = self.client.get(format!("{}{path}", self.origin));
         answer(request).await
+    }
+
+    /// Everything that the UI gets when it connects.
+    async fn first_event(&self) -> (u16, String) {
+        let request = self.client.get(format!("{}/api/events", self.origin));
+        let mut response = request.send().await.unwrap();
+        let mut body = Vec::new();
+        while !body.ends_with(b"\n\n") {
+            body.extend(response.chunk().await.unwrap().unwrap());
+        }
+        (response.status().as_u16(), String::from_utf8(body).unwrap())
     }
 
     async fn post(&self, path: &str, body: Option<Value>) -> (u16, String) {
@@ -91,9 +104,15 @@ async fn ac_33_api_key_is_in_no_log_no_file_and_no_response() {
         engine: Engine::Basalt,
     };
     wait_for_state(&engines.manager, &running).await;
-    for path in ["/api/engine", "/api/engine/output", "/api/health"] {
+    for path in [
+        "/api/engine",
+        "/api/engine/output",
+        "/api/health",
+        "/api/prompt-files",
+    ] {
         responses.push(api.get(path).await);
     }
+    responses.push(api.first_event().await);
     responses.push(api.post("/api/engine/start", Some(start)).await);
     responses.push(api.post("/api/engine/retry", None).await);
     responses.push(api.post("/api/engine/stop", None).await);

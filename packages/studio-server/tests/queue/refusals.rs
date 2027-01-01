@@ -1,52 +1,13 @@
-//! A draft, an image and an interrupted batch that an earlier server accepted.
-
 use std::fs;
 
 use studio_server::batch::BatchStatus;
 use studio_server::batch::queue::{ErrorKind, QueueError, Work};
-use studio_server::config::Config;
 
 use crate::common::create_junction;
+use crate::prepared::{Prepared, exclude_light, prepare};
 use crate::support::{DUSK, HIDDEN, MIST, Studio, menu_content};
 
-struct Prepared {
-    studio: Studio,
-    draft: String,
-    image: String,
-    interrupted: String,
-}
-
-/// All three use `light\dusk` in the second stage.
-async fn prepare(width: u32) -> Prepared {
-    let studio = Studio::new();
-    let [first, second] = [MIST, DUSK].map(|lora| studio.menu(&[(lora, 1.0)]));
-    let create = || {
-        studio.direct_draft(|settings| {
-            settings.width = width;
-            settings.height = 1280;
-            settings.first_stage.menu_ids = vec![first.clone()];
-            settings.second_stage.enabled = true;
-            settings.second_stage.stage.menu_ids = vec![second.clone()];
-        })
-    };
-    let [draft, drawn, interrupted] = [create(), create(), create()];
-    let image = studio.drawn_image(&drawn).await;
-    studio.clients.hold();
-    studio.submit_images(&interrupted);
-    studio.wait_for_jobs(2).await;
-    Prepared {
-        studio,
-        draft,
-        image,
-        interrupted,
-    }
-}
-
 impl Prepared {
-    fn restart_with(&mut self, change: impl FnOnce(&mut Config)) {
-        self.studio = self.studio.restart_with(change);
-    }
-
     fn submit_redraw_and_resume(&self) -> [Result<(), QueueError>; 3] {
         let queue = &self.studio.queue;
         [
@@ -70,11 +31,6 @@ impl Prepared {
     }
 }
 
-fn exclude_light(config: &mut Config) {
-    let dir = config.lora_dirs[0].join("light");
-    config.lora_exclude_dirs.push(dir);
-}
-
 #[tokio::test(start_paused = true)]
 async fn ac_29_excluded_lora_refuses_redraw_restore_and_resume() {
     let mut prepared = prepare(1024).await;
@@ -91,6 +47,32 @@ async fn ac_29_excluded_lora_refuses_redraw_restore_and_resume() {
     assert_eq!(error.kind, ErrorKind::Invalid);
     assert!(error.message.contains("light"), "{error}");
     assert!(studio.clients.jobs().is_empty());
+}
+
+#[tokio::test(start_paused = true)]
+async fn stored_weight_out_of_range_stays_but_cannot_be_drawn() {
+    let mut prepared = prepare(1024).await;
+    for folder in ["lora-menus", "batches"] {
+        let studio = &prepared.studio;
+        studio.replace_in_files(folder, "\"weight\": 1.0", "\"weight\": 1e300");
+    }
+    prepared.restart_with(|_| {});
+    let queue = &prepared.studio.queue;
+    let before = queue.snapshot();
+    assert_eq!(before.menus.len(), 2);
+    assert_eq!(before.menus[0].items[0].item.weight, 1e300);
+
+    for result in [
+        queue.submit_batch(&prepared.draft, Work::Images),
+        queue.resume_batch(&prepared.interrupted),
+    ] {
+        let error = result.unwrap_err();
+        assert_eq!(error.kind, ErrorKind::Invalid);
+        for part in ["選單「新選單」", MIST, "-10 到 10"] {
+            assert!(error.message.contains(part), "{error}");
+        }
+    }
+    assert_eq!(queue.snapshot(), before);
 }
 
 /// Makes `light\dusk` a file in the excluded folder.

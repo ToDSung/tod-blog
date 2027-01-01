@@ -32,6 +32,7 @@ use windows_sys::Win32::System::Threading::{
 };
 
 /// Every layer ends by itself after this time, so a failed test leaves no process behind.
+/// Only the job of `studio-server --fake-engines` is a reason to go without it.
 const MAX_LIFETIME: Duration = Duration::from_secs(60);
 
 static UNLOADED: AtomicBool = AtomicBool::new(false);
@@ -86,6 +87,10 @@ struct Options {
     #[arg(long, default_value_t = 20)]
     step_ms: u64,
 
+    /// Run until something else ends the process
+    #[arg(long)]
+    no_time_limit: bool,
+
     /// The position of this process, set by the layer above
     #[arg(long, hide = true, default_value_t = 1)]
     layer: u32,
@@ -120,8 +125,10 @@ fn has_passed(time: Option<Instant>) -> bool {
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn Error>> {
     let started_at = Instant::now();
-    exit_later(MAX_LIFETIME, 1);
     let options = Options::parse();
+    if !options.no_time_limit {
+        exit_later(MAX_LIFETIME, 1);
+    }
 
     println!(
         "layer={} pid={} created={}",

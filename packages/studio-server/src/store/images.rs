@@ -17,6 +17,8 @@ pub enum ImageError {
     NotFound,
     RecordNotSaved,
     PictureNotMoved,
+    PictureMissing,
+    PictureUnreadable,
     NotDeleted,
 }
 
@@ -26,6 +28,8 @@ impl fmt::Display for ImageError {
             ImageError::NotFound => "找不到這張圖的紀錄。",
             ImageError::RecordNotSaved => "無法儲存圖片的紀錄，原因寫在 server 的紀錄。",
             ImageError::PictureNotMoved => "無法把圖片移到 images 資料夾，原因寫在 server 的紀錄。",
+            ImageError::PictureMissing => "找不到這張圖的圖片檔，它可能已被移動或刪除。",
+            ImageError::PictureUnreadable => "無法讀取圖片，原因寫在 server 的紀錄。",
             ImageError::NotDeleted => "無法刪除未完成的圖片紀錄，原因寫在 server 的紀錄。",
         };
         write!(f, "{text}")

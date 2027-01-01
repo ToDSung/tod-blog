@@ -1,5 +1,6 @@
-use std::io;
 use std::sync::atomic::Ordering;
+
+use tokio::sync::watch;
 
 use super::{BatchQueue, QueueError};
 use crate::engine::{Engine, EngineState};
@@ -12,9 +13,16 @@ impl BatchQueue {
         self.shared.engine.state()
     }
 
+    pub fn subscribe_engine(&self) -> watch::Receiver<EngineState> {
+        self.shared.engine.subscribe()
+    }
+
     /// The last 200 lines of the engine that was started last.
-    pub async fn engine_output(&self) -> io::Result<Vec<String>> {
-        self.shared.engine.output().await
+    pub async fn engine_output(&self) -> Result<Vec<String>, QueueError> {
+        self.shared.engine.output().await.map_err(|error| {
+            tracing::error!("cannot read the engine output: {error}");
+            QueueError::storage("無法讀取引擎輸出，原因寫在 server 的紀錄。")
+        })
     }
 
     /// Starts the engine, or switches to it. Refused when a batch uses the other one.

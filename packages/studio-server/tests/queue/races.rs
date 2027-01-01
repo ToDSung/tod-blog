@@ -181,6 +181,35 @@ async fn batch_that_cannot_be_written_is_interrupted_and_not_tried_again() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn records_that_a_failed_resume_or_cancel_deleted_raise_the_revision() {
+    for resumes in [true, false] {
+        let studio = Studio::new();
+        studio.clients.hold();
+        let id = studio.direct_draft(|settings| settings.images_per_prompt = 2);
+        studio.submit_images(&id);
+        studio.clients.release(1);
+        studio.wait_for_jobs(2).await;
+        let image = studio.batch(&id).images[0].id.clone();
+        fs::remove_file(studio.data_dir().join(format!("images/{image}.png"))).unwrap();
+        let studio = studio.restart();
+        assert_eq!(studio.batch(&id).images.len(), 1);
+        let before = studio.queue.revision();
+        let locked = lock_file(&studio.data_dir().join(format!("batches/{id}.json")));
+
+        let result = if resumes {
+            studio.queue.resume_batch(&id)
+        } else {
+            studio.queue.cancel_batch(&id)
+        };
+
+        drop(locked);
+        assert_eq!(result.unwrap_err().kind, ErrorKind::Storage);
+        assert!(studio.batch(&id).images.is_empty());
+        assert!(studio.queue.revision() > before);
+    }
+}
+
+#[tokio::test(start_paused = true)]
 async fn record_without_its_picture_is_drawn_again_after_a_resume() {
     let studio = Studio::new();
     let menu = studio.menu(&[(MIST, 1.0)]);

@@ -49,7 +49,7 @@ pub struct LoraMenuItem {
 }
 
 /// A menu as the UI shows it.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MarkedLoraMenu {
     pub id: String,
@@ -58,7 +58,7 @@ pub struct MarkedLoraMenu {
     pub items: Vec<MarkedLoraMenuItem>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MarkedLoraMenuItem {
     #[serde(flatten)]

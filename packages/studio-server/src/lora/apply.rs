@@ -1,5 +1,6 @@
 use std::collections::{BTreeSet, HashSet};
 use std::fmt;
+use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
@@ -23,7 +24,17 @@ pub struct MissingLoras(pub Vec<String>);
 
 impl fmt::Display for MissingLoras {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "缺少 LoRA 檔案：{}。", self.0.join("、"))
+        let names: Vec<&str> = self.0.iter().map(|name| shown_name(name)).collect();
+        write!(f, "缺少 LoRA 檔案：{}。", names.join("、"))
+    }
+}
+
+/// The UI shows the name, and a name that was not checked yet can be an absolute path.
+pub(super) fn shown_name(name: &str) -> &str {
+    if Path::new(name).has_root() || name.contains(':') {
+        name.rsplit(['/', '\\']).next().unwrap_or_default()
+    } else {
+        name
     }
 }
 

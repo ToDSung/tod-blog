@@ -70,6 +70,40 @@ fn saved_menu_is_equal_after_a_restart() {
     assert_eq!(menu.items, sample_content().items);
 }
 
+#[test]
+fn only_numbers_from_minus_10_to_10_are_saved() {
+    let data_dir = tempfile::tempdir().unwrap();
+    let mut store = MenuStore::open(data_dir.path()).unwrap();
+    let id = store.create().unwrap();
+    let content = |weight, min_multiplier, max_multiplier| {
+        let mut content = sample_content();
+        content.items[0].weight = weight;
+        content.draw.min_multiplier = min_multiplier;
+        content.draw.max_multiplier = max_multiplier;
+        content
+    };
+    for limits in [content(-10.0, -10.0, 10.0), content(10.0, 10.0, -10.0)] {
+        store.save_content(&id, limits, &existing()).unwrap();
+    }
+    let before = store.menus().next().unwrap().clone();
+
+    for number in [-10.01, 10.01, 1e300, f64::INFINITY, f64::NAN] {
+        for (refused, label) in [
+            (
+                content(number, 1.0, 1.0),
+                r"LoRA「style\ink-wash.safetensors」的權重",
+            ),
+            (content(1.0, number, 1.0), "權重倍率下限"),
+            (content(1.0, 1.0, number), "權重倍率上限"),
+        ] {
+            let error = store.save_content(&id, refused, &existing()).unwrap_err();
+            let expected = format!("{label}要是 -10 到 10 之間的數字。");
+            assert_eq!(error.to_string(), expected, "{number}");
+        }
+    }
+    assert_eq!(*store.menus().next().unwrap(), before);
+}
+
 /// Without the `float_roundtrip` feature of serde_json, this weight changes when it is read.
 #[test]
 fn long_weight_is_equal_after_a_restart() {

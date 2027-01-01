@@ -1,6 +1,6 @@
 //! Everything that a batch does between the click of the user and the finished image.
 //!
-//! - `edit` and `menus`: what the user changes.
+//! - `edit`, `menus` and `prompts`: what the user changes.
 //! - `submit` and `history`: how a batch gets into the queue and out of it.
 //! - `worker`: takes the first batch in the queue and does one piece of work at a time.
 
@@ -14,6 +14,7 @@ mod error;
 mod history;
 mod menus;
 mod plan;
+mod prompts;
 mod results;
 mod snapshot;
 mod submit;
@@ -23,12 +24,14 @@ mod worker;
 pub use clients::{Clients, EngineClients};
 pub use error::{ErrorKind, QueueError};
 pub use history::Restored;
+pub use prompts::PromptPreview;
 pub use snapshot::Snapshot;
 pub use submit::Work;
 
 use std::io;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use tokio::sync::{mpsc, watch};
 use tokio::task;
@@ -37,7 +40,7 @@ use crate::config::Config;
 use crate::engine::EngineManager;
 use crate::lora::LoraFolders;
 use crate::monitor::MemorySample;
-use crate::store::ReferenceStore;
+use crate::store::{PromptFiles, ReferenceStore};
 use crate::template::WildcardFiles;
 use data::Data;
 
@@ -55,6 +58,7 @@ struct Shared {
     lora_folders: LoraFolders,
     wildcards: WildcardFiles,
     references: ReferenceStore,
+    prompt_files: PromptFiles,
     /// Never held across an await.
     data: Mutex<Data>,
     /// Requests of the user to start, retry or stop an engine. The worker uses no engine in the
@@ -63,6 +67,12 @@ struct Shared {
     /// Counts the changes of `data`.
     changes: watch::Sender<u64>,
     is_memory_low: watch::Receiver<bool>,
+}
+
+/// The time in milliseconds, so that the numbers also grow from one start of the server to the next.
+fn first_revision() -> u64 {
+    let since_1970 = SystemTime::now().duration_since(UNIX_EPOCH);
+    since_1970.map_or(0, |duration| duration.as_millis() as u64)
 }
 
 impl BatchQueue {
@@ -85,11 +95,12 @@ impl BatchQueue {
             shared: Arc::new(Shared {
                 data: Mutex::new(Data::open(&config.data_dir, loras)?),
                 references: ReferenceStore::open(&config.data_dir)?,
+                prompt_files: PromptFiles::new(config.prompt_file_dirs.clone()),
                 wildcards: WildcardFiles::new(config.wildcard_dirs.clone()),
                 lora_folders,
                 is_memory_low: warning::watch_memory(memory_samples, config.thresholds.clone()),
                 engine_requests: AtomicU32::new(0),
-                changes: watch::Sender::new(0),
+                changes: watch::Sender::new(first_revision()),
                 engine,
                 config,
             }),
@@ -101,6 +112,11 @@ impl BatchQueue {
     /// Changes with every change of `snapshot`.
     pub fn subscribe(&self) -> watch::Receiver<u64> {
         self.shared.changes.subscribe()
+    }
+
+    /// Grows with every change. Read it before the data, which then has every change up to it.
+    pub fn revision(&self) -> u64 {
+        *self.shared.changes.borrow()
     }
 
     fn lock(&self) -> MutexGuard<'_, Data> {
@@ -123,8 +139,8 @@ impl BatchQueue {
         result
     }
 
-    /// For the async functions, because a slow disk must not block the threads of other tasks.
-    async fn on_blocking_thread<T: Send + 'static>(
+    /// For async callers, because a slow disk must not block the threads of other tasks.
+    pub async fn on_blocking_thread<T: Send + 'static>(
         &self,
         work: impl FnOnce(&Self) -> T + Send + 'static,
     ) -> T {

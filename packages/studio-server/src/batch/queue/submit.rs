@@ -81,7 +81,7 @@ impl BatchQueue {
             }
             self.check_batch(&batch, &pending)?;
             self.require_usable_engine()?;
-            data.images.delete_incomplete(batch_id)?;
+            self.delete_incomplete_images(data, batch_id)?;
             self.enqueue(data, batch, pending)
         })
     }
@@ -108,7 +108,8 @@ impl BatchQueue {
                 return Err(wrong_status(&batch, "取消"));
             };
             let has_images = pending == PendingWork::Images
-                && (data.uncertain_image(batch_id).is_some() || keeps_images(data, batch_id)?);
+                && (data.uncertain_image(batch_id).is_some()
+                    || self.keeps_images(data, batch_id)?);
             if has_images {
                 batch.status = BatchStatus::Cancelled;
             } else {
@@ -146,6 +147,7 @@ impl BatchQueue {
                 };
                 let folders = &self.shared.lora_folders;
                 checks::check_all_items(menus, folders).map_err(QueueError::invalid)?;
+                checks::check_menu_numbers(menus).map_err(QueueError::invalid)?;
                 let loras = checks::enabled_loras(menus);
                 let has_two_stages = settings.second_stage.enabled;
                 checks::check_loras(loras, has_two_stages, folders).map_err(QueueError::invalid)
@@ -193,12 +195,19 @@ impl BatchQueue {
         data.queue.push(batch_id);
         Ok(())
     }
-}
 
-/// Without a finished image, the records that have no picture are deleted.
-fn keeps_images(data: &mut Data, batch_id: &str) -> Result<bool, QueueError> {
-    if data.complete_images(batch_id).is_empty() {
-        data.images.delete_incomplete(batch_id)?;
+    /// Without a finished image, the records that have no picture are deleted.
+    fn keeps_images(&self, data: &mut Data, batch_id: &str) -> Result<bool, QueueError> {
+        if data.complete_images(batch_id).is_empty() {
+            self.delete_incomplete_images(data, batch_id)?;
+        }
+        Ok(!data.complete_images(batch_id).is_empty())
     }
-    Ok(!data.complete_images(batch_id).is_empty())
+
+    /// Always counts as a change, because the records stay deleted when a later step fails.
+    fn delete_incomplete_images(&self, data: &mut Data, batch_id: &str) -> Result<(), QueueError> {
+        let result = data.images.delete_incomplete(batch_id);
+        self.shared.changes.send_modify(|count| *count += 1);
+        Ok(result?)
+    }
 }

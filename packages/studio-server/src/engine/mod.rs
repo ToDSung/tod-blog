@@ -52,7 +52,7 @@ impl fmt::Display for Engine {
 }
 
 /// Its JSON is `EngineState` in `packages/studio/api/types.ts`.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "state", rename_all = "camelCase")]
 pub enum EngineState {
     Stopped,

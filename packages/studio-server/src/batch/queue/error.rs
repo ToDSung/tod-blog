@@ -1,7 +1,7 @@
 use std::fmt;
 
 use crate::lora::MenuError;
-use crate::store::{BatchError, ImageError, ReferenceError};
+use crate::store::{BatchError, ImageError, PromptFileError, PromptTemplateError, ReferenceError};
 
 /// Decides the HTTP status.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -36,6 +36,10 @@ impl QueueError {
         Self::new(ErrorKind::Conflict, message)
     }
 
+    pub fn storage(message: impl Into<String>) -> Self {
+        Self::new(ErrorKind::Storage, message)
+    }
+
     fn new(kind: ErrorKind, message: impl Into<String>) -> Self {
         Self {
             kind,
@@ -65,10 +69,11 @@ impl From<BatchError> for QueueError {
 impl From<ImageError> for QueueError {
     fn from(error: ImageError) -> Self {
         let kind = match error {
-            ImageError::NotFound => ErrorKind::NotFound,
-            ImageError::RecordNotSaved | ImageError::PictureNotMoved | ImageError::NotDeleted => {
-                ErrorKind::Storage
-            }
+            ImageError::NotFound | ImageError::PictureMissing => ErrorKind::NotFound,
+            ImageError::RecordNotSaved
+            | ImageError::PictureNotMoved
+            | ImageError::PictureUnreadable
+            | ImageError::NotDeleted => ErrorKind::Storage,
         };
         Self::new(kind, error.to_string())
     }
@@ -78,7 +83,9 @@ impl From<MenuError> for QueueError {
     fn from(error: MenuError) -> Self {
         let kind = match error {
             MenuError::NotFound { .. } => ErrorKind::NotFound,
-            MenuError::BlankName | MenuError::MissingLoras(_) => ErrorKind::Invalid,
+            MenuError::BlankName | MenuError::MissingLoras(_) | MenuError::OutOfRange(_) => {
+                ErrorKind::Invalid
+            }
             MenuError::ListChanged | MenuError::OrderFileUnreadable { .. } => ErrorKind::Conflict,
             MenuError::NotSaved { .. }
             | MenuError::NotDeleted { .. }
@@ -94,6 +101,27 @@ impl From<ReferenceError> for QueueError {
             ReferenceError::NotFound => ErrorKind::NotFound,
             ReferenceError::UnknownFormat => ErrorKind::Invalid,
             ReferenceError::NotSaved | ReferenceError::Unreadable => ErrorKind::Storage,
+        };
+        Self::new(kind, error.to_string())
+    }
+}
+
+impl From<PromptTemplateError> for QueueError {
+    fn from(error: PromptTemplateError) -> Self {
+        let kind = match error {
+            PromptTemplateError::BlankName => ErrorKind::Invalid,
+            PromptTemplateError::NotSaved { .. } => ErrorKind::Storage,
+        };
+        Self::new(kind, error.to_string())
+    }
+}
+
+impl From<PromptFileError> for QueueError {
+    fn from(error: PromptFileError) -> Self {
+        let kind = match error {
+            PromptFileError::NotFound => ErrorKind::NotFound,
+            PromptFileError::NotUtf8 { .. } => ErrorKind::Invalid,
+            PromptFileError::Unreadable { .. } => ErrorKind::Storage,
         };
         Self::new(kind, error.to_string())
     }

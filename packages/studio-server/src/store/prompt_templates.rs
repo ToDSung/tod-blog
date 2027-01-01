@@ -8,7 +8,7 @@ use super::json_folder::{JsonFolder, UnreadableFile, new_id};
 
 const FILE_VERSION: u32 = 1;
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PromptTemplate {
     pub id: String,

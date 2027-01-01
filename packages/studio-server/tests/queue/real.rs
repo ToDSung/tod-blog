@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use serde_json::{Value, json};
-use studio_server::api;
+use studio_server::api::{self, Events};
 use studio_server::batch::queue::{BatchQueue, EngineClients, Work};
 use studio_server::batch::{BatchContent, BatchSettings, BatchStatus, BatchView, PromptMode};
 use studio_server::engine::{
@@ -233,7 +233,9 @@ async fn switch_over_http_is_refused_during_an_image_and_cancel_ends_the_job() {
     studio.wait_for(&id, is_sampling).await;
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
     let port = listener.local_addr().unwrap().port();
-    let router = api::router(port, studio.queue.clone());
+    let (config, _) = Studio::config();
+    let events = Events::start(&config, studio.queue.clone(), FakeResources::plenty()).await;
+    let router = api::router(port, studio.queue.clone(), events);
     tokio::spawn(async move { axum::serve(listener, router).await });
     let origin = format!("http://127.0.0.1:{port}");
 

@@ -69,7 +69,7 @@ pub struct BatchContent {
 }
 
 /// A batch as the UI shows it.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BatchView {
     pub id: String,
@@ -82,7 +82,7 @@ pub struct BatchView {
     pub images: Vec<BatchImage>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MarkedAppliedMenus {
     pub first: Vec<MarkedLoraMenu>,

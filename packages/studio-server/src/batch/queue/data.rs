@@ -9,7 +9,7 @@ use crate::batch::{
 use crate::clients::Progress;
 use crate::engine::Engine;
 use crate::lora::{LoraMenu, MenuStore};
-use crate::store::{BatchStore, ImageStore};
+use crate::store::{BatchStore, ImageStore, PromptTemplateStore};
 
 /// The worker works on one batch at a time, and this is the permission to do so. Only the worker
 /// takes a turn, and not before it has left the last one, so an old turn never counts again.
@@ -24,6 +24,7 @@ pub struct Data {
     pub batches: BatchStore,
     pub images: ImageStore,
     pub menus: MenuStore,
+    pub templates: PromptTemplateStore,
     /// The result of the last scan.
     pub loras: BTreeSet<String>,
     /// Ids of the batches that hold or wait for an engine, first in line first.
@@ -55,6 +56,7 @@ impl Data {
             batches,
             images,
             menus: MenuStore::open(data_dir)?,
+            templates: PromptTemplateStore::open(data_dir)?,
             loras,
             queue: Vec::new(),
             turn: None,

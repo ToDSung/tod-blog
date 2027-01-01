@@ -3,6 +3,7 @@ use serde::Serialize;
 use super::BatchQueue;
 use crate::batch::{BatchStatus, BatchView};
 use crate::lora::MarkedLoraMenu;
+use crate::store::PromptTemplate;
 
 /// The part of `StudioData` in `packages/studio/api/types.ts` that the queue owns.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -15,6 +16,8 @@ pub struct Snapshot {
     pub menus: Vec<MarkedLoraMenu>,
     /// Ids of the batches that hold or wait for an engine, first in line first.
     pub queue: Vec<String>,
+    /// Sorted by name.
+    pub templates: Vec<PromptTemplate>,
 }
 
 impl BatchQueue {
@@ -41,6 +44,7 @@ impl BatchQueue {
             loras: data.loras.iter().cloned().collect(),
             menus: menus.map(|menu| menu.mark_missing(&data.loras)).collect(),
             queue: data.queue.clone(),
+            templates: data.templates.templates().to_vec(),
         }
     }
 }

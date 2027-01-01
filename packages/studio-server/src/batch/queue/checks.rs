@@ -2,7 +2,7 @@
 
 use crate::batch::{AppliedMenus, BatchSettings, ImageRecord, StageSettings, Upscale, limits};
 use crate::config::{Config, ModelSet};
-use crate::lora::{LoraFolderError, LoraFolders, LoraMenu, MissingLoras};
+use crate::lora::{LoraFolderError, LoraFolders, LoraMenu, MissingLoras, check_ranges};
 use crate::template::{self, Template, WildcardSource};
 
 const SECOND_STAGE: &str = "第二段的 ";
@@ -155,6 +155,15 @@ pub fn check_all_items(menus: &AppliedMenus, folders: &LoraFolders) -> Result<()
         {
             return Err(error.to_string());
         }
+    }
+    Ok(())
+}
+
+/// A menu file that is older than the ranges, or that was edited by hand, can have any number.
+pub fn check_menu_numbers(menus: &AppliedMenus) -> Result<(), String> {
+    for menu in menus.first.iter().chain(&menus.second) {
+        check_ranges(&menu.draw, &menu.items)
+            .map_err(|problem| format!("無法套用選單「{}」：{problem}", menu.name))?;
     }
     Ok(())
 }

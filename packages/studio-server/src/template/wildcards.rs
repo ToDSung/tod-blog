@@ -20,7 +20,8 @@ impl WildcardError {
             WildcardError::NotFound => format!("找不到 wildcard 檔案「{name}」"),
             WildcardError::NotUtf8 => format!("wildcard 檔案「{name}」不是 UTF-8 編碼"),
             WildcardError::Unreadable(source) => {
-                format!("無法讀取 wildcard 檔案「{name}」：{source}")
+                tracing::error!("cannot read the wildcard file {name}: {source}");
+                format!("無法讀取 wildcard 檔案「{name}」，原因寫在 server 的紀錄")
             }
         }
     }

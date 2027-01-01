@@ -90,11 +90,12 @@ fn ac_30_refuses_nonexistent_exclude_dir() {
     assert!(stderr.contains(&nonexistent), "{stderr}");
 }
 
+#[cfg(not(debug_assertions))]
 #[test]
-fn unfinished_flag_is_refused() {
+fn release_build_refuses_fake_engines() {
     let stderr = stderr_of_refused_start(&["--fake-engines"]);
     assert!(
-        stderr.contains("--fake-engines is not available yet"),
+        stderr.contains("only available in a debug build"),
         "{stderr}"
     );
 }

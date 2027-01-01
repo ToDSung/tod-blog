@@ -1,15 +1,16 @@
 use std::collections::HashSet;
+use std::{fs, io};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::{BatchQueue, QueueError};
 use crate::batch::{
     Batch, BatchSettings, BatchStatus, ImageRecord, PendingWork, PromptMode, Seed, StageRecord,
     StageSettings,
 };
-use crate::store::NewBatch;
+use crate::store::{ImageError, NewBatch};
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Restored {
     pub batch_id: String,
@@ -17,8 +18,21 @@ pub struct Restored {
     pub deleted_menu_names: Vec<String>,
 }
 
-/// What the user starts from a finished image.
+/// What the user does with a finished image.
 impl BatchQueue {
+    /// The content of the PNG file.
+    pub fn read_picture(&self, image_id: &str) -> Result<Vec<u8>, QueueError> {
+        let path = self.lock().images.picture_path(image_id)?;
+        let picture = fs::read(&path).map_err(|error| {
+            tracing::error!("cannot read {}: {error}", path.display());
+            match error.kind() {
+                io::ErrorKind::NotFound => ImageError::PictureMissing,
+                _ => ImageError::PictureUnreadable,
+            }
+        })?;
+        Ok(picture)
+    }
+
     /// Draws the image again with exactly its record. Returns the id of the new batch.
     pub fn redraw_image(&self, image_id: &str) -> Result<String, QueueError> {
         self.change(|data| {

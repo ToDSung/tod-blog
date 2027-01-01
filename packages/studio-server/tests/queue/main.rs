@@ -8,6 +8,7 @@ mod engines;
 mod fake_clients;
 mod history;
 mod images;
+mod prepared;
 mod prompts;
 mod races;
 mod real;
