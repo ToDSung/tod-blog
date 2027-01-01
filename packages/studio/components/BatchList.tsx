@@ -35,7 +35,7 @@ import {
   progressPercent,
   promptProgress,
 } from '@/lib/batch';
-import { reportFailure } from '@/lib/feedback';
+import { reportDeletedMenus, reportFailure } from '@/lib/feedback';
 import { useSnapshot, useStudio } from '@/state/StudioProvider';
 import { usePendingOperation } from '@/state/usePendingOperation';
 import { batchHref } from '@/state/useSelectedBatch';
@@ -64,8 +64,9 @@ export interface BatchListProps {
 }
 
 const BatchList = ({ selectedId }: BatchListProps) => {
-  const { client } = useStudio();
+  const { client, draftStore } = useStudio();
   const { pending: creating, run: create } = usePendingOperation();
+  const { pending: copying, run: copy } = usePendingOperation();
   const { batches, clearsOnExit } = useSnapshot();
   const [renaming, setRenaming] = useState<Batch | null>(null);
   const [deleting, setDeleting] = useState<Batch | null>(null);
@@ -77,6 +78,13 @@ const BatchList = ({ selectedId }: BatchListProps) => {
   const select = (batchId: string) => {
     window.history.pushState(null, '', batchHref(batchId));
   };
+
+  const duplicate = ({ id, name }: Batch) =>
+    copy(async () => {
+      const { batchId, deletedMenuNames } = await draftStore.duplicate(id);
+      reportDeletedMenus(`「${name}」的複本`, deletedMenuNames);
+      select(batchId);
+    });
 
   const rename = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -173,6 +181,16 @@ const BatchList = ({ selectedId }: BatchListProps) => {
                     }}
                   >
                     改名
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    disabled={copying}
+                    onClick={event => {
+                      // The first click of a double click may already have finished its copy.
+                      if (event.detail > 1) event.preventDefault();
+                    }}
+                    onSelect={() => duplicate(batch)}
+                  >
+                    複製
                   </DropdownMenuItem>
                   {canBeDeleted(status) && (
                     <DropdownMenuItem

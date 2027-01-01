@@ -54,7 +54,7 @@ fn check<T: Serialize + DeserializeOwned>(json: &str) {
 type Check = fn(&str);
 
 /// One entry for each example, in the order of the document.
-const EXAMPLES: [(&str, Check); 26] = [
+const EXAMPLES: [(&str, Check); 27] = [
     ("錯誤", check::<Problem>),
     ("GET /api/events", check::<FullMessage>),
     ("GET /api/events", check::<ProgressMessage>),
@@ -67,6 +67,7 @@ const EXAMPLES: [(&str, Check); 26] = [
     ("POST /api/batches", check::<Created>),
     ("PUT /api/batches/{batchId}", check::<BatchContent>),
     ("PUT /api/batches/{batchId}/name", check::<NewName>),
+    ("POST /api/batches/{batchId}/duplicate", check::<Restored>),
     ("POST /api/batches/{batchId}/submit", check::<Submission>),
     ("POST /api/prompts/preview", check::<PreviewRequest>),
     ("POST /api/prompts/preview", check::<PromptPreview>),

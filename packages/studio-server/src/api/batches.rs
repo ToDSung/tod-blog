@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use super::answer::{Created, created, done};
 use crate::batch::BatchContent;
-use crate::batch::queue::{BatchQueue, QueueError, Work};
+use crate::batch::queue::{BatchQueue, QueueError, Restored, Work};
 
 type Done = Result<StatusCode, QueueError>;
 
@@ -25,6 +25,7 @@ pub fn routes() -> Router<BatchQueue> {
         .route("/batches", post(create))
         .route("/batches/{batch_id}", put(save).delete(delete))
         .route("/batches/{batch_id}/name", put(rename))
+        .route("/batches/{batch_id}/duplicate", post(duplicate))
         .route("/batches/{batch_id}/submit", post(submit))
         .route("/batches/{batch_id}/cancel", post(cancel))
         .route("/batches/{batch_id}/resume", post(resume))
@@ -37,6 +38,14 @@ pub fn routes() -> Router<BatchQueue> {
 
 async fn create(State(queue): State<BatchQueue>) -> Result<Json<Created>, QueueError> {
     created(queue, |queue| queue.create_batch()).await
+}
+
+async fn duplicate(
+    State(queue): State<BatchQueue>,
+    Path(batch_id): Path<String>,
+) -> Result<Json<Restored>, QueueError> {
+    let duplicate = move |queue: &BatchQueue| queue.duplicate_batch(&batch_id);
+    queue.on_blocking_thread(duplicate).await.map(Json)
 }
 
 async fn save(

@@ -374,6 +374,16 @@ server 重新啟動後，`revision` 仍然比之前大，所以重新連線後�
 { "name": "海岸燈塔" }
 ```
 
+### `POST /api/batches/{batchId}/duplicate`
+
+複製批次，任何狀態都可以使用，原本的批次不變。複本的名稱是原本的名稱加上「 複本」，包含設定與參考圖，不包含圖片。原本有提示詞清單，而且 `promptMode` 是 `generate` 時，複本是待確認並包含清單，否則是編輯中。`deletedMenuNames` 是原批次套用過，但已經刪除的選單。沒有請求內容。
+
+回應：
+
+```json
+{ "batchId": "3a4b5c6d7e8f90a1b2c3d4e5f6071829", "deletedMenuNames": ["柔和光線"] }
+```
+
 ### `POST /api/batches/{batchId}/submit`
 
 送出批次並排隊。`work` 是 `prompts` 時產生提示詞，是 `images` 時開始生圖。沒有通過檢查時回傳 400，動態提示詞的錯誤會寫出位置，缺少的 LoRA 檔案會全部列出。選單檔裡的權重或倍率可能超出範圍，例如手動修改過，套用這種選單時也回傳 400，並寫出選單名稱。成功時回傳 204。

@@ -3,6 +3,7 @@ use std::{fs, io};
 
 use serde::{Deserialize, Serialize};
 
+use super::data::Data;
 use super::{BatchQueue, QueueError};
 use crate::batch::{
     Batch, BatchSettings, BatchStatus, ImageRecord, PendingWork, PromptMode, Seed, StageRecord,
@@ -48,12 +49,12 @@ impl BatchQueue {
             self.check_recorded_loras(&record)?;
             self.require_usable_engine()?;
             let batch_id = data.batches.create(NewBatch {
-                settings,
                 status: BatchStatus::Queued {
                     pending: PendingWork::Images,
                 },
                 applied_menus,
                 redrawn_record: Some(record),
+                ..NewBatch::draft(settings)
             })?;
             data.queue.push(batch_id.clone());
             Ok(batch_id)
@@ -67,23 +68,53 @@ impl BatchQueue {
             let original = data.batches.get(&image.file.batch_id)?;
             let mut settings = settings_of(&image.file.record, original);
             data.remove_deleted_menus(&mut settings);
-
-            // Both stages can have the same menu.
-            let mut reported = HashSet::new();
-            let mut deleted_menu_names = Vec::new();
-            if let Some(menus) = &original.applied_menus {
-                for menu in menus.first.iter().chain(&menus.second) {
-                    if !data.has_menu(&menu.id) && reported.insert(&menu.id) {
-                        deleted_menu_names.push(menu.name.clone());
-                    }
-                }
-            }
+            let deleted_menu_names = deleted_menu_names(data, original);
             Ok(Restored {
                 batch_id: data.batches.create(NewBatch::draft(settings))?,
                 deleted_menu_names,
             })
         })
     }
+
+    /// Copies what the user edits in a batch of any status, without its images (FR-9.11).
+    pub fn duplicate_batch(&self, batch_id: &str) -> Result<Restored, QueueError> {
+        self.change(|data| {
+            let original = data.batches.get(batch_id)?;
+            let mut settings = original.settings.clone();
+            data.remove_deleted_menus(&mut settings);
+            let deleted_menu_names = deleted_menu_names(data, original);
+
+            let keeps_prompts =
+                settings.prompt_mode == PromptMode::Generate && !original.prompts.is_empty();
+            let mut copy = NewBatch {
+                name: Some(format!("{} 複本", original.name)),
+                ..NewBatch::draft(settings)
+            };
+            if keeps_prompts {
+                copy.status = BatchStatus::Review;
+                copy.prompts = original.prompts.clone();
+                copy.prompt_origins = original.prompt_origins.clone();
+            }
+            Ok(Restored {
+                batch_id: data.batches.create(copy)?,
+                deleted_menu_names,
+            })
+        })
+    }
+}
+
+fn deleted_menu_names(data: &Data, original: &Batch) -> Vec<String> {
+    // Both stages can have the same menu.
+    let mut reported = HashSet::new();
+    let mut names = Vec::new();
+    if let Some(menus) = &original.applied_menus {
+        for menu in menus.first.iter().chain(&menus.second) {
+            if !data.has_menu(&menu.id) && reported.insert(&menu.id) {
+                names.push(menu.name.clone());
+            }
+        }
+    }
+    names
 }
 
 /// The rest, such as the menus and the number of images, comes from the original batch.

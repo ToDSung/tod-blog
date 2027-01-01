@@ -5,7 +5,9 @@ use std::path::Path;
 
 use super::LocalTime;
 use super::json_folder::{JsonFolder, UnreadableFile, new_id};
-use crate::batch::{AppliedMenus, Batch, BatchSettings, BatchStatus, ImageRecord, PendingWork};
+use crate::batch::{
+    AppliedMenus, Batch, BatchSettings, BatchStatus, ImageRecord, PendingWork, Prompt, PromptOrigin,
+};
 
 const FILE_VERSION: u32 = 1;
 
@@ -33,10 +35,14 @@ impl fmt::Display for BatchError {
 
 impl std::error::Error for BatchError {}
 
-/// The store adds the id, the time and the default name.
+/// The store adds the id and the time.
 pub struct NewBatch {
+    /// `None` takes the default name, which is the time.
+    pub name: Option<String>,
     pub settings: BatchSettings,
     pub status: BatchStatus,
+    pub prompts: Vec<Prompt>,
+    pub prompt_origins: BTreeMap<String, PromptOrigin>,
     pub applied_menus: Option<AppliedMenus>,
     pub redrawn_record: Option<ImageRecord>,
 }
@@ -44,8 +50,11 @@ pub struct NewBatch {
 impl NewBatch {
     pub fn draft(settings: BatchSettings) -> Self {
         Self {
+            name: None,
             settings,
             status: BatchStatus::Draft,
+            prompts: Vec::new(),
+            prompt_origins: BTreeMap::new(),
             applied_menus: None,
             redrawn_record: None,
         }
@@ -95,15 +104,17 @@ impl BatchStore {
         let (now, millisecond) = LocalTime::now_with_millisecond();
         let batch = Batch {
             id: new_id(),
-            name: format!(
-                "{}/{} {:02}:{:02}",
-                now.date.month, now.date.day, now.hour, now.minute
-            ),
+            name: new.name.unwrap_or_else(|| {
+                format!(
+                    "{}/{} {:02}:{:02}",
+                    now.date.month, now.date.day, now.hour, now.minute
+                )
+            }),
             created_at: now.to_string_with(millisecond),
             status: new.status,
             settings: new.settings,
-            prompts: Vec::new(),
-            prompt_origins: BTreeMap::new(),
+            prompts: new.prompts,
+            prompt_origins: new.prompt_origins,
             applied_menus: new.applied_menus,
             redrawn_record: new.redrawn_record,
         };

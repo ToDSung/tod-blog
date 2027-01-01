@@ -414,10 +414,10 @@ fn redraw_keeps_the_record_and_the_menus() {
     };
 
     let new = NewBatch {
-        settings: original.settings,
         status: queued.clone(),
         applied_menus: original.applied_menus.clone(),
         redrawn_record: Some(record.clone()),
+        ..NewBatch::draft(original.settings)
     };
     store.create(new).unwrap();
 

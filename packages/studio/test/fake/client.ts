@@ -174,6 +174,16 @@ export const createFakeClient = ({
       snapshot.menus.some(({ id }) => id === menuId)
     );
 
+  const deletedMenuNames = ({ appliedMenus }: Batch) => {
+    const { first = [], second = [] } = appliedMenus ?? {};
+    const names = new Map(
+      [...first, ...second]
+        .filter(({ id }) => !snapshot.menus.some(menu => menu.id === id))
+        .map(({ id, name }) => [id, name])
+    );
+    return [...names.values()];
+  };
+
   const addBatch = (changes: Partial<Batch> = {}) => {
     const createdAt = new Date().toISOString();
     const batch: Batch = {
@@ -497,6 +507,19 @@ export const createFakeClient = ({
     },
 
     createBatch: async () => addBatch(),
+    duplicateBatch: async batchId => {
+      const original = findBatch(batchId);
+      const { name, prompts, settings } = original;
+      const keepsPrompts =
+        settings.promptMode === 'generate' && prompts.length > 0;
+      const copyId = addBatch({
+        name: `${name} 複本`,
+        prompts: keepsPrompts ? prompts : [],
+        settings: withoutDeletedMenus(settings),
+        status: { kind: keepsPrompts ? 'review' : 'draft' },
+      });
+      return { batchId: copyId, deletedMenuNames: deletedMenuNames(original) };
+    },
     renameBatch: async (batchId, name) => {
       findBatch(batchId);
       changeBatch(batchId, { name });
@@ -760,13 +783,7 @@ export const createFakeClient = ({
           settingsOfRecord(record, batch.settings, modelSets)
         ),
       });
-      const { first = [], second = [] } = batch.appliedMenus ?? {};
-      const deletedNames = new Map(
-        [...first, ...second]
-          .filter(({ id }) => !snapshot.menus.some(menu => menu.id === id))
-          .map(({ id, name }) => [id, name])
-      );
-      return { batchId, deletedMenuNames: [...deletedNames.values()] };
+      return { batchId, deletedMenuNames: deletedMenuNames(batch) };
     },
   };
 };

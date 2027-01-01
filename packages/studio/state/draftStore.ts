@@ -165,6 +165,11 @@ export const createDraftStore = (
       clearError(batchId);
       autosave.change(batchId, edits);
     },
+    /** Saves the edits first, and rejects without a copy when that fails. */
+    duplicate: async (batchId: string) => {
+      await autosave.flush(batchId);
+      return client.duplicateBatch(batchId);
+    },
     regenerate: (batchId: string, promptId: string) =>
       saveThenSend(batchId, 'prompts', refuseInvalidText, () =>
         client.regeneratePrompt(batchId, promptId)

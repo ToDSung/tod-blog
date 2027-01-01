@@ -10,6 +10,13 @@ import type {
   Work,
 } from '@/api/types';
 
+/** A new batch with the settings of an earlier one. */
+export interface RestoredBatch {
+  batchId: string;
+  /** The menus of the earlier batch that no longer exist. */
+  deletedMenuNames: string[];
+}
+
 /**
  * Operations reject with an `Error` whose message can be shown to the user.
  * Every write resolves only after the snapshot shows its result. For an engine,
@@ -31,6 +38,7 @@ export interface StudioClient {
   /** Resolves with the id of the new batch. */
   createBatch: () => Promise<string>;
   deleteBatch: (batchId: string) => Promise<void>;
+  duplicateBatch: (batchId: string) => Promise<RestoredBatch>;
   regeneratePrompt: (batchId: string, promptId: string) => Promise<void>;
   renameBatch: (batchId: string, name: string) => Promise<void>;
   resumeBatch: (batchId: string) => Promise<void>;
@@ -61,7 +69,5 @@ export interface StudioClient {
   imageUrl: (imageId: string) => string;
   /** Resolves with the id of the new batch. */
   redrawImage: (imageId: string) => Promise<string>;
-  restoreSettings: (
-    imageId: string
-  ) => Promise<{ batchId: string; deletedMenuNames: string[] }>;
+  restoreSettings: (imageId: string) => Promise<RestoredBatch>;
 }

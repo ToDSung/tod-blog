@@ -179,6 +179,7 @@ export const createHttpClient = (): StudioClient => {
       write('POST', `${batchPath(batchId)}/continue`),
     createBatch: () => create('/batches'),
     deleteBatch: batchId => write('DELETE', batchPath(batchId)),
+    duplicateBatch: batchId => write('POST', `${batchPath(batchId)}/duplicate`),
     regeneratePrompt: (batchId, promptId) =>
       write(
         'POST',

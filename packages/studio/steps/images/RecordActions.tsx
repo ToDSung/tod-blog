@@ -8,6 +8,7 @@ import { useId, useState } from 'react';
 import type { MouseEvent } from 'react';
 
 import ConfirmDialog from '@/components/ConfirmDialog';
+import { reportDeletedMenus } from '@/lib/feedback';
 import { useSnapshot, useStudio } from '@/state/StudioProvider';
 import { usePendingOperation } from '@/state/usePendingOperation';
 import { batchHref } from '@/state/useSelectedBatch';
@@ -17,16 +18,6 @@ const DOUBLE_CLICK_MS = 500;
 
 const reportLeaving = () => {
   toast.info('離開圖片時還沒處理完。成功的話，新批次會出現在批次清單。');
-};
-
-const reportDeletedMenus = (batchName: string, menuNames: string[]) => {
-  if (menuNames.length === 0) return;
-  const names = menuNames.map(name => `「${name}」`).join('');
-  toast.warning(`從「${batchName}」載回的設定少了已刪除的選單：${names}`, {
-    action: { label: '知道了', onClick: () => {} },
-    description: '生圖時不會套用這些選單的 LoRA。',
-    duration: Infinity,
-  });
 };
 
 export interface RecordActionsProps {
@@ -95,7 +86,10 @@ const RecordActions = ({
           setTimeout(resolve, DOUBLE_CLICK_MS);
         });
         const restored = await client.restoreSettings(imageId);
-        reportDeletedMenus(batchName, restored.deletedMenuNames);
+        reportDeletedMenus(
+          `從「${batchName}」載回的設定`,
+          restored.deletedMenuNames
+        );
         await doubleClickOver;
         return restored.batchId;
       },
