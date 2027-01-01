@@ -14,6 +14,7 @@ mod supervisor;
 
 pub use activity::follow_activity;
 pub use api_key::ApiKey;
+pub(crate) use comfyui::output_dir as comfyui_output_dir;
 pub use health::{HealthCheck, HttpHealthCheck};
 pub use manager::{Connection, EngineManager};
 pub use supervisor::Dependencies;

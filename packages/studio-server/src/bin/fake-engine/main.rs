@@ -1,8 +1,14 @@
 //! Stands in for basalt and ComfyUI in tests.
 
+mod basalt;
+mod comfyui;
+mod control;
+mod listener;
+
 use std::error::Error;
 use std::net::Ipv4Addr;
 use std::os::windows::process::CommandExt;
+use std::path::PathBuf;
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
@@ -14,6 +20,9 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
 use clap::Parser;
+use comfyui::ComfyUi;
+use control::Control;
+use listener::WebSocketSplitter;
 use serde_json::json;
 use tokio::net::TcpListener;
 use win32job::Job;
@@ -68,6 +77,14 @@ struct Options {
     /// Print this environment variable to stderr
     #[arg(long)]
     print_variable: Option<String>,
+
+    /// The folder for the pictures; without it, no image job is accepted
+    #[arg(long)]
+    output_directory: Option<PathBuf>,
+
+    /// Time for one sampling step
+    #[arg(long, default_value_t = 20)]
+    step_ms: u64,
 
     /// The position of this process, set by the layer above
     #[arg(long, hide = true, default_value_t = 1)]
@@ -152,7 +169,17 @@ async fn main() -> Result<(), Box<dyn Error>> {
             get(async || UNLOADED.store(true, Ordering::Relaxed)),
         )
         .with_state(health);
-    axum::serve(listener, router).await?;
+    let control = Control::default();
+    let comfyui = ComfyUi::start(
+        control.clone(),
+        options.output_directory,
+        Duration::from_millis(options.step_ms),
+    );
+    let router = router
+        .merge(basalt::routes(control.clone()))
+        .merge(comfyui.clone().routes());
+    let router = control.record_requests(router);
+    axum::serve(WebSocketSplitter::new(listener, comfyui), router).await?;
     Ok(())
 }
 

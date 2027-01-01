@@ -7,7 +7,10 @@ default-run = "studio-server"
 
 [dependencies]
 axum = "0.8.9"
+base64 = "0.23.1"
 clap = { version = "4.6.10", features = ["derive"] }
+# The WebSocket of tokio-tungstenite is a `Stream` and a `Sink`.
+futures-util = { version = "0.3.34", default-features = false, features = ["sink"] }
 nvml-wrapper = "0.13.0"
 rand = { version = "0.10.5", features = ["chacha"] }
 # The engines are plain HTTP on 127.0.0.1, so TLS and the system proxy stay off.
@@ -15,6 +18,8 @@ reqwest = { version = "0.13.6", default-features = false, features = ["json", "s
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = { version = "1.0.158", features = ["float_roundtrip"] }
 tokio = { version = "1.55.1", features = ["full"] }
+# Only for the WebSocket of ComfyUI on 127.0.0.1, so TLS stays off.
+tokio-tungstenite = { version = "0.30.0", default-features = false, features = ["connect"] }
 toml = "1.2.3"
 tower-http = { version = "0.7.1", features = ["fs"] }
 tracing = "0.1.45"

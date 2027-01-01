@@ -15,6 +15,10 @@ lora_exclude_dirs = ['X:\path\to\loras\excluded-folder']
 wildcard_dirs = ['X:\path\to\wildcards']
 prompt_file_dirs = ['X:\path\to\prompt-files']
 
+# The names that the UI offers, as ComfyUI writes them.
+samplers = ['euler', 'euler_ancestral', 'heun', 'dpmpp_2m', 'res_multistep']
+schedulers = ['simple', 'normal', 'beta', 'sgm_uniform']
+
 # Optional. Without this table, the server refuses to start basalt.
 [basalt]
 program = 'X:\path\to\basalt-release\bin\basalt.exe'
@@ -38,3 +42,40 @@ warning_commit_mib = 2048
 # The engine is stopped below these.
 critical_ram_mib = 768
 critical_commit_mib = 1024
+
+# One table for each model set, in the order of the UI. The file names are as ComfyUI lists them,
+# relative to its model folders. Batches refer to the id, so do not change it later.
+# Both stages of a batch can use different sets only when text_encoder and vae are the same.
+[[model_sets]]
+id = 'z-image'
+name = 'Z-Image'
+diffusion_model = 'z-image-model.safetensors'
+text_encoder = 'z-image-text-encoder.safetensors'
+vae = 'z-image-vae.safetensors'
+
+[model_sets.defaults]
+# From 256 to 2048, in multiples of 16.
+width = 768
+height = 960
+# From 1 to 100.
+steps = 5
+# From 0 to 100.
+cfg = 1
+# These must be in the lists above.
+sampler = 'euler'
+scheduler = 'simple'
+
+[[model_sets]]
+id = 'z-image-other'
+name = 'Another Z-Image model'
+diffusion_model = 'another-z-image-model.safetensors'
+text_encoder = 'z-image-text-encoder.safetensors'
+vae = 'z-image-vae.safetensors'
+
+[model_sets.defaults]
+width = 768
+height = 960
+steps = 5
+cfg = 1
+sampler = 'euler'
+scheduler = 'simple'

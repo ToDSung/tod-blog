@@ -1,9 +1,12 @@
+use std::collections::HashSet;
 use std::fmt;
 use std::fs;
 use std::io;
 use std::path::{self, Path, PathBuf};
 
 use serde::Deserialize;
+
+use crate::batch::limits;
 
 /// The paths are always absolute after `load`.
 #[derive(Debug, Clone, Deserialize)]
@@ -25,6 +28,45 @@ pub struct Config {
     pub thresholds: Thresholds,
     pub basalt: Option<BasaltConfig>,
     pub comfyui: Option<ComfyuiConfig>,
+    /// The names that the user can choose.
+    #[serde(default)]
+    pub samplers: Vec<String>,
+    #[serde(default)]
+    pub schedulers: Vec<String>,
+    #[serde(default)]
+    pub model_sets: Vec<ModelSet>,
+}
+
+/// The file names are as ComfyUI lists them.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ModelSet {
+    /// Batches and image records refer to it.
+    pub id: String,
+    pub name: String,
+    pub diffusion_model: String,
+    pub text_encoder: String,
+    pub vae: String,
+    pub defaults: ModelSetDefaults,
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ModelSetDefaults {
+    pub width: u32,
+    pub height: u32,
+    pub steps: u32,
+    pub cfg: f64,
+    pub sampler: String,
+    pub scheduler: String,
+}
+
+impl ModelSet {
+    /// Whether the two stages of a batch can use these sets, because they share the latent and
+    /// the encoded prompts.
+    pub fn can_combine_with(&self, other: &ModelSet) -> bool {
+        self.text_encoder == other.text_encoder && self.vae == other.vae
+    }
 }
 
 /// The paths are always absolute after `load`.
@@ -101,6 +143,20 @@ pub enum ConfigError {
         config_path: PathBuf,
         data_dir: PathBuf,
     },
+    UnnamedModelSet {
+        config_path: PathBuf,
+        /// From 1.
+        position: usize,
+    },
+    DuplicateModelSet {
+        config_path: PathBuf,
+        id: String,
+    },
+    InvalidModelSetDefault {
+        config_path: PathBuf,
+        id: String,
+        problem: String,
+    },
 }
 
 impl fmt::Display for ConfigError {
@@ -137,6 +193,28 @@ impl fmt::Display for ConfigError {
                 "data_dir in {} is {}, which contains the config file; choose a separate folder",
                 config_path.display(),
                 data_dir.display()
+            ),
+            ConfigError::UnnamedModelSet {
+                config_path,
+                position,
+            } => write!(
+                f,
+                "the id or the name of entry {position} of model_sets in {} is empty",
+                config_path.display()
+            ),
+            ConfigError::DuplicateModelSet { config_path, id } => write!(
+                f,
+                "model_sets in {} uses the id '{id}' more than once; give each set its own id",
+                config_path.display()
+            ),
+            ConfigError::InvalidModelSetDefault {
+                config_path,
+                id,
+                problem,
+            } => write!(
+                f,
+                "the defaults of the model set '{id}' in {} are invalid: {problem}",
+                config_path.display()
             ),
         }
     }
@@ -181,6 +259,7 @@ pub fn load(config_path: &Path) -> Result<Config, ConfigError> {
         }
     }
     check_exclude_dirs(&config, config_path)?;
+    check_model_sets(&config, config_path)?;
     if contains_config_file(&config.data_dir, config_path) {
         return Err(ConfigError::DataDirHoldsConfig {
             config_path: config_path.to_path_buf(),
@@ -216,6 +295,75 @@ fn check_exclude_dirs(config: &Config, config_path: &Path) -> Result<(), ConfigE
     Ok(())
 }
 
+fn check_model_sets(config: &Config, config_path: &Path) -> Result<(), ConfigError> {
+    let mut ids = HashSet::new();
+    for (index, set) in config.model_sets.iter().enumerate() {
+        if set.id.trim().is_empty() || set.name.trim().is_empty() {
+            return Err(ConfigError::UnnamedModelSet {
+                config_path: config_path.to_path_buf(),
+                position: index + 1,
+            });
+        }
+        if !ids.insert(&set.id) {
+            return Err(ConfigError::DuplicateModelSet {
+                config_path: config_path.to_path_buf(),
+                id: set.id.clone(),
+            });
+        }
+        if let Some(problem) = problem_of_defaults(&set.defaults, config) {
+            return Err(ConfigError::InvalidModelSetDefault {
+                config_path: config_path.to_path_buf(),
+                id: set.id.clone(),
+                problem,
+            });
+        }
+    }
+    Ok(())
+}
+
+fn problem_of_defaults(defaults: &ModelSetDefaults, config: &Config) -> Option<String> {
+    for (key, side) in [("width", defaults.width), ("height", defaults.height)] {
+        if !limits::is_valid_side(side) {
+            return Some(format!(
+                "{key} is {side}, but must be from {} to {} and a multiple of {}",
+                limits::SIDE.start(),
+                limits::SIDE.end(),
+                limits::SIDE_MULTIPLE
+            ));
+        }
+    }
+    if !limits::STEPS.contains(&defaults.steps) {
+        return Some(format!(
+            "steps is {}, but must be from {} to {}",
+            defaults.steps,
+            limits::STEPS.start(),
+            limits::STEPS.end()
+        ));
+    }
+    if !limits::CFG.contains(&defaults.cfg) {
+        return Some(format!(
+            "cfg is {}, but must be from {} to {}",
+            defaults.cfg,
+            limits::CFG.start(),
+            limits::CFG.end()
+        ));
+    }
+    for (key, name, list_key, list) in [
+        ("sampler", &defaults.sampler, "samplers", &config.samplers),
+        (
+            "scheduler",
+            &defaults.scheduler,
+            "schedulers",
+            &config.schedulers,
+        ),
+    ] {
+        if !list.contains(name) {
+            return Some(format!("{key} is '{name}', which is not in {list_key}"));
+        }
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -227,6 +375,116 @@ mod tests {
         assert_eq!(config.port, 4600);
         assert_eq!(config.lora_exclude_dirs.len(), 1);
         assert_eq!(config.thresholds, Thresholds::default());
+        check_model_sets(&config, Path::new("studio.example.toml")).unwrap();
+        let z_image = ModelSetDefaults {
+            width: 768,
+            height: 960,
+            steps: 5,
+            cfg: 1.0,
+            sampler: "euler".into(),
+            scheduler: "simple".into(),
+        };
+        assert!(config.model_sets.iter().all(|set| set.defaults == z_image));
+        let [first, second] = &config.model_sets[..] else {
+            panic!("{:?}", config.model_sets);
+        };
+        assert!(first.can_combine_with(second));
+    }
+
+    /// Two model sets whose defaults are at the limits, in a file that `load` accepts.
+    fn model_sets_text(folder: &Path) -> String {
+        format!(
+            "lora_exclude_dirs = ['{}']\n\
+             samplers = ['euler', 'heun']\nschedulers = ['simple']\n\
+             [[model_sets]]\nid = 'one'\nname = 'One'\n\
+             diffusion_model = 'one.safetensors'\ntext_encoder = 'text'\nvae = 'vae'\n\
+             defaults = {{ width = 256, height = 2048, steps = 1, cfg = 0, \
+             sampler = 'heun', scheduler = 'simple' }}\n\
+             [[model_sets]]\nid = 'two'\nname = 'Two'\n\
+             diffusion_model = 'two.safetensors'\ntext_encoder = 'text'\nvae = 'vae'\n\
+             defaults = {{ width = 784, height = 1024, steps = 100, cfg = 100, \
+             sampler = 'euler', scheduler = 'simple' }}",
+            folder.display()
+        )
+    }
+
+    #[test]
+    fn model_sets_are_loaded_in_order() {
+        let folder = tempfile::tempdir().unwrap();
+        let config_path = folder.path().join("studio.toml");
+        fs::write(&config_path, model_sets_text(folder.path())).unwrap();
+
+        let config = load(&config_path).unwrap();
+
+        assert_eq!(config.samplers, ["euler", "heun"]);
+        assert_eq!(config.schedulers, ["simple"]);
+        let ids: Vec<&str> = config
+            .model_sets
+            .iter()
+            .map(|set| set.id.as_str())
+            .collect();
+        assert_eq!(ids, ["one", "two"]);
+        assert_eq!(config.model_sets[0].diffusion_model, "one.safetensors");
+        assert_eq!(config.model_sets[0].defaults.height, 2048);
+    }
+
+    #[test]
+    fn invalid_model_set_is_refused_with_its_id_and_the_problem() {
+        let folder = tempfile::tempdir().unwrap();
+        let config_path = folder.path().join("studio.toml");
+        let text = model_sets_text(folder.path());
+        let cases = [
+            ("id = 'two'", "id = 'one'", "'one'", "more than once"),
+            ("id = 'two'", "id = ''", "entry 2", "is empty"),
+            ("name = 'One'", "name = ' '", "entry 1", "is empty"),
+            ("width = 784", "width = 240", "'two'", "width is 240"),
+            ("width = 784", "width = 776", "'two'", "multiple of 16"),
+            ("height = 1024", "height = 2064", "'two'", "height is 2064"),
+            ("steps = 1,", "steps = 0,", "'one'", "steps is 0"),
+            ("steps = 100", "steps = 101", "'two'", "steps is 101"),
+            ("cfg = 100", "cfg = 100.5", "'two'", "cfg is 100.5"),
+            ("cfg = 0", "cfg = -0.1", "'one'", "cfg is -0.1"),
+            ("cfg = 0", "cfg = nan", "'one'", "cfg is NaN"),
+            ("sampler = 'heun'", "sampler = 'ddim'", "'one'", "samplers"),
+            (
+                "sampler = 'euler', scheduler = 'simple'",
+                "sampler = 'euler', scheduler = 'beta'",
+                "'two'",
+                "schedulers",
+            ),
+        ];
+
+        for (valid, invalid, set, problem) in cases {
+            assert_eq!(text.matches(valid).count(), 1, "{valid}");
+            fs::write(&config_path, text.replace(valid, invalid)).unwrap();
+            let message = load(&config_path).unwrap_err().to_string();
+            let path = config_path.display().to_string();
+            for part in [set, problem, &path] {
+                assert!(message.contains(part), "{invalid}: {message}");
+            }
+        }
+    }
+
+    #[test]
+    fn sets_combine_when_text_encoder_and_vae_are_the_same() {
+        let folder = tempfile::tempdir().unwrap();
+        let config: Config = toml::from_str(&model_sets_text(folder.path())).unwrap();
+        let [one, two] = &config.model_sets[..] else {
+            panic!("{:?}", config.model_sets);
+        };
+        let other_encoder = ModelSet {
+            text_encoder: "other".into(),
+            ..two.clone()
+        };
+        let other_vae = ModelSet {
+            vae: "other".into(),
+            ..two.clone()
+        };
+
+        assert!(one.can_combine_with(two));
+        assert!(one.can_combine_with(one));
+        assert!(!one.can_combine_with(&other_encoder));
+        assert!(!one.can_combine_with(&other_vae));
     }
 
     #[test]
