@@ -1,10 +1,23 @@
 pub mod atomic_file;
+mod batches;
+mod images;
 mod json_folder;
 mod local_time;
+mod prompt_files;
+mod prompt_templates;
+mod references;
 mod resource_log;
 
+pub use batches::{BatchError, BatchStore, NewBatch};
+pub use images::{ImageError, ImageFile, ImageStore, StoredImage};
+pub use json_folder::UnreadableFile;
 pub(crate) use json_folder::new_id;
 pub use local_time::{Date, LocalTime};
+pub use prompt_files::{PromptFile, PromptFileError, PromptFiles};
+pub use prompt_templates::{
+    PromptKind, PromptTemplate, PromptTemplateContent, PromptTemplateError, PromptTemplateStore,
+};
+pub use references::{PictureFormat, ReferenceError, ReferenceFile, ReferenceStore};
 pub use resource_log::ResourceLog;
 
 use std::fs::{self, File};

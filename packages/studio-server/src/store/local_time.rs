@@ -68,6 +68,11 @@ pub struct LocalTime {
 
 impl LocalTime {
     pub fn now() -> Self {
+        Self::now_with_millisecond().0
+    }
+
+    /// The millisecond is from 0 to 999.
+    pub(super) fn now_with_millisecond() -> (Self, u16) {
         let mut utc = SYSTEMTIME::default();
         let mut local = SYSTEMTIME::default();
         // SAFETY: both pointers are valid for the duration of the calls.
@@ -78,34 +83,42 @@ impl LocalTime {
 
         // Rounding hides the moment that passes between the two calls.
         let offset_seconds = seconds(&local) - seconds(&utc);
-        Self {
+        let time = Self {
             date: date(&local),
             hour: local.wHour,
             minute: local.wMinute,
             second: local.wSecond,
             utc_offset_minutes: (offset_seconds + 30).div_euclid(60),
-        }
+        };
+        (time, local.wMilliseconds)
     }
-}
 
-impl fmt::Display for LocalTime {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    /// For example `2026-01-31T09:05:00.042+08:00`.
+    pub(super) fn to_string_with(self, millisecond: u16) -> String {
+        format!("{}.{millisecond:03}{}", self.date_and_time(), self.offset())
+    }
+
+    fn date_and_time(self) -> String {
+        format!(
+            "{}T{:02}:{:02}:{:02}",
+            self.date, self.hour, self.minute, self.second
+        )
+    }
+
+    fn offset(self) -> String {
         let sign = if self.utc_offset_minutes < 0 {
             '-'
         } else {
             '+'
         };
         let offset = self.utc_offset_minutes.abs();
-        write!(
-            f,
-            "{}T{:02}:{:02}:{:02}{sign}{:02}:{:02}",
-            self.date,
-            self.hour,
-            self.minute,
-            self.second,
-            offset / 60,
-            offset % 60
-        )
+        format!("{sign}{:02}:{:02}", offset / 60, offset % 60)
+    }
+}
+
+impl fmt::Display for LocalTime {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}{}", self.date_and_time(), self.offset())
     }
 }
 
@@ -171,6 +184,7 @@ mod tests {
             utc_offset_minutes: 480,
         };
         assert_eq!(time.to_string(), "2026-01-31T09:05:00+08:00");
+        assert_eq!(time.to_string_with(42), "2026-01-31T09:05:00.042+08:00");
 
         time.utc_offset_minutes = -210;
         assert_eq!(time.to_string(), "2026-01-31T09:05:00-03:30");

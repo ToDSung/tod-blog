@@ -1,0 +1,171 @@
+use std::collections::BTreeMap;
+use std::fmt;
+use std::io;
+use std::path::Path;
+
+use super::LocalTime;
+use super::json_folder::{JsonFolder, UnreadableFile, new_id};
+use crate::batch::{AppliedMenus, Batch, BatchSettings, BatchStatus, ImageRecord};
+
+const FILE_VERSION: u32 = 1;
+
+/// The UI shows these texts, so the cause and the full path of a failure go only to the log.
+#[derive(Debug, PartialEq)]
+pub enum BatchError {
+    NotFound,
+    NotSaved { name: String },
+    NotDeleted { name: String },
+}
+
+impl fmt::Display for BatchError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            BatchError::NotFound => write!(f, "找不到這個批次。"),
+            BatchError::NotSaved { name } => {
+                write!(f, "無法儲存批次「{name}」，原因寫在 server 的紀錄。")
+            }
+            BatchError::NotDeleted { name } => {
+                write!(f, "無法刪除批次「{name}」，原因寫在 server 的紀錄。")
+            }
+        }
+    }
+}
+
+impl std::error::Error for BatchError {}
+
+/// The store adds the id, the time and the default name.
+pub struct NewBatch {
+    pub settings: BatchSettings,
+    pub status: BatchStatus,
+    pub applied_menus: Option<AppliedMenus>,
+    pub redrawn_record: Option<ImageRecord>,
+}
+
+impl NewBatch {
+    pub fn draft(settings: BatchSettings) -> Self {
+        Self {
+            settings,
+            status: BatchStatus::Draft,
+            applied_menus: None,
+            redrawn_record: None,
+        }
+    }
+}
+
+/// The batches in `<data_dir>/batches/`, one file each.
+pub struct BatchStore {
+    folder: JsonFolder,
+    batches: Vec<Batch>,
+    unreadable: Vec<UnreadableFile>,
+}
+
+impl BatchStore {
+    /// Fails only when the folder itself is unusable.
+    pub fn open(data_dir: &Path) -> io::Result<Self> {
+        let (folder, loaded) = JsonFolder::open::<Batch>(data_dir, "batches", FILE_VERSION)?;
+        let mut batches: Vec<Batch> = loaded
+            .items
+            .into_iter()
+            .map(|(id, batch)| Batch { id, ..batch })
+            .collect();
+        batches.sort_by(|a, b| (&b.created_at, &b.id).cmp(&(&a.created_at, &a.id)));
+        Ok(Self {
+            folder,
+            batches,
+            unreadable: loaded.unreadable,
+        })
+    }
+
+    /// Newest first.
+    pub fn batches(&self) -> &[Batch] {
+        &self.batches
+    }
+
+    pub fn unreadable_files(&self) -> &[UnreadableFile] {
+        &self.unreadable
+    }
+
+    pub fn get(&self, id: &str) -> Result<&Batch, BatchError> {
+        self.position(id).map(|position| &self.batches[position])
+    }
+
+    /// Returns the id of the new batch.
+    pub fn create(&mut self, new: NewBatch) -> Result<String, BatchError> {
+        // The milliseconds keep the order of batches that are created in the same second.
+        let (now, millisecond) = LocalTime::now_with_millisecond();
+        let batch = Batch {
+            id: new_id(),
+            name: format!(
+                "{}/{} {:02}:{:02}",
+                now.date.month, now.date.day, now.hour, now.minute
+            ),
+            created_at: now.to_string_with(millisecond),
+            status: new.status,
+            settings: new.settings,
+            prompts: Vec::new(),
+            prompt_origins: BTreeMap::new(),
+            applied_menus: new.applied_menus,
+            redrawn_record: new.redrawn_record,
+        };
+        let id = batch.id.clone();
+        self.write(&batch)?;
+        self.batches.insert(0, batch);
+        Ok(id)
+    }
+
+    /// Replaces the batch that has the same id. Does not check whether its status allows a change.
+    pub fn save(&mut self, batch: Batch) -> Result<(), BatchError> {
+        let position = self.position(&batch.id)?;
+        self.write(&batch)?;
+        self.batches[position] = batch;
+        Ok(())
+    }
+
+    /// Leaves the images alone.
+    pub fn delete(&mut self, id: &str) -> Result<(), BatchError> {
+        let position = self.position(id)?;
+        self.folder.delete(id).map_err(|error| {
+            tracing::error!("{error}");
+            BatchError::NotDeleted {
+                name: self.batches[position].name.clone(),
+            }
+        })?;
+        self.batches.remove(position);
+        Ok(())
+    }
+
+    /// Call this once at the start, when no engine works on a batch any more.
+    pub fn interrupt_after_restart(&mut self) {
+        for position in 0..self.batches.len() {
+            let batch = &mut self.batches[position];
+            if matches!(batch.status, BatchStatus::Interrupted { .. }) {
+                continue;
+            }
+            let Some(pending) = batch.status.pending_work() else {
+                continue;
+            };
+            batch.status = BatchStatus::Interrupted {
+                reason: "server 重新啟動".to_string(),
+                pending,
+            };
+            // `write` logs the failure. The next start then interrupts the batch again.
+            let _ = self.write(&self.batches[position]);
+        }
+    }
+
+    fn position(&self, id: &str) -> Result<usize, BatchError> {
+        self.batches
+            .iter()
+            .position(|batch| batch.id == id)
+            .ok_or(BatchError::NotFound)
+    }
+
+    fn write(&self, batch: &Batch) -> Result<(), BatchError> {
+        self.folder.write(&batch.id, batch).map_err(|error| {
+            tracing::error!("{error}");
+            BatchError::NotSaved {
+                name: batch.name.clone(),
+            }
+        })
+    }
+}

@@ -55,6 +55,21 @@ mod tests {
     }
 
     #[test]
+    fn replacement_never_writes_into_the_old_file() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("note.json");
+        write(&path, b"old").unwrap();
+        // Another name of the same file shows every write into it.
+        let old_file = folder.path().join("old.json");
+        fs::hard_link(&path, &old_file).unwrap();
+
+        write(&path, b"new").unwrap();
+
+        assert_eq!(fs::read(&old_file).unwrap(), b"old");
+        assert_eq!(fs::read(&path).unwrap(), b"new");
+    }
+
+    #[test]
     fn interruption_before_the_rename_keeps_the_old_file() {
         let folder = tempfile::tempdir().unwrap();
         let path = folder.path().join("note.json");
