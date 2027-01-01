@@ -1,13 +1,40 @@
 use std::net::Ipv4Addr;
 
 use studio_server::api;
+use studio_server::engine::{
+    Dependencies, EngineManager, HttpHealthCheck, JobProcessStarter, Ports, Resources,
+};
+use studio_server::monitor::{GpuSample, MemorySample};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
+use tokio::sync::mpsc;
+
+/// The checks before a start refuse every engine.
+struct NoResources;
+
+impl Resources for NoResources {
+    fn memory(&self) -> MemorySample {
+        Err("no values".to_string())
+    }
+
+    fn gpu(&self) -> GpuSample {
+        Err("no values".to_string())
+    }
+}
 
 async fn start_server() -> u16 {
+    let dependencies = Dependencies {
+        starter: Box::new(JobProcessStarter),
+        health_check: HttpHealthCheck::new().unwrap(),
+        resources: Box::new(NoResources),
+        memory_samples: mpsc::unbounded_channel().1,
+    };
+    let config = toml::from_str("").unwrap();
+    let manager = EngineManager::new(config, Ports::default(), dependencies);
+
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
     let port = listener.local_addr().unwrap().port();
-    tokio::spawn(async move { axum::serve(listener, api::router(port)).await });
+    tokio::spawn(async move { axum::serve(listener, api::router(port, manager)).await });
     port
 }
 
@@ -97,6 +124,28 @@ async fn ac_32_rejects_write_without_own_origin() {
             );
         }
     }
+}
+
+#[tokio::test]
+async fn ac_32_covers_the_engine_routes() {
+    let port = start_server().await;
+    let host = format!("Host: 127.0.0.1:{port}");
+    let origin = format!("Origin: http://127.0.0.1:{port}");
+    let foreign_origin = "Origin: http://example.com".to_string();
+
+    for path in ["start", "stop", "retry"] {
+        let request_line = format!("POST /api/engine/{path}");
+        for headers in [
+            vec![host.clone()],
+            vec![host.clone(), foreign_origin.clone()],
+        ] {
+            assert_eq!(status(port, &request_line, &headers).await, 403, "{path}");
+        }
+    }
+    assert_eq!(
+        status(port, "POST /api/engine/stop", &[host, origin]).await,
+        200
+    );
 }
 
 #[tokio::test]

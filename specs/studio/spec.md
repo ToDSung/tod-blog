@@ -24,10 +24,10 @@ server 使用 Rust，另一個目的是讓 owner 學習這個語言，所以程�
 | D2 | server 放在 `packages/studio-server`，用 Rust 撰寫，編譯成一個執行檔 | server 的工作是管理行程、讀取系統資源與轉送請求，範圍小，適合學習 Rust |
 | D3 | server 以一個 enum 表示引擎狀態，任何時刻只有一個值 | 型別無法表示「server 同時啟動了兩個引擎」。Studio 以外啟動的引擎由 FR-1.4 的啟動前檢查處理 |
 | D4 | 切換引擎時結束整個行程樹，不使用 basalt 的 `/pause` 或 ComfyUI 的 `/free` | 行程結束後，作業系統會收回它的 RAM 與 VRAM。只卸載模型時，行程仍會占用一部分記憶體 |
-| D5 | 每個引擎以暫停狀態建立，加入一個 Windows Job Object 後才開始執行。Job 設定關閉 handle 時結束所有行程 | `basalt serve` 會把 Python server 當子行程執行，只結束父行程會留下子行程。先執行再加入 Job，會漏掉加入前產生的子行程。server 異常結束時，handle 關閉也會讓引擎跟著結束 |
+| D5 | 每個引擎直接在一個 Windows Job Object 裡建立。Job 設定關閉 handle 時結束所有行程。程式在 Python 的 venv 裡時，直接啟動它的基底直譯器。引擎就緒前，監聽它的 port 的行程必須在 Job 裡，否則視為啟動失敗 | `basalt serve` 會把 Python server 當子行程執行，只結束父行程會留下子行程。server 異常結束時，handle 關閉也會讓引擎跟著結束。venv 的 `python.exe` 只會再啟動基底直譯器，而 Microsoft Store 版的直譯器這樣啟動時不在 Job 裡，停止後會留下來，兩個引擎就可能同時執行 |
 | D6 | 生圖提示詞由 basalt 產生，不使用 ComfyUI 裡啟動 llama-server 的節點 | llama-server 會占用 GPU，而且與 basalt 同樣使用 port 8080。它由 ComfyUI 啟動，server 無法單獨控制它 |
 | D7 | 語言模型使用 Qwen4-35B-A3B 的 NVFP4 pack，basalt 使用 v0.7.3 | 這個組合已經實際執行過。模型與執行檔的路徑都寫在設定檔，換版本不必改程式 |
-| D8 | server 使用自己的 basalt 設定檔，只列出 Qwen4，並設定 `vision` 為 `dynamic`、`kv` 為 `int8`、`max-context` 為 32768 | 列出多個模型時，basalt 會先載入第一個再切換，多花一次載入時間。`vision` 預設是 `off`，參考圖會無法使用；`max-context` 預設是 8192，放不下長提示詞加上參考圖 |
+| D8 | server 使用自己的 basalt 設定檔，只列出 Qwen4，並設定 `vision` 為 `dynamic`、`kv` 為 `int8`、`max-context` 為 32768、`ram-reserve-mib` 為 3072 | 列出多個模型時，basalt 會先載入第一個再切換，多花一次載入時間。`vision` 預設是 `off`，參考圖會無法使用；`max-context` 預設是 8192，放不下長提示詞加上參考圖。`ram-reserve-mib` 預設是 2048，載入後可能因 RAM 不足而結束，見第 3 節 |
 | D9 | 工作以批次執行：先產生整批提示詞，再切換到 ComfyUI 畫完整批 | 每次切換都要重新載入模型，逐張切換時，等待時間會超過生圖時間 |
 | D10 | ComfyUI 以 `--disable-all-custom-nodes` 啟動，workflow 只使用內建節點 | 隨機 LoRA 與動態提示詞由 server 處理後，生圖流程不再需要 custom node，也不受 custom node 更新影響。已實際以這個參數啟動，只用內建節點畫出套用兩個 LoRA 的 Z-Image 圖片 |
 | D11 | 隨機 LoRA 與動態提示詞在 server 抽選，結果寫進每張圖的紀錄 | 重畫時直接使用紀錄裡的抽選結果，不必重現亂數，也不受選單後來的修改影響 |
@@ -54,7 +54,9 @@ server 使用 Rust，另一個目的是讓 owner 學習這個語言，所以程�
 
 Qwen4 放不進 VRAM 的部分會放在 RAM，仍放不下的部分從 SSD 讀取。載入前的可用 RAM 越少，從 SSD 讀取的比例越高。
 
-basalt 會把 RAM 用到只剩約 2 GiB，低於 2,048 MiB 時自行減少快取，低於 1,024 MiB，或連續 10 秒低於 2,048 MiB 時中止請求。Qwen4 剛載入完成時，可用 RAM 會短暫低於 2,048 MiB，所以 server 的警戒值必須更低，否則正常載入時就會觸發警戒。server 的危急值低於 basalt 的中止門檻，只在 basalt 自己的保護失效時才會用到。
+basalt 依 `ram-reserve-mib` 的保留量決定把多少模型放進 RAM。載入完成後，basalt 會短暫多用約 3 GiB；這時可用 RAM 低於 1,024 MiB，basalt 就會自行結束。保留量設為 3,072 MiB，讓這段時間有足夠的餘裕，代價是多一小部分模型從 SSD 讀取。不用 `resident-budget-gib` 設定固定上限，因為可用 RAM 放不下該上限時，basalt 會拒絕啟動。
+
+執行時，可用 RAM 低於保留量，basalt 就自行減少快取，新的請求最多等 30 秒。低於 1,024 MiB，或連續 10 秒低於保留量時，basalt 中止請求。Qwen4 剛載入完成時，可用 RAM 會短暫低於 2,048 MiB，所以 server 的警戒值必須更低，否則正常載入時就會觸發警戒。server 的危急值低於 basalt 的中止門檻，只在 basalt 自己的保護失效時才會用到。
 
 commit 的啟動門檻要大於 Qwen4 載入所需的量加上警戒值，否則引擎能夠啟動，但載入途中可能低於警戒值或危急值。GPU 的配置與 page-locked RAM 都計入 commit。可用 RAM 越多，basalt 放進 RAM 的部分越多，commit 的用量也可能越高。
 
@@ -67,6 +69,7 @@ Rust 套件的版本於 2026-12-31 查自 crates.io。
 | HTTP server | axum | 0.8.9 | 搭配 tower-http 0.7.1 提供靜態檔 |
 | 非同步執行 | tokio | 1.55.1 | 管理子行程與計時 |
 | HTTP client | reqwest | 0.13.6 | 呼叫 basalt 與 ComfyUI |
+| WebSocket client | tokio-tungstenite | 0.30.0 | 接收 ComfyUI 的取樣進度，只連本機，不啟用 TLS |
 | JSON | serde | 1.0.230 | 搭配 serde_json 1.0.158 |
 | 設定檔 | toml | 1.2.3 | 讀取 `studio.toml` |
 | 命令列參數 | clap | 4.6.10 | 使用 derive |
@@ -135,7 +138,7 @@ enum Engine {
 1. 狀態必須是 `Stopped`。切換引擎時，先完成停止的順序。
 2. 執行 FR-1.4 與 FR-1.5 的檢查。沒有通過時，狀態維持 `Stopped`，並回報原因。
 3. 狀態改為 `Starting`，建立行程。
-4. basalt 的 `/health` 回傳 `"loaded": true`，或 ComfyUI 的 `/system_stats` 回傳 200 後，狀態改為 `Running`。
+4. basalt 的 `/health` 回傳 `"loaded": true`，或 ComfyUI 的 `/system_stats` 回傳 200，而且監聽該 port 的行程在 Job 裡時，狀態改為 `Running`。有不在 Job 裡的行程監聽該 port 時，依停止的順序結束引擎，狀態改為 `Failed`，原因寫出該行程的名稱與 PID。server 不結束該行程，因為它可能是剛好占用 port 的其他程式。該行程結束前，server 拒絕啟動任何一個引擎，避免兩個引擎同時執行。
 5. 120 秒內沒有就緒，或行程提前結束時，依停止的順序結束行程，狀態改為 `Failed`。
 
 `Running` 期間，server 每 2 秒查詢同一個健康狀態端點，並監看行程是否結束。行程結束、連續 5 次查詢失敗，或 basalt 連續 5 次回報 `"loaded": false` 時，結束行程並把狀態改為 `Failed`。basalt 的推論行程結束後，它的 Python server 仍會執行，所以不能只監看行程。
@@ -218,11 +221,13 @@ LoRA 選單庫的左欄是全部選單，可以排序。右欄是選取的選單
 ```plaintext
 <data_dir>/
   prompts/       系統提示詞與使用者提示詞的範本
-  lora-menus/    LoRA 選單，一份選單一個檔案
+  lora-menus/    LoRA 選單，一份選單一個檔案，順序存在 order.json
   batches/       每個批次的設定與狀態
   images/        圖片，以及同名的 JSON 紀錄
   references/    參考圖
   logs/          資源紀錄與引擎輸出
+  engines/       server 每次啟動引擎時產生的設定檔
+  comfyui-output/ ComfyUI 的暫時輸出，完成後移到 images/
 ```
 
 git 以兩層規則忽略資料夾，實測 git 2.56.1：
@@ -243,7 +248,7 @@ git 以兩層規則忽略資料夾，實測 git 2.56.1：
 - FR-1.1：介面顯示目前的引擎與狀態，並提供啟動、停止與切換。
 - FR-1.2：使用者送出批次時，server 自動切換到需要的引擎。
 - FR-1.3：有批次占用引擎時，server 拒絕手動切換，並說明是哪一個批次。使用者可以先取消批次。
-- FR-1.4：啟動任何一個引擎前，都檢查 port 8080 與 8188。其中一個已被其他程式使用時，拒絕啟動並顯示該程式的名稱與 PID。
+- FR-1.4：啟動任何一個引擎前，都檢查 port 8080 與 8188，以及上次啟動時由其他行程監聽的引擎 port。其中一個已被其他程式使用時，拒絕啟動並顯示該程式的名稱與 PID。
 - FR-1.5：啟動前檢查可用 VRAM、RAM 與 commit。低於啟動門檻時，拒絕啟動並顯示目前數值與門檻。
 - FR-1.6：server 只結束自己啟動的行程，不結束其他程式。
 - FR-1.7：引擎的標準輸出寫入 `logs/`，介面可以查看最後 200 行。
@@ -269,7 +274,7 @@ git 以兩層規則忽略資料夾，實測 git 2.56.1：
 - FR-4.3：在「由 Qwen4 產生」模式，展開的對象是送給 Qwen4 的使用者提示詞，每產生一則提示詞展開一次。在「直接使用」模式，展開的對象是生圖提示詞，每張圖展開一次。
 - FR-4.4：seed 可以固定，也可以每次展開時隨機。固定時，整批每次展開的結果都相同。
 - FR-4.5：介面提供預覽，顯示 5 個展開結果，不啟動任何引擎。
-- FR-4.6：語法錯誤或找不到 wildcard 檔案時，server 拒絕批次並指出位置，不送出未展開的文字。
+- FR-4.6：語法錯誤或找不到 wildcard 檔案時，server 拒絕批次並指出位置，不送出未展開的文字。錯誤在 wildcard 檔案裡時，指出使用者文字裡的 `__name__`，並寫出檔名與行號。展開後可能超過 100,000 字時也拒絕，避免互相引用的檔案用盡記憶體。
 
 ### FR-5 LoRA 選單
 
@@ -288,7 +293,7 @@ git 以兩層規則忽略資料夾，實測 git 2.56.1：
   - 抽中項目的權重乘上倍率範圍內的隨機值，四捨五入到小數第 4 位。倍率可以是負數，上下限填反時自動對調。
 - FR-5.8：每張圖各抽選一次。seed 可以固定，也可以每張圖隨機。固定時，整批每張圖的抽選結果都相同。
 - FR-5.9：項目的檔案不存在時，介面標示出來。關閉的項目不列入候選；開啟的項目會讓 server 拒絕批次，並列出缺少的檔案。
-- FR-5.10：LoRA 路徑先解析成實際路徑，包含 junction 與符號連結，再比對資料夾。不在 `lora_dirs` 之內，或在 `lora_exclude_dirs` 之內時，不列入清單，請求也會被拒絕。
+- FR-5.10：LoRA 路徑先解析成實際路徑，包含 junction 與符號連結，再比對資料夾。不在 `lora_dirs` 之內，或在 `lora_exclude_dirs` 之內時，不列入清單，請求也會被拒絕。實際位置是網路路徑時也拒絕，因為同一個本機資料夾可以有另一個網路路徑，比對不出它在排除資料夾之內。ComfyUI 依名稱搜尋自己的資料夾，並使用第一個找到的檔案，所以 server 啟動 ComfyUI 時，把 `lora_dirs` 排在所有 LoRA 資料夾的最前面，避免它開啟沒有檢查過的同名檔案。
 - FR-5.11：server 每次把工作送到 ComfyUI 之前，都執行 FR-5.10 的檢查，包含重畫、載回設定與繼續中斷的批次。
 - FR-5.12：server 啟動時，`lora_exclude_dirs` 沒有設定，或列出的資料夾不存在，就拒絕啟動並說明原因。
 
@@ -297,7 +302,7 @@ git 以兩層規則忽略資料夾，實測 git 2.56.1：
 - FR-6.1：server 每秒讀取可用 RAM、可用 commit、可用 VRAM、GPU 使用率與 GPU 溫度，並顯示在介面。
 - FR-6.2：server 每 5 秒把數值寫入 `logs/` 並立即寫入磁碟，同時記錄引擎狀態與執行中的批次。紀錄保留 30 天。
 - FR-6.3：低於警戒值時，介面顯示警告，佇列不再送出下一張圖或下一則提示詞。數值回到警戒值以上並維持 10 秒後，自動繼續。暫停超過 60 秒時，介面提供「停止引擎」與「仍要繼續」。選擇「仍要繼續」後，這個批次不再因警戒值暫停，危急值仍然有效。
-- FR-6.4：引擎在 `Starting` 或 `Running` 時，可用 RAM 連續 5 次讀取都低於危急值，或可用 commit 有一次低於危急值，server 就結束引擎，狀態改為 `Failed`，並記下觸發的數值。commit 只看一次，因為解碼大圖時，它可能在兩秒內從遠高於警戒值降到接近 0。
+- FR-6.4：引擎在 `Starting` 或 `Running` 時，可用 RAM 連續 5 次讀取都低於危急值，或可用 commit 有一次低於危急值，server 就結束引擎，狀態改為 `Failed`，並記下觸發的數值。commit 只看一次，因為解碼大圖時，它可能在兩秒內從遠高於警戒值降到接近 0。連續 10 秒讀不到 RAM 與 commit 時，也結束引擎，因為這時無法判斷是否低於危急值。
 - FR-6.5：執行中的那張圖或那則提示詞因此中斷時，標記為失敗，批次改為中斷，其餘工作由使用者決定是否繼續。
 
 門檻的初始值如下，可以在設定檔修改。
@@ -313,7 +318,7 @@ VRAM 不設警戒值與危急值，因為兩個引擎都會主動用滿 VRAM，�
 ### FR-7 生圖
 
 - FR-7.1：第一版支援 Z-Image。模型組合寫在設定檔，內容是主模型、文字編碼器、VAE 與預設參數，使用者可以在介面切換組合。切換後，寬、高、steps、CFG、sampler 與 scheduler 改成該組合的預設值。
-- FR-7.2：使用者可以設定負面提示詞、寬、高、steps、CFG、sampler、scheduler、seed 與每則提示詞的張數。CFG 為 1 時負面提示詞沒有作用，介面要說明。取樣的 seed 可以固定，也可以每張圖隨機。固定時，每則提示詞的第一張使用該 seed，之後每張加 1。可選的 sampler 與 scheduler 寫在設定檔。數值的範圍如下，超出範圍時介面在欄位說明原因並且不送出，server 也拒絕請求：
+- FR-7.2：使用者可以設定負面提示詞、寬、高、steps、CFG、sampler、scheduler、seed 與每則提示詞的張數。CFG 為 1 時負面提示詞沒有作用，介面要說明。取樣的 seed 可以固定，也可以每張圖隨機。固定時，每則提示詞的第一張使用該 seed，之後每張加 1。seed 最大是 9,007,199,254,740,892，因為瀏覽器無法精確表示更大的整數，載回設定後會改變；加 1 後超過時從 0 繼續。可選的 sampler 與 scheduler 寫在設定檔。數值的範圍如下，超出範圍時介面在欄位說明原因並且不送出，server 也拒絕請求：
   - 寬與高：256 到 2048，而且是 16 的倍數。Z-Image 的 latent 縮小 8 倍後，每 2 乘 2 格合成一個 patch，所以其他尺寸無法整除，ComfyUI 會先補上邊緣，畫完再裁掉。
   - steps：1 到 100。
   - CFG：0 到 100，可以有小數。
@@ -480,4 +485,4 @@ VRAM 不設警戒值與危急值，因為兩個引擎都會主動用滿 VRAM，�
 
 ## 10. 未決事項
 
-- Q2：FR-6 的門檻依單次載入的實測推估，還沒有經過整個批次與連續切換。完成 AC-37 到 AC-39 後再調整，並確認兩點：平時的可用 commit 能不能達到啟動門檻；可用 RAM 很多時，commit 會不會低於警戒值或危急值。後者發生時，在 basalt 的設定檔以 `resident-budget-gib` 限制放進 RAM 的量。
+- Q2：FR-6 的門檻依單次載入的實測推估，還沒有經過整個批次與連續切換。完成 AC-37 到 AC-39 後再調整，並確認兩點：平時的可用 commit 能不能達到啟動門檻；可用 RAM 很多時，commit 會不會低於警戒值或危急值。後者發生時，提高 basalt 設定檔的 `ram-reserve-mib`。

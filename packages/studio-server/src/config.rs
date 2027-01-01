@@ -5,12 +5,12 @@ use std::path::{self, Path, PathBuf};
 
 use serde::Deserialize;
 
-#[derive(Debug, Deserialize)]
+/// The paths are always absolute after `load`.
+#[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
     #[serde(default = "default_port")]
     pub port: u16,
-    /// Always absolute after `load`.
     #[serde(default = "default_data_dir")]
     pub data_dir: PathBuf,
     #[serde(default)]
@@ -23,10 +23,30 @@ pub struct Config {
     pub prompt_file_dirs: Vec<PathBuf>,
     #[serde(default)]
     pub thresholds: Thresholds,
+    pub basalt: Option<BasaltConfig>,
+    pub comfyui: Option<ComfyuiConfig>,
+}
+
+/// The paths are always absolute after `load`.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BasaltConfig {
+    /// `bin\basalt.exe` in the release folder.
+    pub program: PathBuf,
+    pub model: PathBuf,
+}
+
+/// The paths are always absolute after `load`.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ComfyuiConfig {
+    pub python: PathBuf,
+    /// The folder that contains `main.py`.
+    pub dir: PathBuf,
 }
 
 /// Available memory in MiB. VRAM has only a start threshold, because both engines fill it on purpose.
-#[derive(Debug, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Thresholds {
     pub start_ram_mib: u64,
@@ -135,10 +155,32 @@ pub fn load(config_path: &Path) -> Result<Config, ConfigError> {
         config_path: config_path.to_path_buf(),
         source,
     })?;
-    check_exclude_dirs(&config, config_path)?;
     // `join` and `absolute` leave a path that is already absolute unchanged.
-    let data_dir = config_path.with_file_name("").join(&config.data_dir);
-    config.data_dir = path::absolute(data_dir).map_err(unreadable)?;
+    let resolve = |path: &mut PathBuf| {
+        *path = path::absolute(config_path.with_file_name("").join(&path)).map_err(unreadable)?;
+        Ok(())
+    };
+    resolve(&mut config.data_dir)?;
+    if let Some(basalt) = &mut config.basalt {
+        resolve(&mut basalt.program)?;
+        resolve(&mut basalt.model)?;
+    }
+    if let Some(comfyui) = &mut config.comfyui {
+        resolve(&mut comfyui.python)?;
+        resolve(&mut comfyui.dir)?;
+    }
+    for dirs in [
+        &mut config.lora_dirs,
+        &mut config.lora_exclude_dirs,
+        &mut config.wildcard_dirs,
+        &mut config.prompt_file_dirs,
+    ] {
+        // An empty path would become the folder of the config file, so it stays empty and is refused.
+        for dir in dirs.iter_mut().filter(|dir| !dir.as_os_str().is_empty()) {
+            resolve(dir)?;
+        }
+    }
+    check_exclude_dirs(&config, config_path)?;
     if contains_config_file(&config.data_dir, config_path) {
         return Err(ConfigError::DataDirHoldsConfig {
             config_path: config_path.to_path_buf(),
@@ -252,6 +294,64 @@ mod tests {
             fs::write(&config_path, text).unwrap();
             assert_eq!(load(&config_path).unwrap().data_dir, expected);
         }
+    }
+
+    #[test]
+    fn engine_paths_are_resolved_from_the_folder_of_the_config_file() {
+        let folder = tempfile::tempdir().unwrap();
+        let config_path = folder.path().join("studio.toml");
+        let text = format!(
+            "lora_exclude_dirs = ['{}']\n\
+             [basalt]\nprogram = 'b\\bin\\basalt.exe'\nmodel = 'X:\\model'\n\
+             [comfyui]\npython = 'python.exe'\ndir = 'comfy'",
+            folder.path().display()
+        );
+        fs::write(&config_path, text).unwrap();
+
+        let config = load(&config_path).unwrap();
+
+        let basalt = BasaltConfig {
+            program: folder.path().join("b").join("bin").join("basalt.exe"),
+            model: "X:\\model".into(),
+        };
+        let comfyui = ComfyuiConfig {
+            python: folder.path().join("python.exe"),
+            dir: folder.path().join("comfy"),
+        };
+        assert_eq!(config.basalt, Some(basalt));
+        assert_eq!(config.comfyui, Some(comfyui));
+    }
+
+    #[test]
+    fn source_dirs_are_resolved_from_the_folder_of_the_config_file() {
+        let folder = tempfile::tempdir().unwrap();
+        let config_path = folder.path().join("studio.toml");
+        fs::create_dir_all(folder.path().join("loras").join("people")).unwrap();
+        let text = "lora_dirs = ['loras', 'X:\\more']\n\
+             lora_exclude_dirs = ['loras\\people']\n\
+             wildcard_dirs = ['wildcards']\n\
+             prompt_file_dirs = ['..\\prompts']";
+        fs::write(&config_path, text).unwrap();
+
+        let config = load(&config_path).unwrap();
+
+        let loras = folder.path().join("loras");
+        assert_eq!(config.lora_exclude_dirs, [loras.join("people")]);
+        assert_eq!(config.lora_dirs, [loras, "X:\\more".into()]);
+        assert_eq!(config.wildcard_dirs, [folder.path().join("wildcards")]);
+        let prompts = folder.path().with_file_name("prompts");
+        assert_eq!(config.prompt_file_dirs, [prompts]);
+    }
+
+    #[test]
+    fn empty_exclude_dir_is_refused() {
+        let folder = tempfile::tempdir().unwrap();
+        let config_path = folder.path().join("studio.toml");
+        fs::write(&config_path, "lora_exclude_dirs = ['']").unwrap();
+
+        let error = load(&config_path).unwrap_err();
+
+        assert!(matches!(error, ConfigError::ExcludeDirNotFound { .. }));
     }
 
     #[test]

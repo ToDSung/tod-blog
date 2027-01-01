@@ -1,9 +1,10 @@
 # Copy this file to studio.toml, which git ignores, and replace every path.
+# A relative path starts at the folder of this file.
 
 port = 4600
 
 # Prompts, LoRA menus, batches, images and logs. Optional; the default is the folder "data".
-# A relative path starts at the folder of this file. Git ignores the content of the data folder.
+# Git ignores the content of the data folder.
 # data_dir = 'X:\path\to\studio-data'
 
 lora_dirs = ['X:\path\to\loras']
@@ -13,6 +14,17 @@ lora_exclude_dirs = ['X:\path\to\loras\excluded-folder']
 
 wildcard_dirs = ['X:\path\to\wildcards']
 prompt_file_dirs = ['X:\path\to\prompt-files']
+
+# Optional. Without this table, the server refuses to start basalt.
+[basalt]
+program = 'X:\path\to\basalt-release\bin\basalt.exe'
+model = 'X:\path\to\language-model'
+
+# Optional. Without this table, the server refuses to start ComfyUI.
+[comfyui]
+python = 'X:\path\to\comfyui\venv\Scripts\python.exe'
+# The folder that contains main.py.
+dir = 'X:\path\to\comfyui'
 
 # Available memory in MiB.
 [thresholds]

@@ -5,11 +5,14 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::Parser;
-use studio_server::monitor::{Activity, NvmlReader, WindowsMemoryReader};
+use studio_server::engine::{
+    Dependencies, EngineManager, HttpHealthCheck, JobProcessStarter, Ports,
+};
+use studio_server::monitor::{MemorySample, NvmlReader, WindowsMemoryReader};
 use studio_server::store::ResourceLog;
-use studio_server::{api, config, monitor, store};
+use studio_server::{api, config, engine, monitor, store};
 use tokio::net::TcpListener;
-use tokio::sync::watch;
+use tokio::sync::mpsc;
 
 /// Local image generation server.
 #[derive(Parser)]
@@ -63,15 +66,32 @@ async fn run(cli: Cli) -> Result<(), Box<dyn Error>> {
     let address = listener.local_addr()?;
     tracing::info!("listening on http://{address}");
 
-    let readings = monitor::start_reading(WindowsMemoryReader, NvmlReader::default(), |_| {}).await;
-    let (_activity_sender, activity) = watch::channel(Activity {
-        engine_state: "stopped".to_string(),
-        running_batch: None,
-    });
-    monitor::start_logging(ResourceLog::new(&config.data_dir), readings, activity);
+    let (sample_sender, memory_samples) = mpsc::unbounded_channel();
+    let on_memory_sample = move |sample: &MemorySample| {
+        let _ = sample_sender.send(sample.clone());
+    };
+    let gpu_reader = NvmlReader::default();
+    let readings = monitor::start_reading(WindowsMemoryReader, gpu_reader, on_memory_sample).await;
+    let resource_log = ResourceLog::new(&config.data_dir);
 
-    axum::serve(listener, api::router(address.port()))
-        .with_graceful_shutdown(wait_for_ctrl_c())
+    let dependencies = Dependencies {
+        starter: Box::new(JobProcessStarter),
+        health_check: HttpHealthCheck::new()?,
+        resources: Box::new(readings.clone()),
+        memory_samples,
+    };
+    let manager = EngineManager::new(config, Ports::default(), dependencies);
+    monitor::start_logging(
+        resource_log,
+        readings,
+        engine::follow_activity(manager.subscribe()),
+    );
+
+    axum::serve(listener, api::router(address.port(), manager.clone()))
+        .with_graceful_shutdown(async move {
+            wait_for_ctrl_c().await;
+            manager.shutdown().await;
+        })
         .await?;
     tracing::info!("stopped");
     Ok(())

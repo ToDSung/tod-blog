@@ -4,6 +4,7 @@ use std::error::Error;
 use std::net::Ipv4Addr;
 use std::os::windows::process::CommandExt;
 use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -23,6 +24,8 @@ use windows_sys::Win32::System::Threading::{
 
 /// Every layer ends by itself after this time, so a failed test leaves no process behind.
 const MAX_LIFETIME: Duration = Duration::from_secs(60);
+
+static UNLOADED: AtomicBool = AtomicBool::new(false);
 
 #[derive(Parser)]
 struct Options {
@@ -88,7 +91,8 @@ impl Health {
     }
 
     fn is_loaded(&self) -> bool {
-        self.is_ready() && !has_passed(self.unload_at)
+        let is_unloaded = has_passed(self.unload_at) || UNLOADED.load(Ordering::Relaxed);
+        self.is_ready() && !is_unloaded
     }
 }
 
@@ -141,6 +145,12 @@ async fn main() -> Result<(), Box<dyn Error>> {
     let router = Router::new()
         .route("/health", get(basalt_health))
         .route("/system_stats", get(comfyui_system_stats))
+        // A test controls these itself, so a slow computer cannot miss the moment.
+        .route("/exit", get(async || std::process::exit(0)))
+        .route(
+            "/unload",
+            get(async || UNLOADED.store(true, Ordering::Relaxed)),
+        )
         .with_state(health);
     axum::serve(listener, router).await?;
     Ok(())
