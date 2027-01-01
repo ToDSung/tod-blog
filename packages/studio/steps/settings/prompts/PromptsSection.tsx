@@ -1,19 +1,14 @@
 'use client';
 
 import Button from '@tod-workspace/ui/components/Button';
-import Field, { FieldLabel } from '@tod-workspace/ui/components/Field';
-import Select, {
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@tod-workspace/ui/components/Select';
-import Switch from '@tod-workspace/ui/components/Switch';
+import Field, {
+  FieldDescription,
+  FieldLabel,
+} from '@tod-workspace/ui/components/Field';
 import Textarea from '@tod-workspace/ui/components/Textarea';
 import ToggleGroup, {
   ToggleGroupItem,
 } from '@tod-workspace/ui/components/ToggleGroup';
-import FileUpload from '@tod-workspace/ui/composed/FileUpload';
 import { useId, useState } from 'react';
 
 import type { Batch, Work } from '@/api/types';
@@ -22,32 +17,44 @@ import ConfirmDialog from '@/components/ConfirmDialog';
 import ImageTotal from '@/components/ImageTotal';
 import NumberField from '@/components/NumberField';
 import Pane from '@/components/Pane';
-import SeedField from '@/components/SeedField';
 import { acceptsEdits } from '@/lib/batch';
-import { notifyUnfinished } from '@/lib/feedback';
 import { STATUS_LABEL } from '@/lib/labels';
+import { useSnapshot, useStudio } from '@/state/StudioProvider';
 import { useBatchDraft } from '@/state/useBatchDraft';
+import DynamicPrompts from '@/steps/settings/prompts/DynamicPrompts';
+import PromptFileDialog from '@/steps/settings/prompts/PromptFileDialog';
+import ReferenceField from '@/steps/settings/prompts/ReferenceField';
+import TemplateActions from '@/steps/settings/prompts/TemplateActions';
+import { usePromptCheck } from '@/steps/settings/prompts/usePromptCheck';
+import {
+  reportDroppedUpload,
+  useReferenceUpload,
+} from '@/steps/settings/prompts/useReferenceUpload';
+import UserPromptTextarea from '@/steps/settings/prompts/UserPromptTextarea';
+import { useTask } from '@/steps/settings/prompts/useTask';
 
-const TEMPLATES = ['風景描述', '短句風格'];
-
-const EXPANSION_EXAMPLES = [
-  '初雪中的山谷與湖泊，光線是側逆光',
-  '晨霧中的山谷與湖泊，光線是清晨漫射光',
-  '初雪中的山谷與湖泊，光線是月光',
-  '細雨中的山谷與湖泊，光線是陰天柔光',
-  '初雪中的山谷與湖泊，光線是日落斜光',
-];
+interface Replacement {
+  field: 'systemPrompt' | 'userPrompt';
+  text: string;
+}
 
 export interface PromptsSectionProps {
   batch: Batch;
 }
 
 const PromptsSection = ({ batch }: PromptsSectionProps) => {
+  const { client, draftStore } = useStudio();
+  const { templates } = useSnapshot();
   const { change, editable, prompts, settings, submit } = useBatchDraft(batch);
   const [previewing, setPreviewing] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [replacement, setReplacement] = useState<Replacement | null>(null);
+  const [replacing, setReplacing] = useState(false);
+  const [fileText, setFileText] = useState<string | null>(null);
   const fieldId = useId();
   const { status } = batch;
+  const { systemPrompt, userPrompt } = settings;
+  const usesBuiltIn = systemPrompt.trim() === '';
   const generates = settings.promptMode === 'generate';
   const work: Work = generates ? 'prompts' : 'images';
   const submitLabel = !generates
@@ -56,53 +63,96 @@ const PromptsSection = ({ batch }: PromptsSectionProps) => {
       ? '重新產生整批'
       : '產生提示詞';
 
-  const templateActions = (label: string) => (
-    <div className='flex shrink-0 items-center gap-1'>
-      <Select disabled={!editable} value='' onValueChange={notifyUnfinished}>
-        <SelectTrigger
-          aria-label={`${label}的範本`}
-          className='min-w-28'
-          size='sm'
-        >
-          <SelectValue placeholder='選擇範本' />
-        </SelectTrigger>
-        <SelectContent>
-          {TEMPLATES.map(name => (
-            <SelectItem key={name} value={name}>
-              {name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      <Button
-        disabled={!editable}
-        size='sm'
-        variant='ghost'
-        onClick={notifyUnfinished}
-      >
-        存成範本
-      </Button>
-    </div>
+  /** Asks the client, because a result can arrive before this renders a lock. */
+  const acceptsResult = () => {
+    const snapshot = client.getSnapshot();
+    return (
+      snapshot.connection !== 'connecting' &&
+      snapshot.batches.some(
+        ({ id, status: latest }) => id === batch.id && acceptsEdits(latest)
+      ) &&
+      !draftStore.getSubmission(batch.id).running
+    );
+  };
+
+  const reading = useTask();
+  const upload = useReferenceUpload(reference => {
+    if (acceptsResult()) change({ reference });
+    else reportDroppedUpload();
+  });
+  const check = usePromptCheck(
+    settings,
+    settings.dynamicPrompts && (acceptsEdits(status) || previewing)
+  );
+
+  const blockedReason =
+    generates && upload.uploadingName
+      ? '正在上傳參考圖，完成後才能送出。'
+      : reading.running
+        ? '正在載入文字檔，完成後才能送出。'
+        : check.blocksSubmit
+          ? '使用者提示詞有語法錯誤，修正後才能送出。'
+          : null;
+
+  const send = () => {
+    if (!blockedReason) void submit(work);
+  };
+
+  const isTyped = (kind: 'system' | 'user', text: string) =>
+    text.trim() !== '' &&
+    !(kind === 'user' && text === fileText) &&
+    !templates.some(
+      template => template.kind === kind && template.text === text
+    );
+
+  const askToReplace = (next: Replacement) => {
+    setReplacement(next);
+    setReplacing(true);
+  };
+
+  const replaceSystemPrompt = (text: string) => {
+    if (isTyped('system', systemPrompt)) {
+      askToReplace({ field: 'systemPrompt', text });
+    } else {
+      change({ systemPrompt: text });
+    }
+  };
+
+  const replaceUserPrompt = (text: string) => {
+    if (!acceptsResult()) return;
+    if (isTyped('user', userPrompt)) {
+      askToReplace({ field: 'userPrompt', text });
+    } else {
+      change({ userPrompt: text });
+    }
+  };
+
+  const note = generates ? (
+    <p className='text-[0.8rem] text-muted-foreground'>
+      產生 {settings.promptCount} 則，確認後才開始生圖
+    </p>
+  ) : (
+    <ImageTotal batch={{ ...batch, settings }} />
   );
 
   const footer = acceptsEdits(status) ? (
     <>
       <Button
-        disabled={!editable}
+        disabled={!editable || blockedReason !== null}
         size='lg'
-        onClick={() =>
-          prompts.length > 0 ? setConfirming(true) : void submit(work)
-        }
+        onClick={() => (prompts.length > 0 ? setConfirming(true) : send())}
       >
         {submitLabel}
       </Button>
-      {generates ? (
-        <p className='text-[0.8rem] text-muted-foreground'>
-          產生 {settings.promptCount} 則，確認後才開始生圖
-        </p>
-      ) : (
-        <ImageTotal batch={{ ...batch, settings }} />
-      )}
+      <p
+        className={
+          blockedReason ? 'text-[0.8rem] text-muted-foreground' : 'sr-only'
+        }
+        role='status'
+      >
+        {blockedReason}
+      </p>
+      {!blockedReason && note}
     </>
   ) : (
     <p className='text-[0.8rem] text-muted-foreground'>
@@ -135,19 +185,31 @@ const PromptsSection = ({ batch }: PromptsSectionProps) => {
           <div className='flex items-end justify-between gap-2'>
             <FieldLabel
               className='pb-1 text-[0.8rem]'
-              htmlFor={`${fieldId}-system`}
+              htmlFor={`${fieldId}-systemPrompt`}
             >
               系統提示詞
             </FieldLabel>
-            {templateActions('系統提示詞')}
+            <TemplateActions
+              disabled={!editable}
+              kind='system'
+              label='系統提示詞'
+              text={systemPrompt}
+              onChoose={replaceSystemPrompt}
+            />
           </div>
           <Textarea
+            aria-describedby={usesBuiltIn ? `${fieldId}-built-in` : undefined}
             className='min-h-24 leading-relaxed'
             disabled={!editable}
-            id={`${fieldId}-system`}
-            value={settings.systemPrompt}
+            id={`${fieldId}-systemPrompt`}
+            value={systemPrompt}
             onChange={event => change({ systemPrompt: event.target.value })}
           />
+          {usesBuiltIn && (
+            <FieldDescription id={`${fieldId}-built-in`}>
+              沒有填寫時，使用內建的系統提示詞。
+            </FieldDescription>
+          )}
         </Field>
       )}
 
@@ -155,51 +217,43 @@ const PromptsSection = ({ batch }: PromptsSectionProps) => {
         <div className='flex items-end justify-between gap-2'>
           <FieldLabel
             className='pb-1 text-[0.8rem]'
-            htmlFor={`${fieldId}-user`}
+            htmlFor={`${fieldId}-userPrompt`}
           >
             使用者提示詞
           </FieldLabel>
-          {templateActions('使用者提示詞')}
+          <TemplateActions
+            disabled={!editable}
+            kind='user'
+            label='使用者提示詞'
+            text={userPrompt}
+            onChoose={replaceUserPrompt}
+          />
         </div>
-        <Textarea
-          className='min-h-32 leading-relaxed'
+        <UserPromptTextarea
+          check={check}
           disabled={!editable}
-          id={`${fieldId}-user`}
-          value={settings.userPrompt}
-          onChange={event => change({ userPrompt: event.target.value })}
+          id={`${fieldId}-userPrompt`}
+          value={userPrompt}
+          onValueChange={text => change({ userPrompt: text })}
         />
-        <Button
-          className='mt-1 w-fit!'
+        <PromptFileDialog
           disabled={!editable}
-          size='sm'
-          variant='outline'
-          onClick={notifyUnfinished}
-        >
-          從文字檔載入
-        </Button>
+          reading={reading}
+          onLoad={text => {
+            setFileText(text);
+            replaceUserPrompt(text);
+          }}
+        />
       </Field>
 
       {generates && (
         <div className='grid grid-cols-[minmax(0,1fr)_7rem] gap-3'>
-          <Field>
-            <span
-              className='mb-1 text-[0.8rem] leading-snug font-medium'
-              id={`${fieldId}-reference`}
-            >
-              參考圖
-            </span>
-            <FileUpload
-              accept='image/png,image/jpeg,image/webp'
-              aria-describedby={`${fieldId}-reference`}
-              disabled={!editable}
-              fileName={settings.reference?.fileName}
-              removeLabel='移除參考圖'
-              onFileSelect={notifyUnfinished}
-              onRemove={() => change({ reference: null })}
-            >
-              上傳 PNG、JPEG 或 WebP
-            </FileUpload>
-          </Field>
+          <ReferenceField
+            disabled={!editable}
+            reference={settings.reference}
+            upload={upload}
+            onRemove={() => change({ reference: null })}
+          />
           <Field>
             <FieldLabel htmlFor={`${fieldId}-count`}>則數</FieldLabel>
             <NumberField
@@ -213,67 +267,35 @@ const PromptsSection = ({ batch }: PromptsSectionProps) => {
         </div>
       )}
 
-      <div className='flex flex-col gap-3'>
-        <div className='flex min-h-7 items-center gap-2'>
-          <Switch
-            checked={settings.dynamicPrompts}
-            disabled={!editable}
-            id={`${fieldId}-dynamic`}
-            onCheckedChange={checked => change({ dynamicPrompts: checked })}
-          />
-          <label
-            className='text-[0.8rem] font-medium'
-            htmlFor={`${fieldId}-dynamic`}
-          >
-            動態提示詞
-          </label>
-          {settings.dynamicPrompts && (
-            <Button
-              aria-expanded={previewing}
-              className='ml-auto'
-              size='sm'
-              variant='outline'
-              onClick={() => setPreviewing(!previewing)}
-            >
-              {previewing ? '收起預覽' : '預覽 5 個展開結果'}
-            </Button>
-          )}
-        </div>
-        {!settings.dynamicPrompts && (
-          <p className='text-xs leading-4 text-muted-foreground'>
-            關閉時，大括號與底線會原樣送出。
-          </p>
-        )}
-        {settings.dynamicPrompts && previewing && (
-          <div className='rounded-lg bg-muted/50 px-3 py-2.5 text-[0.8rem] leading-relaxed'>
-            <p className='text-muted-foreground'>
-              這是固定的範例，還不會展開上面的提示詞。
-            </p>
-            <ol className='list-decimal pl-5'>
-              {EXPANSION_EXAMPLES.map(text => (
-                <li key={text}>{text}</li>
-              ))}
-            </ol>
-          </div>
-        )}
-        {settings.dynamicPrompts && (
-          <SeedField
-            disabled={!editable}
-            label='動態提示詞的 seed'
-            randomLabel='每次展開時隨機'
-            seed={settings.dynamicSeed}
-            onChange={dynamicSeed => change({ dynamicSeed })}
-          />
-        )}
-      </div>
+      <DynamicPrompts
+        check={check}
+        disabled={!editable}
+        previewing={previewing}
+        settings={settings}
+        onChange={change}
+        onPreviewingChange={setPreviewing}
+      />
 
       <ConfirmDialog
         confirmLabel={submitLabel}
         description={`目前的 ${prompts.length} 則提示詞會被捨棄，不能復原。`}
         open={confirming}
         title='捨棄現有的提示詞？'
-        onConfirm={() => void submit(work)}
+        onConfirm={send}
         onOpenChange={setConfirming}
+      />
+      <ConfirmDialog
+        confirmLabel='取代'
+        description='欄位裡目前的文字會被蓋掉，不能復原。'
+        open={replacing}
+        returnFocusId={`${fieldId}-${replacement?.field}`}
+        title='取代目前的提示詞？'
+        onConfirm={() => {
+          if (replacement && acceptsResult()) {
+            change({ [replacement.field]: replacement.text });
+          }
+        }}
+        onOpenChange={setReplacing}
       />
     </Pane>
   );
