@@ -6,6 +6,7 @@ import { useSyncExternalStore } from 'react';
 
 import type { Batch } from '@/api/types';
 
+import { isLow } from '@/lib/resources';
 import { useSnapshot, useStudio } from '@/state/StudioProvider';
 import { usePendingOperation } from '@/state/usePendingOperation';
 
@@ -39,7 +40,7 @@ const ResourceWarning = () => {
   const low = [
     { label: '可用 RAM', ...resources.ram },
     { label: '可用 commit', ...resources.commit },
-  ].filter(({ availableMib, warnBelowMib }) => availableMib < warnBelowMib);
+  ].filter(isLow);
   if (low.length === 0 && !paused) return null;
 
   return (

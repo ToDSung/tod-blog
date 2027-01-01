@@ -1,13 +1,13 @@
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { createFakeClient } from '@/api/fake/client';
-import { seedBatch } from '@/api/fake/seed';
 import {
   createPendingClient,
   loadedSnapshot,
   withSnapshot,
 } from '@/test/clients';
+import { createFakeClient } from '@/test/fake/client';
+import { seedBatch } from '@/test/fake/seed';
 import { button, elapse, renderStudio } from '@/test/renderStudio';
 
 const engineState = () => screen.getByRole('status', { name: '引擎狀態' });
@@ -147,6 +147,23 @@ describe('TopBar', () => {
       /^可用 commit 剩 1,900 MiB，低於警戒值 2,048 MiB。$/
     );
     expect(screen.getByText('1.9 GiB')).toHaveTextContent('低於警戒值');
+  });
+
+  it('shows a dash for a value that cannot be read, and no warning', () => {
+    const client = createFakeClient({ batches: [] });
+    const resources = {
+      ram: { availableMib: null, warnBelowMib: 1280 },
+      commit: { availableMib: null, warnBelowMib: 2048 },
+      vram: { availableMib: null },
+      gpu: { usagePercent: null, temperatureC: null },
+    };
+    renderStudio('/', withSnapshot(client, { resources }));
+
+    const values = within(screen.getByLabelText('資源'))
+      .getAllByRole('definition')
+      .map(definition => definition.textContent);
+    expect(values).toEqual(['—', '—', '—', '—', '—']);
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('accepts one engine operation at a time', async () => {

@@ -1,6 +1,6 @@
 # studio-server 的 HTTP API
 
-Studio 介面使用的全部端點。JSON 的欄位使用 camelCase，格式與 `packages/studio/api/types.ts` 的型別對應。測試會解析這份文件的每個 JSON 範例，所以改變格式時要一起修改範例。
+Studio 介面使用的全部端點。介面的靜態檔見[介面的檔案](#介面的檔案)。JSON 的欄位使用 camelCase，格式與 `packages/studio/api/types.ts` 的型別對應。測試會解析這份文件的每個 JSON 範例，所以改變格式時要一起修改範例。
 
 ## 共通規則
 
@@ -39,9 +39,9 @@ server 只監聽 `127.0.0.1`，預設的 port 是 4600。
 
 ### 寫入後的資料
 
-`GET` 以外的每個回應都有 `studio-revision` 標頭，值是整數。`GET /api/events` 的訊息有同樣意義的 `revision`。收到 `revision` 大於或等於標頭的訊息後，介面的資料就包含這次寫入的結果。
+`GET` 與 `HEAD` 以外的回應都有 `studio-revision` 標頭，值是整數。唯一的例外是沒有通過來源檢查的 403，這時 server 沒有寫入任何資料。`GET /api/events` 的訊息有同樣意義的 `revision`。收到 `revision` 大於或等於標頭的訊息後，介面的資料就包含這次寫入的結果。
 
-server 重新啟動後，`revision` 仍然比之前大，所以重新連線後也使用同一個規則。引擎的狀態不計入 `revision`，由引擎端點的回應與 `engine` 欄位提供。
+server 重新啟動後，`revision` 仍然比之前大，所以重新連線後也使用同一個規則。引擎的請求完成後，`revision` 也會變大，即使狀態和請求前相同，所以引擎端點適用同一個規則。引擎自行改變狀態時，例如就緒，`revision` 不會變大，新的狀態由 `engine` 欄位傳送。
 
 ## 即時資料
 
@@ -53,6 +53,7 @@ server 重新啟動後，`revision` 仍然比之前大，所以重新連線後�
 - 之後的訊息只有 `revision` 與改變的最上層欄位。每個欄位都是完整的新值，直接取代舊值。
 - 100 毫秒內的改變合併成一則。讀取較慢的 client 會略過中間的狀態，直接收到最新的資料。
 - server 每 5 秒傳送一次註解，讓連線保持開啟。server 結束時會關閉連線，`EventSource` 每秒重試一次。
+- 每個開啟的分頁都佔用一條連線。瀏覽器對同一個主機大約只允許 6 條，所以開啟太多分頁時，操作會一直等待，直到關閉其中一些分頁。
 
 連線後的第一則：
 
@@ -366,7 +367,7 @@ server 重新啟動後，`revision` 仍然比之前大，所以重新連線後�
 
 ### `POST /api/batches/{batchId}/submit`
 
-送出批次並排隊。`work` 是 `prompts` 時產生提示詞，是 `images` 時開始生圖。沒有通過檢查時回傳 400，動態提示詞的錯誤會寫出位置，缺少的 LoRA 檔案會全部列出。成功時回傳 204。
+送出批次並排隊。`work` 是 `prompts` 時產生提示詞，是 `images` 時開始生圖。沒有通過檢查時回傳 400，動態提示詞的錯誤會寫出位置，缺少的 LoRA 檔案會全部列出。選單檔裡的權重或倍率可能超出範圍，例如手動修改過，套用這種選單時也回傳 400，並寫出選單名稱。成功時回傳 204。
 
 請求：
 
@@ -486,7 +487,7 @@ server 重新啟動後，`revision` 仍然比之前大，所以重新連線後�
 
 ### `PUT /api/menus/{menuId}`
 
-儲存選單的內容。新增的項目不在 `loras` 清單裡時，回傳 400，包含排除資料夾的檔案與絕對路徑。成功時回傳 204。
+儲存選單的內容。新增的項目不在 `loras` 清單裡時，回傳 400，包含排除資料夾的檔案與絕對路徑。`weight`、`minMultiplier` 或 `maxMultiplier` 不在 -10 到 10 之間時，也回傳 400，`message` 會寫出是哪個 LoRA 或欄位。成功時回傳 204。
 
 請求：
 
@@ -564,6 +565,18 @@ server 可以回應時，一律是下列內容。
 ```json
 { "status": "ok" }
 ```
+
+## 介面的檔案
+
+設定檔的 `ui_dir` 指定 `packages/studio` 匯出的資料夾，server 由這裡提供介面。沒有設定時，只提供 `/api`，`/` 回傳 404。
+
+- `/` 是 `index.html`，`/loras` 是 `loras.html`，其他路徑是同名的檔案。沒有檔案時回傳 404，沒有內容。
+- 來源檢查也適用於這些檔案。
+- 檔案不能放進任何網頁的 `frame`。
+- `/_next/static/` 的檔名會隨內容改變，所以瀏覽器可以一直使用快取。其他檔案每次都向 server 確認。
+- `ui_dir` 裡沒有 `index.html` 時，server 不會啟動。先執行 `pnpm -F studio build`。之後重新建置介面時，不需要重新啟動 server。
+
+開發介面時，先啟動 server，再執行 `pnpm -F studio dev` 並開啟 `http://127.0.0.1:4601`。`next dev` 把 `/api` 轉送到 port 4600，並且自己檢查 `Host` 與 `Origin`，所以 server 的來源檢查不變。
 
 ## 假的引擎
 

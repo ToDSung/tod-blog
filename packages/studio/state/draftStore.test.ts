@@ -2,10 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { StudioClient } from '@/api/client';
 
-import { createFakeClient } from '@/api/fake/client';
 import { createDraftStore } from '@/state/draftStore';
 import { createMenuStore } from '@/state/menuStore';
 import { loadedSnapshot } from '@/test/clients';
+import { createFakeClient } from '@/test/fake/client';
 
 const createStore = (changes: Partial<StudioClient> = {}) => {
   const client = { ...createFakeClient(), ...changes };

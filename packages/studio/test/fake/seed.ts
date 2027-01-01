@@ -13,12 +13,12 @@ import type {
   StageSettings,
 } from '@/api/types';
 
-import { landscapePrompt } from '@/api/fake/content';
-import { drawLoras } from '@/api/fake/drawLoras';
-import { parsePrompt } from '@/api/fake/dynamicPrompts';
-import { seededRandom } from '@/api/fake/random';
 import { statusWork } from '@/lib/batch';
 import { otherFittingSet, stageDefaults } from '@/lib/modelSets';
+import { landscapePrompt } from '@/test/fake/content';
+import { drawLoras } from '@/test/fake/drawLoras';
+import { parsePrompt } from '@/test/fake/dynamicPrompts';
+import { seededRandom } from '@/test/fake/random';
 
 const item = (
   lora: string,
@@ -217,6 +217,7 @@ const recordStage = (
   loraSeed: number,
   modelSets: ModelSet[]
 ): StageRecord => ({
+  modelSetId: settings.modelSetId,
   modelSetName:
     modelSets.find(({ id }) => id === settings.modelSetId)?.name ??
     settings.modelSetId,

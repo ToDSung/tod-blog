@@ -3,6 +3,7 @@ import type { LoraMenu, LoraMenuContent } from '@/api/types';
 import type { Draft } from '@/state/autosave';
 
 import { createAutosave } from '@/state/autosave';
+import { isMenuEdits } from '@/state/storedEdits';
 
 export type MenuEdits = Partial<LoraMenuContent>;
 
@@ -30,11 +31,6 @@ export const createMenuStore = (client: StudioClient) => {
   const listeners = new Set<() => void>();
   /** `menuId` is null for a reorder, which concerns every menu. */
   const operations = new Set<{ menuId: string | null; done: Promise<void> }>();
-  let state: MenuState = {
-    drafts: new Map(),
-    renaming: false,
-    reordering: false,
-  };
 
   const refresh = () => {
     const running = [...operations];
@@ -57,6 +53,8 @@ export const createMenuStore = (client: StudioClient) => {
     `選單「${findMenu(menuId)?.name ?? menuId}」沒有儲存，${message}`;
 
   const autosave = createAutosave<MenuEdits>(client, {
+    storageKey: 'studio-menu-edits',
+    isEdits: isMenuEdits,
     acceptsEdits: (menuId, { menus }) => menus.some(({ id }) => id === menuId),
     merge: (edits, changes) => ({ ...edits, ...changes }),
     onChange: refresh,
@@ -67,6 +65,12 @@ export const createMenuStore = (client: StudioClient) => {
       await client.saveMenu(menuId, { draw, items, ...edits });
     },
   });
+
+  let state: MenuState = {
+    drafts: autosave.getDrafts(),
+    renaming: false,
+    reordering: false,
+  };
 
   const track = (menuId: string | null, done: Promise<void>) => {
     const operation = { menuId, done };

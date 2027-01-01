@@ -43,7 +43,7 @@ async fn start_server() -> u16 {
 
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
     let port = listener.local_addr().unwrap().port();
-    let router = api::router(port, queue, events);
+    let router = api::router(port, None, queue, events);
     tokio::spawn(async move { axum::serve(listener, router).await });
     port
 }

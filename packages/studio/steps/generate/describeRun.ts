@@ -1,12 +1,13 @@
 import type { Batch, LoadedSnapshot } from '@/api/types';
 
 import { batchAhead } from '@/lib/batch';
+import { isLow } from '@/lib/resources';
 
 const describeShortage = ({ commit, ram }: LoadedSnapshot['resources']) => {
   const low = [
     { label: '可用 RAM', ...ram },
     { label: '可用 commit', ...commit },
-  ].filter(({ availableMib, warnBelowMib }) => availableMib < warnBelowMib);
+  ].filter(isLow);
   return low.map(({ label }) => `${label} `).join('與') || '資源';
 };
 

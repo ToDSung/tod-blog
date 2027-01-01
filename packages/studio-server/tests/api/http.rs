@@ -34,7 +34,12 @@ impl Api {
         let events = Events::start(&config, studio.queue.clone(), resources.clone()).await;
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
         let port = listener.local_addr().unwrap().port();
-        let router = api::router(port, studio.queue.clone(), events.clone());
+        let router = api::router(
+            port,
+            config.ui_dir.as_deref(),
+            studio.queue.clone(),
+            events.clone(),
+        );
         let (stop, stopped) = oneshot::channel();
         let server = tokio::spawn(async move {
             let stop = async move {
@@ -84,6 +89,12 @@ impl Api {
 
     pub async fn put(&self, path: &str, body: Value) -> (u16, Value) {
         self.send(Method::PUT, path, Some(body)).await
+    }
+
+    /// A file of the UI.
+    pub async fn get_file(&self, path: &str) -> Response {
+        let request = self.client.get(format!("{}{path}", self.origin));
+        request.send().await.unwrap()
     }
 
     pub async fn events(&self) -> EventStream {

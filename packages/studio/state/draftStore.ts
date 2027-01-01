@@ -6,6 +6,7 @@ import { acceptsEdits } from '@/lib/batch';
 import { reportDroppedEdits } from '@/lib/feedback';
 import { describeOversize, stageSettings, stagesInUse } from '@/lib/stages';
 import { createAutosave } from '@/state/autosave';
+import { isBatchEdits } from '@/state/storedEdits';
 
 export interface BatchEdits {
   prompts?: BatchContent['prompts'];
@@ -51,6 +52,8 @@ export const createDraftStore = (
   };
 
   const autosave = createAutosave<BatchEdits>(client, {
+    storageKey: 'studio-batch-edits',
+    isEdits: isBatchEdits,
     acceptsEdits: (batchId, { batches }) =>
       batches.some(({ id, status }) => id === batchId && acceptsEdits(status)),
     merge: (edits, { prompts, settings }) => ({

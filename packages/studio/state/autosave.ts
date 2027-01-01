@@ -13,19 +13,65 @@ export interface Draft<Edits> {
 const EMPTY_DRAFT = { edits: null, error: null };
 
 export interface AutosaveOptions<Edits> {
+  /** Names the copy of the edits that survives a reload of the tab. */
+  storageKey: string;
   /** Whether the item still exists and can be edited. Otherwise its draft is dropped. */
   acceptsEdits: (id: string, snapshot: LoadedSnapshot) => boolean;
+  /** Checks an edit of the stored copy, which can be anything. */
+  isEdits: (value: unknown) => value is Edits;
   merge: (edits: Edits | null, changes: Edits) => Edits;
   onChange: () => void;
   onDrop?: (id: string, snapshot: LoadedSnapshot) => void;
   save: (id: string, edits: Edits) => Promise<void>;
 }
 
+const readStored = (storageKey: string): [string, unknown][] => {
+  try {
+    const stored: unknown = JSON.parse(
+      sessionStorage.getItem(storageKey) ?? '{}'
+    );
+    return Object.entries(stored ?? {});
+  } catch {
+    // Without a readable copy, the data of the server is the newest.
+    return [];
+  }
+};
+
+const store = <Edits>(
+  storageKey: string,
+  drafts: ReadonlyMap<string, Draft<Edits>>
+) => {
+  try {
+    // First, because an old copy would overwrite newer data after a reload.
+    sessionStorage.removeItem(storageKey);
+    if (drafts.size === 0) return;
+    const edits = [...drafts].map(([id, draft]) => [id, draft.edits]);
+    sessionStorage.setItem(
+      storageKey,
+      JSON.stringify(Object.fromEntries(edits))
+    );
+  } catch {
+    // Editing and saving work without the copy.
+  }
+};
+
 export const createAutosave = <Edits>(
   client: StudioClient,
-  { acceptsEdits, merge, onChange, onDrop, save }: AutosaveOptions<Edits>
+  {
+    acceptsEdits,
+    isEdits,
+    merge,
+    onChange,
+    onDrop,
+    save,
+    storageKey,
+  }: AutosaveOptions<Edits>
 ) => {
-  let drafts: ReadonlyMap<string, Draft<Edits>> = new Map();
+  let drafts: ReadonlyMap<string, Draft<Edits>> = new Map(
+    readStored(storageKey).flatMap(([id, edits]) =>
+      isEdits(edits) ? [[id, { edits, error: null }]] : []
+    )
+  );
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
   const saves = new Map<string, Promise<void>>();
   let { connection } = client.getSnapshot();
@@ -37,6 +83,7 @@ export const createAutosave = <Edits>(
     if (edits) next.set(id, { edits, error });
     else next.delete(id);
     drafts = next;
+    store(storageKey, drafts);
     onChange();
   };
 
@@ -76,16 +123,19 @@ export const createAutosave = <Edits>(
 
   client.subscribe(() => {
     const snapshot = client.getSnapshot();
-    const reconnected =
-      connection === 'lost' && snapshot.connection === 'connected';
+    const connected =
+      connection !== 'connected' && snapshot.connection === 'connected';
     connection = snapshot.connection;
     if (snapshot.connection === 'connecting') return;
     for (const id of drafts.keys()) {
       if (!acceptsEdits(id, snapshot)) {
         setDraft(id, EMPTY_DRAFT);
         onDrop?.(id, snapshot);
-      } else if (reconnected) {
-        flushInBackground(id);
+      } else if (connected) {
+        // A save from before the connection can still fail.
+        void Promise.allSettled([saves.get(id)]).then(() =>
+          flushInBackground(id)
+        );
       }
     }
   });

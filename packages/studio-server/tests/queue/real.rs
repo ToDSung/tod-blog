@@ -235,7 +235,7 @@ async fn switch_over_http_is_refused_during_an_image_and_cancel_ends_the_job() {
     let port = listener.local_addr().unwrap().port();
     let (config, _) = Studio::config();
     let events = Events::start(&config, studio.queue.clone(), FakeResources::plenty()).await;
-    let router = api::router(port, studio.queue.clone(), events);
+    let router = api::router(port, None, studio.queue.clone(), events);
     tokio::spawn(async move { axum::serve(listener, router).await });
     let origin = format!("http://127.0.0.1:{port}");
 

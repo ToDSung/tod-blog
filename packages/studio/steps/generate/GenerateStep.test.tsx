@@ -1,9 +1,9 @@
 import { screen } from '@testing-library/react';
 import { expect, it } from 'vitest';
 
-import { createFakeClient } from '@/api/fake/client';
-import { seedBatch } from '@/api/fake/seed';
 import { loadedSnapshot, withSnapshot } from '@/test/clients';
+import { createFakeClient } from '@/test/fake/client';
+import { seedBatch } from '@/test/fake/seed';
 import { button, currentStep, elapse, renderStudio } from '@/test/renderStudio';
 
 it.each([

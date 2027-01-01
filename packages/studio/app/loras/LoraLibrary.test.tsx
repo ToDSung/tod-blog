@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest';
 import type { StudioClient } from '@/api/client';
 import type { LoraMenuContent } from '@/api/types';
 
-import { createFakeClient } from '@/api/fake/client';
-import { seedBatch } from '@/api/fake/seed';
 import { loadedSnapshot, withSnapshot } from '@/test/clients';
+import { createFakeClient } from '@/test/fake/client';
+import { seedBatch } from '@/test/fake/seed';
 import { button, elapse, renderStudio } from '@/test/renderStudio';
 
 type User = ReturnType<typeof renderStudio>;
@@ -628,7 +628,9 @@ describe('an invalid number', () => {
     await user.tab();
     await elapse(SAVE_MS);
 
-    expect(weight('ink-wash')).toHaveAccessibleDescription('權重要是數字。');
+    expect(weight('ink-wash')).toHaveAccessibleDescription(
+      '權重要是 -10 到 10 之間的數字。'
+    );
     expect(weight('ink-wash')).toHaveValue(null);
     expect(screen.getByText('抽選數量要是 0 以上的整數。')).toBeVisible();
     expect(saves).toEqual([]);
@@ -636,6 +638,24 @@ describe('an invalid number', () => {
     await user.click(row('構圖輔助'));
     await user.click(row('基礎風格'));
     expect(weight('ink-wash')).toHaveValue(0.8);
+  });
+
+  it.each([
+    ['ink-wash 的權重', '權重'],
+    ['權重倍率下限', '權重倍率下限'],
+    ['權重倍率上限', '權重倍率上限'],
+  ])('is every number outside of -10 to 10 in "%s"', async (name, label) => {
+    const user = renderStudio('/loras');
+    const field = screen.getByRole('spinbutton', { name });
+
+    for (const text of ['-10.5', '10.5']) {
+      await user.clear(field);
+      await user.type(field, text);
+      await user.tab();
+      expect(field).toHaveAccessibleDescription(
+        `${label}要是 -10 到 10 之間的數字。`
+      );
+    }
   });
 
   it('gives way to the slider', async () => {
@@ -656,12 +676,12 @@ describe('an invalid number', () => {
     await user.tab();
     await user.clear(weight('ink-wash'));
     await user.tab();
-    expect(screen.getByText('權重要是數字。')).toBeVisible();
+    expect(screen.getByText('權重要是 -10 到 10 之間的數字。')).toBeVisible();
 
     act(() => slider('ink-wash').focus());
     await user.keyboard('{ArrowLeft}');
 
     expect(weight('ink-wash')).toHaveValue(0);
-    expect(screen.queryByText('權重要是數字。')).toBeNull();
+    expect(screen.queryByText('權重要是 -10 到 10 之間的數字。')).toBeNull();
   });
 });

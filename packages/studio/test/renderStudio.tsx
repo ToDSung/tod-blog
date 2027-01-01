@@ -7,11 +7,11 @@ import { vi } from 'vitest';
 import type { StudioClient } from '@/api/client';
 import type { ReactNode } from 'react';
 
-import { createFakeClient } from '@/api/fake/client';
 import LorasPage from '@/app/loras/page';
 import BatchesPage from '@/app/page';
 import TopBar from '@/components/TopBar';
 import StudioProvider from '@/state/StudioProvider';
+import { createFakeClient } from '@/test/fake/client';
 
 const Screen = () =>
   usePathname() === '/loras' ? <LorasPage /> : <BatchesPage />;

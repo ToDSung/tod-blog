@@ -12,10 +12,13 @@ mod local_only;
 mod menus;
 mod prompts;
 mod serve;
+mod ui;
 mod views;
 
 pub use events::Events;
 pub use serve::serve;
+
+use std::path::Path;
 
 use axum::routing::get;
 use axum::{Json, Router, middleware};
@@ -28,8 +31,9 @@ struct Health {
     status: String,
 }
 
-/// Builds every route. `port` is the port the server listens on.
-pub fn router(port: u16, queue: BatchQueue, events: Events) -> Router {
+/// Builds every route. `port` is the port the server listens on. Without `ui_dir`, there is only
+/// the API.
+pub fn router(port: u16, ui_dir: Option<&Path>, queue: BatchQueue, events: Events) -> Router {
     let api = Router::new()
         .route("/health", get(health))
         .merge(engine::routes())
@@ -44,6 +48,7 @@ pub fn router(port: u16, queue: BatchQueue, events: Events) -> Router {
         .layer(middleware::from_fn_with_state(queue, answer::complete));
     Router::new()
         .nest("/api", api)
+        .merge(ui_dir.map(ui::routes).unwrap_or_default())
         .layer(middleware::from_fn_with_state(
             port,
             local_only::reject_foreign_requests,

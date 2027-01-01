@@ -48,7 +48,9 @@ const recordGroups = (
 ): { rows: Row[]; title: string | null }[] => {
   const { secondStage } = record;
   const template: Row[] =
-    record.template === record.prompt ? [] : [['範本原文', record.template]];
+    record.template === record.prompt
+      ? []
+      : [['範本原文', record.template || '無']];
   const modelRow = (stage: StageRecord): Row => [
     '模型組合',
     stage.modelSetName,

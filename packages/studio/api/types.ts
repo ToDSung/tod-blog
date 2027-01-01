@@ -7,11 +7,12 @@ export type EngineState =
   | { state: 'stopping'; engine: Engine }
   | { state: 'failed'; engine: Engine; reason: string };
 
+/** Null means that the value cannot be read. */
 export interface Resources {
-  ram: { availableMib: number; warnBelowMib: number };
-  commit: { availableMib: number; warnBelowMib: number };
-  vram: { availableMib: number };
-  gpu: { usagePercent: number; temperatureC: number };
+  ram: { availableMib: number | null; warnBelowMib: number };
+  commit: { availableMib: number | null; warnBelowMib: number };
+  vram: { availableMib: number | null };
+  gpu: { usagePercent: number | null; temperatureC: number | null };
 }
 
 export type Seed = { mode: 'random' } | { mode: 'fixed'; value: number };
@@ -140,6 +141,8 @@ export interface Prompt {
 export interface StageRecord {
   cfg: number;
   loras: { drawn: boolean; lora: string; weight: number }[];
+  modelSetId: string;
+  /** As it was when the image was drawn. */
   modelSetName: string;
   sampler: string;
   scheduler: string;

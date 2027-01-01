@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { createFakeClient } from '@/api/fake/client';
+import { createFakeClient } from '@/test/fake/client';
 import { button, currentStep, renderStudio } from '@/test/renderStudio';
 
 const link = (name: string) => screen.getByRole('link', { name });

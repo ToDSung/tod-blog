@@ -16,6 +16,8 @@ pub struct Config {
     pub port: u16,
     #[serde(default = "default_data_dir")]
     pub data_dir: PathBuf,
+    /// The export of `packages/studio`.
+    pub ui_dir: Option<PathBuf>,
     #[serde(default)]
     pub lora_dirs: Vec<PathBuf>,
     #[serde(default)]
@@ -143,6 +145,10 @@ pub enum ConfigError {
         config_path: PathBuf,
         data_dir: PathBuf,
     },
+    UiNotBuilt {
+        config_path: PathBuf,
+        ui_dir: PathBuf,
+    },
     UnnamedModelSet {
         config_path: PathBuf,
         /// From 1.
@@ -194,6 +200,16 @@ impl fmt::Display for ConfigError {
                 config_path.display(),
                 data_dir.display()
             ),
+            ConfigError::UiNotBuilt {
+                config_path,
+                ui_dir,
+            } => write!(
+                f,
+                "ui_dir in {} is {}, which has no index.html; build the UI with \
+                 `pnpm -F studio build`, or remove ui_dir",
+                config_path.display(),
+                ui_dir.display()
+            ),
             ConfigError::UnnamedModelSet {
                 config_path,
                 position,
@@ -239,6 +255,9 @@ pub fn load(config_path: &Path) -> Result<Config, ConfigError> {
         Ok(())
     };
     resolve(&mut config.data_dir)?;
+    if let Some(ui_dir) = &mut config.ui_dir {
+        resolve(ui_dir)?;
+    }
     if let Some(basalt) = &mut config.basalt {
         resolve(&mut basalt.program)?;
         resolve(&mut basalt.model)?;
@@ -264,6 +283,14 @@ pub fn load(config_path: &Path) -> Result<Config, ConfigError> {
         return Err(ConfigError::DataDirHoldsConfig {
             config_path: config_path.to_path_buf(),
             data_dir: config.data_dir,
+        });
+    }
+    if let Some(ui_dir) = &config.ui_dir
+        && !ui_dir.join("index.html").is_file()
+    {
+        return Err(ConfigError::UiNotBuilt {
+            config_path: config_path.to_path_buf(),
+            ui_dir: ui_dir.clone(),
         });
     }
     Ok(config)
@@ -373,6 +400,7 @@ mod tests {
         let config: Config = toml::from_str(include_str!("../studio.example.toml")).unwrap();
 
         assert_eq!(config.port, 4600);
+        assert_eq!(config.ui_dir, Some("../studio/out".into()));
         assert_eq!(config.lora_exclude_dirs.len(), 1);
         assert_eq!(config.thresholds, Thresholds::default());
         check_model_sets(&config, Path::new("studio.example.toml")).unwrap();
@@ -599,6 +627,25 @@ mod tests {
         assert_eq!(config.wildcard_dirs, [folder.path().join("wildcards")]);
         let prompts = folder.path().with_file_name("prompts");
         assert_eq!(config.prompt_file_dirs, [prompts]);
+    }
+
+    #[test]
+    fn ui_dir_is_resolved_and_must_hold_an_export() {
+        let folder = tempfile::tempdir().unwrap();
+        let config_path = folder.path().join("studio.toml");
+        let exclude_dir = folder.path().display();
+        let text = format!("ui_dir = 'ui/out'\nlora_exclude_dirs = ['{exclude_dir}']");
+        fs::write(&config_path, text).unwrap();
+        let ui_dir = folder.path().join("ui").join("out");
+
+        let message = load(&config_path).unwrap_err().to_string();
+        for part in ["ui_dir", "pnpm -F studio build", ui_dir.to_str().unwrap()] {
+            assert!(message.contains(part), "{message}");
+        }
+
+        fs::create_dir_all(&ui_dir).unwrap();
+        fs::write(ui_dir.join("index.html"), "").unwrap();
+        assert_eq!(load(&config_path).unwrap().ui_dir, Some(ui_dir));
     }
 
     #[test]

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { StudioClient } from '@/api/client';
 
-import { createFakeClient } from '@/api/fake/client';
+import { createFakeClient } from '@/test/fake/client';
 import { button, currentStep, elapse, renderStudio } from '@/test/renderStudio';
 
 const width = () => screen.getByRole('spinbutton', { name: '寬' });

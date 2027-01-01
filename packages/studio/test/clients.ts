@@ -3,7 +3,7 @@ import { act } from '@testing-library/react';
 import type { StudioClient } from '@/api/client';
 import type { LoadedSnapshot, StudioSnapshot } from '@/api/types';
 
-import { createFakeClient } from '@/api/fake/client';
+import { createFakeClient } from '@/test/fake/client';
 
 export const loadedSnapshot = (client: StudioClient): LoadedSnapshot => {
   const snapshot = client.getSnapshot();

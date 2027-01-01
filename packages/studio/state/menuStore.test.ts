@@ -2,10 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { StudioClient } from '@/api/client';
 
-import { createFakeClient } from '@/api/fake/client';
 import { createDraftStore } from '@/state/draftStore';
 import { createMenuStore } from '@/state/menuStore';
 import { createConnectionClient, loadedSnapshot } from '@/test/clients';
+import { createFakeClient } from '@/test/fake/client';
 
 const BATCH = 'coast-dawn';
 const DRAW = {
@@ -98,6 +98,25 @@ describe('menuStore', () => {
     await setConnection('connected');
 
     expect(saveMenu).toHaveBeenCalledTimes(2);
+  });
+
+  it('saves again when a save from before the connection fails late', async () => {
+    const { client, setConnection } = createConnectionClient('lost');
+    let reject: (error: Error) => void = () => {};
+    const saveMenu = vi
+      .fn(client.saveMenu)
+      .mockImplementationOnce(() => new Promise((_, fail) => (reject = fail)));
+    const menuStore = createMenuStore({ ...client, saveMenu });
+    menuStore.change('menu-base', { draw: DRAW });
+    await vi.advanceTimersByTimeAsync(1000);
+
+    await setConnection('connected');
+    expect(saveMenu).toHaveBeenCalledTimes(1);
+    reject(new Error('無法連線'));
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(saveMenu).toHaveBeenCalledTimes(2);
+    expect(menuStore.getState().drafts.size).toBe(0);
   });
 
   it('duplicates a menu with its latest edits', async () => {

@@ -3,9 +3,9 @@ import { expect, it } from 'vitest';
 
 import type { Batch, BatchStatus, ImageRecord } from '@/api/types';
 
-import { createFakeClient } from '@/api/fake/client';
-import { seedBatch, seedBatches } from '@/api/fake/seed';
 import { loadedSnapshot } from '@/test/clients';
+import { createFakeClient } from '@/test/fake/client';
+import { seedBatch, seedBatches } from '@/test/fake/seed';
 import { button, currentStep, elapse, renderStudio } from '@/test/renderStudio';
 
 const CREATED_AT = '2026-12-31T00:00:00Z';
@@ -118,10 +118,12 @@ it('shows values that are zero or not used', () => {
       dynamicSeed: null,
       loras: [{ lora: 'ink-wash', weight: 0, drawn: false }],
       negativePrompt: '',
+      template: '',
     })
   );
 
   expect(within(pane()).getByRole('listitem')).toHaveTextContent('ink-wash 0');
+  expect(valueOf('範本原文')).toHaveTextContent('無');
   expect(valueOf('負面提示詞')).toHaveTextContent('無');
   expect(valueOf('動態提示詞的 seed')).toHaveTextContent('沒有使用');
 });

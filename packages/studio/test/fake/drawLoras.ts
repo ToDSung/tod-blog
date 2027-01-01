@@ -1,6 +1,6 @@
 import type { ImageRecord, LoraMenu } from '@/api/types';
 
-import { seededRandom } from '@/api/fake/random';
+import { seededRandom } from '@/test/fake/random';
 
 export const drawLoras = (
   menus: LoraMenu[],

@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 
 import type { StudioClient } from '@/api/client';
 
-import { createFakeClient } from '@/api/fake/client';
 import { loadedSnapshot, withSnapshot } from '@/test/clients';
+import { createFakeClient } from '@/test/fake/client';
 import { button, elapse, renderStudio } from '@/test/renderStudio';
 
 type User = ReturnType<typeof renderStudio>;
@@ -76,7 +76,7 @@ it.each([
       name: '固定',
     })
   );
-  await setNumber(user, `${label}的值`, '42');
+  await setNumber(user, `${label} 的值`, '42');
   await elapse(1000);
 
   const { settings } = loadedSnapshot(client).batches[0];
@@ -204,7 +204,7 @@ describe('an invalid number', () => {
     const user = renderStudio('/?batch=lake-valley');
     await user.click(screen.getAllByRole('radio', { name: '固定' })[0]);
 
-    await setNumber(user, '取樣的 seed的值', '-1');
+    await setNumber(user, '取樣的 seed 的值', '-1');
     await user.click(button('產生提示詞'));
     expect(
       screen.getByText(

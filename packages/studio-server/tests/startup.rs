@@ -90,6 +90,18 @@ fn ac_30_refuses_nonexistent_exclude_dir() {
     assert!(stderr.contains(&nonexistent), "{stderr}");
 }
 
+#[test]
+fn refuses_a_ui_dir_without_a_build() {
+    let folder = tempfile::tempdir().unwrap();
+    let config_path = folder.path().join("studio.toml");
+    let text = "port = 0\nlora_exclude_dirs = ['.']\nui_dir = 'out'\n";
+    fs::write(&config_path, text).unwrap();
+
+    let stderr = stderr_of_refused_start(&["--config", config_path.to_str().unwrap()]);
+
+    assert!(stderr.contains("pnpm -F studio build"), "{stderr}");
+}
+
 #[cfg(not(debug_assertions))]
 #[test]
 fn release_build_refuses_fake_engines() {

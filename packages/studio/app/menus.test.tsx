@@ -1,8 +1,8 @@
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { createFakeClient } from '@/api/fake/client';
 import { useMenus } from '@/state/useMenus';
+import { createFakeClient } from '@/test/fake/client';
 import { button, elapse, renderStudio } from '@/test/renderStudio';
 
 /** Edits a menu on every screen, also where a locked batch has no controls. */

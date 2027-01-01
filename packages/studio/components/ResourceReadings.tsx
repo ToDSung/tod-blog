@@ -3,33 +3,49 @@ import { cn } from 'cn';
 import type { Resources } from '@/api/types';
 
 import { formatGib } from '@/lib/batch';
+import { isLow } from '@/lib/resources';
 
 export interface ResourceReadingsProps {
   resources: Resources;
 }
+
+const show = (value: number | null, format: (value: number) => string) =>
+  value === null ? '—' : format(value);
 
 const ResourceReadings = ({ resources }: ResourceReadingsProps) => {
   const { commit, gpu, ram, vram } = resources;
   const readings = [
     {
       label: '可用 RAM',
-      value: formatGib(ram.availableMib),
-      low: ram.availableMib < ram.warnBelowMib,
+      value: show(ram.availableMib, formatGib),
+      low: isLow(ram),
     },
     {
       label: '可用 commit',
-      value: formatGib(commit.availableMib),
-      low: commit.availableMib < commit.warnBelowMib,
+      value: show(commit.availableMib, formatGib),
+      low: isLow(commit),
     },
-    { label: '可用 VRAM', value: formatGib(vram.availableMib), low: false },
-    { label: 'GPU', value: `${gpu.usagePercent}%`, low: false },
-    { label: 'GPU 溫度', value: `${gpu.temperatureC}°C`, low: false },
+    {
+      label: '可用 VRAM',
+      value: show(vram.availableMib, formatGib),
+      low: false,
+    },
+    {
+      label: 'GPU',
+      value: show(gpu.usagePercent, value => `${value}%`),
+      low: false,
+    },
+    {
+      label: 'GPU 溫度',
+      value: show(gpu.temperatureC, value => `${value}°C`),
+      low: false,
+    },
   ];
 
   return (
     <dl
       aria-label='資源'
-      className='flex items-center gap-3 text-[0.8rem] whitespace-nowrap'
+      className='flex items-center gap-x-3 text-[0.8rem] whitespace-nowrap max-xl:w-80 max-xl:shrink-0 max-xl:flex-wrap max-xl:justify-end'
     >
       {readings.map(({ label, low, value }) => (
         <div

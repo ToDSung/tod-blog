@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import type { LoraMenu } from '@/api/types';
 
-import { drawLoras } from '@/api/fake/drawLoras';
-import { seededRandom } from '@/api/fake/random';
 import { describeDraw } from '@/app/loras/describeDraw';
+import { drawLoras } from '@/test/fake/drawLoras';
+import { seededRandom } from '@/test/fake/random';
 
 const menuWith = (
   id: string,

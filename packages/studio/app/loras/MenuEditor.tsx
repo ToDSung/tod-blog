@@ -24,6 +24,7 @@ import MenuName from '@/app/loras/MenuName';
 import NumberField from '@/components/NumberField';
 import Pane from '@/components/Pane';
 import { useAnnouncement } from '@/components/useAnnouncement';
+import { LORA_RANGE } from '@/lib/numbers';
 import { useMenus } from '@/state/useMenus';
 import { itemLabels } from '@/steps/settings/menus/itemLabels';
 
@@ -103,8 +104,8 @@ const MenuEditor = ({
 
   const drawFields = [
     { key: 'count', label: '抽選數量', min: 0, step: 1 },
-    { key: 'minMultiplier', label: '權重倍率下限', step: 0.1 },
-    { key: 'maxMultiplier', label: '權重倍率上限', step: 0.1 },
+    { key: 'minMultiplier', label: '權重倍率下限', step: 0.1, ...LORA_RANGE },
+    { key: 'maxMultiplier', label: '權重倍率上限', step: 0.1, ...LORA_RANGE },
   ] as const;
 
   return (

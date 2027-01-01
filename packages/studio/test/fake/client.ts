@@ -17,25 +17,6 @@ import type {
 } from '@/api/types';
 
 import {
-  engineOutput,
-  landscapeBackground,
-  landscapePrompt,
-} from '@/api/fake/content';
-import { PromptSyntaxError, parsePrompt } from '@/api/fake/dynamicPrompts';
-import { seededRandom } from '@/api/fake/random';
-import {
-  LORA_FILES,
-  MODEL_SETS,
-  SAMPLERS,
-  SCHEDULERS,
-  defaultSettings,
-  fakeImage,
-  seedBatches,
-  seedMenus,
-  seedTemplates,
-  settingsOfRecord,
-} from '@/api/fake/seed';
-import {
   ENGINE_FOR_WORK,
   acceptsEdits,
   completedImages,
@@ -49,6 +30,25 @@ import { ENGINE_LABEL, STAGE_LABEL, STATUS_LABEL } from '@/lib/labels';
 import { fittingSets } from '@/lib/modelSets';
 import { NUMBER_SETTINGS, describeProblem } from '@/lib/numbers';
 import { describeOversize, stageSettings, stagesInUse } from '@/lib/stages';
+import {
+  engineOutput,
+  landscapeBackground,
+  landscapePrompt,
+} from '@/test/fake/content';
+import { PromptSyntaxError, parsePrompt } from '@/test/fake/dynamicPrompts';
+import { seededRandom } from '@/test/fake/random';
+import {
+  LORA_FILES,
+  MODEL_SETS,
+  SAMPLERS,
+  SCHEDULERS,
+  defaultSettings,
+  fakeImage,
+  seedBatches,
+  seedMenus,
+  seedTemplates,
+  settingsOfRecord,
+} from '@/test/fake/seed';
 
 const TICK_MS = 80;
 const START_TICKS = 15;

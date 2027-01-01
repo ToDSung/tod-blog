@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it, vi } from 'vitest';
 
 import RootLayout from '@/app/layout';
+import { startServer } from '@/test/server';
 
 it('is dark whatever the system prefers', () => {
   const markup = renderToStaticMarkup(<RootLayout>{null}</RootLayout>);
@@ -14,6 +15,7 @@ it('is dark whatever the system prefers', () => {
 });
 
 it('shows dark toasts', async () => {
+  startServer();
   render(<RootLayout>{null}</RootLayout>, { container: document });
 
   await act(async () => {

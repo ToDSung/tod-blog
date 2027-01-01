@@ -10,6 +10,7 @@ import type { LoraMenuItem } from '@/api/types';
 import LoraName from '@/app/loras/LoraName';
 import MoveButtons from '@/components/MoveButtons';
 import NumberField from '@/components/NumberField';
+import { LORA_RANGE } from '@/lib/numbers';
 
 const SLIDER_MIN = -1;
 const SLIDER_MAX = 2;
@@ -71,6 +72,7 @@ const MenuItemRow = ({
         step={0.05}
         value={weight}
         onValueChange={next => onChange({ weight: next })}
+        {...LORA_RANGE}
       />
       <span className='flex'>
         <MoveButtons

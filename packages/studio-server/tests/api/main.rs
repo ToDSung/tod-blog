@@ -19,3 +19,4 @@ mod routes;
 #[path = "../queue/support.rs"]
 #[expect(dead_code, reason = "only the queue tests use the rest")]
 mod support;
+mod ui;

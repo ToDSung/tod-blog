@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest';
 import type { StudioClient } from '@/api/client';
 import type { Batch } from '@/api/types';
 
-import { createFakeClient } from '@/api/fake/client';
-import { seedBatch } from '@/api/fake/seed';
 import { loadedSnapshot } from '@/test/clients';
+import { createFakeClient } from '@/test/fake/client';
+import { seedBatch } from '@/test/fake/seed';
 import { button, currentStep, elapse, renderStudio } from '@/test/renderStudio';
 
 type User = ReturnType<typeof renderStudio>;

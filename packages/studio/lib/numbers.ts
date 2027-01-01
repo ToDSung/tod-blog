@@ -17,6 +17,9 @@ export const NUMBER_SETTINGS = {
   imagesPerPrompt: { label: '每則張數', min: 1, max: 100, step: 1 },
 };
 
+/** FR-5.2 and FR-5.7: the weight of a LoRA and both multipliers. */
+export const LORA_RANGE = { min: -10, max: 10 };
+
 /** Null when the text is a number that the range accepts. */
 export const describeProblem = (
   label: string,

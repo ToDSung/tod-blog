@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use reqwest::Method;
+use reqwest::{Method, Response};
 use serde_json::{Map, Value, json};
 use tokio::io::AsyncWriteExt;
 use tokio::net::TcpStream;
@@ -34,6 +34,11 @@ fn names(data: &Map<String, Value>) -> Vec<&str> {
     names.collect()
 }
 
+fn revision_of(answer: &Response) -> u64 {
+    let revision = &answer.headers()["studio-revision"];
+    revision.to_str().unwrap().parse().unwrap()
+}
+
 #[tokio::test]
 async fn first_message_has_everything_and_later_ones_only_what_changed() {
     let studio = Studio::new();
@@ -50,13 +55,75 @@ async fn first_message_has_everything_and_later_ones_only_what_changed() {
     let path = format!("/batches/{id}/name");
     let request = api.request(Method::PUT, &path);
     let response = request.json(&json!({ "name": "quiet lake" })).send().await;
-    let revision = response.unwrap().headers()["studio-revision"].clone();
-    let revision: u64 = revision.to_str().unwrap().parse().unwrap();
+    let revision = revision_of(&response.unwrap());
 
     let message = events.next().await.unwrap();
     assert_eq!(keys(&message), ["batches", "revision"]);
     assert!(message["revision"].as_u64().unwrap() >= revision);
     assert_eq!(names(&message), ["quiet lake"]);
+}
+
+#[tokio::test]
+async fn engine_request_has_a_revision_that_comes_with_its_result() {
+    let studio = Studio::new();
+    studio.world.never_ready();
+    let api = Api::serve(&studio).await;
+    let mut events = api.events().await;
+    events.next().await.unwrap();
+
+    let start = api.request(Method::POST, "/engine/start");
+    let start = start.json(&json!({ "engine": "basalt" }));
+    let stop = api.request(Method::POST, "/engine/stop");
+    // A stop can already have ended.
+    for (request, state) in [(start, "starting"), (stop, "stop")] {
+        let revision = revision_of(&request.send().await.unwrap());
+        assert!(events.data["revision"].as_u64().unwrap() < revision);
+        events
+            .wait_until(|data| data["revision"].as_u64().unwrap() >= revision)
+            .await;
+        let engine = &events.data["engine"]["state"];
+        assert!(engine.as_str().unwrap().starts_with(state), "{engine}");
+    }
+}
+
+#[tokio::test]
+async fn start_that_fails_twice_in_the_same_way_has_a_new_revision_each_time() {
+    let studio = Studio::new();
+    *studio.world.start_error.lock().unwrap() = Some(2);
+    let api = Api::serve(&studio).await;
+    let mut events = api.events().await;
+    events.next().await.unwrap();
+
+    let start = api.request(Method::POST, "/engine/start");
+    let start = start.json(&json!({ "engine": "comfyUi" })).send();
+    start.await.unwrap();
+    events
+        .wait_until(|data| data["engine"]["state"] == "failed")
+        .await;
+    let failed = events.data["engine"].clone();
+
+    for _ in 0..2 {
+        let retry = api.request(Method::POST, "/engine/retry").send().await;
+        let revision = revision_of(&retry.unwrap());
+        assert!(events.data["revision"].as_u64().unwrap() < revision);
+        events
+            .wait_until(|data| {
+                data["revision"].as_u64().unwrap() >= revision && data["engine"] == failed
+            })
+            .await;
+    }
+}
+
+#[tokio::test]
+async fn revision_is_larger_after_a_restart() {
+    let studio = Studio::new();
+    studio.queue.create_batch().unwrap();
+    let before = studio.queue.revision();
+    time::sleep(Duration::from_millis(50)).await;
+
+    let studio = studio.restart();
+
+    assert!(studio.queue.revision() > before);
 }
 
 #[tokio::test]

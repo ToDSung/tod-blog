@@ -9,9 +9,9 @@ import type {
   SecondStageSettings,
 } from '@/api/types';
 
-import { createFakeClient } from '@/api/fake/client';
-import { MODEL_SETS, defaultSettings, seedBatch } from '@/api/fake/seed';
 import { loadedSnapshot } from '@/test/clients';
+import { createFakeClient } from '@/test/fake/client';
+import { MODEL_SETS, defaultSettings, seedBatch } from '@/test/fake/seed';
 import { button, elapse, renderStudio } from '@/test/renderStudio';
 
 type User = ReturnType<typeof renderStudio>;

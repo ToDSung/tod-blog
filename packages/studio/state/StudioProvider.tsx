@@ -12,7 +12,7 @@ import type { DraftStore } from '@/state/draftStore';
 import type { MenuStore } from '@/state/menuStore';
 import type { ReactNode } from 'react';
 
-import { createFakeClient } from '@/api/fake/client';
+import { createHttpClient } from '@/api/httpClient';
 import { createDraftStore } from '@/state/draftStore';
 import { createMenuStore } from '@/state/menuStore';
 
@@ -45,16 +45,14 @@ export const useSnapshot = () => {
   return snapshot;
 };
 
-const subscribeToNothing = () => () => {};
-
 export interface StudioProviderProps {
   children: ReactNode;
   createClient?: () => StudioClient;
 }
 
-const StudioProvider = ({
+const ConnectedStudio = ({
   children,
-  createClient = createFakeClient,
+  createClient = createHttpClient,
 }: StudioProviderProps) => {
   const [studio] = useState<Studio>(() => {
     const client = createClient();
@@ -65,15 +63,8 @@ const StudioProvider = ({
       draftStore: createDraftStore(client, menuStore),
     };
   });
-  // The state lives in the browser only, so the prerendered page cannot match it.
-  const inBrowser = useSyncExternalStore(
-    subscribeToNothing,
-    () => true,
-    () => false
-  );
 
   const { connection } = useConnection(studio.client);
-  if (!inBrowser) return null;
 
   return (
     <StudioContext value={studio}>
@@ -89,6 +80,18 @@ const StudioProvider = ({
       )}
     </StudioContext>
   );
+};
+
+const subscribeToNothing = () => () => {};
+
+const StudioProvider = (props: StudioProviderProps) => {
+  // The state lives in the browser only, so the prerendered page cannot match it.
+  const inBrowser = useSyncExternalStore(
+    subscribeToNothing,
+    () => true,
+    () => false
+  );
+  return inBrowser && <ConnectedStudio {...props} />;
 };
 
 export default StudioProvider;

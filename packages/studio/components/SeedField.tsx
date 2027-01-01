@@ -57,8 +57,8 @@ const SeedField = ({
         </ToggleGroup>
         {seed.mode === 'fixed' && (
           <NumberField
-            aria-label={`${label}的值`}
-            className='max-w-40'
+            aria-label={`${label} 的值`}
+            className='max-w-48'
             disabled={disabled}
             label={label}
             max={MAX_SEED}

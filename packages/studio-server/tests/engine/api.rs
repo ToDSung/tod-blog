@@ -29,7 +29,7 @@ impl Api {
         let events = Events::start(&config, queue.clone(), FakeResources::plenty()).await;
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
         let port = listener.local_addr().unwrap().port();
-        let router = api::router(port, queue, events);
+        let router = api::router(port, None, queue, events);
         tokio::spawn(async move { axum::serve(listener, router).await });
         Self {
             origin: format!("http://127.0.0.1:{port}"),

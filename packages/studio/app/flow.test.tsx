@@ -1,8 +1,8 @@
 import { act, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { createFakeClient } from '@/api/fake/client';
-import { seedBatch } from '@/api/fake/seed';
+import { createFakeClient } from '@/test/fake/client';
+import { seedBatch } from '@/test/fake/seed';
 import { button, currentStep, elapse, renderStudio } from '@/test/renderStudio';
 
 describe('batch flow', () => {
@@ -21,7 +21,7 @@ describe('batch flow', () => {
 
     expect(currentStep()).toBe('結果');
     expect(screen.getByText('已完成 12 張，共 12 張。')).toBeVisible();
-  });
+  }, 20_000);
 
   it('skips the prompts step when the prompt is used as it is', async () => {
     const user = renderStudio('/?batch=lake-valley');

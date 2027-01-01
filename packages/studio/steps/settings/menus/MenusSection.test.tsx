@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 
 import type { StudioClient } from '@/api/client';
 
-import { createFakeClient } from '@/api/fake/client';
 import { loadedSnapshot } from '@/test/clients';
+import { createFakeClient } from '@/test/fake/client';
 import { button, elapse, renderStudio } from '@/test/renderStudio';
 
 const DRAFT = '/?batch=lake-valley';

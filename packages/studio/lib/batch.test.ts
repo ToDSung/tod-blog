@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import type { BatchStatus } from '@/api/types';
 
-import { seedBatch } from '@/api/fake/seed';
 import { batchAhead, plannedImages, progressPercent } from '@/lib/batch';
+import { seedBatch } from '@/test/fake/seed';
 
 const createdAt = '2026-12-31T00:00:00Z';
 const batch = (

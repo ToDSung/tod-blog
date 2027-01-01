@@ -4,9 +4,11 @@ import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { NumberFieldProps } from '@/components/NumberField';
+import type { ReactNode } from 'react';
 
 import NumberField from '@/components/NumberField';
 import StudioProvider from '@/state/StudioProvider';
+import { createFakeClient } from '@/test/fake/client';
 
 const report = vi.fn();
 
@@ -32,6 +34,10 @@ const Example = (props: Partial<NumberFieldProps>) => {
   );
 };
 
+const Studio = ({ children }: { children: ReactNode }) => (
+  <StudioProvider createClient={createFakeClient}>{children}</StudioProvider>
+);
+
 const input = () => screen.getByRole('spinbutton');
 
 describe('NumberField', () => {
@@ -42,7 +48,7 @@ describe('NumberField', () => {
   });
 
   it('keeps an invalid text with the reason once it loses focus, until it is corrected', async () => {
-    render(<Example />, { wrapper: StudioProvider });
+    render(<Example />, { wrapper: Studio });
     const reason = '數字要是 2 到 20 之間的整數。';
 
     await user.clear(input());
@@ -76,7 +82,7 @@ describe('NumberField', () => {
     ['0', { max: undefined, min: 1 }, '數字要是 1 以上的整數。'],
     ['', { max: undefined, min: undefined, step: 0.05 }, '數字要是數字。'],
   ])('judges "%s" with %o', async (text, props, reason) => {
-    render(<Example {...props} />, { wrapper: StudioProvider });
+    render(<Example {...props} />, { wrapper: Studio });
 
     await user.clear(input());
     if (text) await user.type(input(), text);
@@ -90,7 +96,7 @@ describe('NumberField', () => {
   });
 
   it('announces the reason in a region that was there before', async () => {
-    const { container } = render(<Example />, { wrapper: StudioProvider });
+    const { container } = render(<Example />, { wrapper: Studio });
     const region = container.querySelector('[aria-live="polite"]');
     expect(region).toBeEmptyDOMElement();
 
@@ -101,7 +107,7 @@ describe('NumberField', () => {
   });
 
   it('follows a value that something else changed', async () => {
-    render(<Example />, { wrapper: StudioProvider });
+    render(<Example />, { wrapper: Studio });
     await user.clear(input());
 
     await user.click(screen.getByRole('button'));
@@ -111,7 +117,7 @@ describe('NumberField', () => {
   });
 
   it('forgets an unfinished text when it is disabled', async () => {
-    const { rerender } = render(<Example />, { wrapper: StudioProvider });
+    const { rerender } = render(<Example />, { wrapper: Studio });
     await user.clear(input());
 
     rerender(<Example disabled />);

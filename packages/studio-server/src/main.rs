@@ -113,7 +113,12 @@ async fn run(cli: Cli) -> Result<(), Box<dyn Error>> {
     monitor::start_logging(resource_log, readings.clone(), queue.follow_activity());
 
     let events = Events::start(&config, queue.clone(), readings).await;
-    let router = api::router(address.port(), queue, events.clone());
+    let router = api::router(
+        address.port(),
+        config.ui_dir.as_deref(),
+        queue,
+        events.clone(),
+    );
     let stop = async move {
         wait_for_ctrl_c().await;
         events.close();

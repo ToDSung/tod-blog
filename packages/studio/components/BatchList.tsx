@@ -120,7 +120,10 @@ const BatchList = ({ selectedId }: BatchListProps) => {
                 onClick={() => select(id)}
               >
                 <span className='flex w-full items-center gap-2 pr-7'>
-                  <span className='min-w-0 flex-1 truncate text-sm font-medium'>
+                  <span
+                    className='min-w-0 flex-1 truncate text-sm font-medium'
+                    title={name}
+                  >
                     {name}
                   </span>
                   <StatusBadge status={status} />
