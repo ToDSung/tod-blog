@@ -97,8 +97,19 @@
 | --- | --- | --- | --- |
 | 4.1 | 補完 `smoke.ps1`，以真正的引擎執行整個流程。依 FR-6 的紀錄調整門檻，結果寫回 spec | packages/studio-server/scripts/smoke.ps1、packages/studio-server/studio.example.toml、specs/studio/spec.md | AC-37、AC-38、AC-39 |
 | 4.2 | 文件：`packages/studio-server/README.md` 寫安裝、設定、啟動、常見的拒絕原因，以及異常關機後如何查看資源紀錄。AGENTS.md 加上兩個 package 的檢查指令。backend-roadmap.md 的狀態改成現況 | packages/studio-server/README.md、AGENTS.md、.agents/docs/backend-roadmap.md | 新的 context 只依 README，在另一個 clone 以 `--fake-engines` 啟動 server 並開啟介面 |
-| 4.3 | owner 實際使用，完成至少一個 10 張以上的批次。這一步由 owner 執行 | 無 | owner 確認。發現的問題各自列成任務，處理完才進行 4.R |
-| 4.R | 最後審查，並更新 spec 的狀態行 | specs/studio | AC-1 到 AC-53 逐條附輸出 |
+| 4.3 | owner 實際使用，完成至少一個 10 張以上的批次。這一步由 owner 執行 | 無 | owner 確認。發現的問題各自列成任務，處理完才進行 5.R |
+
+## Phase 5：試用後的調整
+
+4.3 的第一次試用提出的修改。依序執行。
+
+| 編號 | 任務 | 檔案範圍 | 驗收 |
+| --- | --- | --- | --- |
+| 5.1 | server：刪除圖片，擴大可以刪除的批次狀態，讀取參考圖，重畫與載回設定保留參考圖，以及 `clear_on_exit`（FR-3.3、FR-8.7、FR-9.9、FR-9.10） | packages/studio-server | AC-54 到 AC-61。`API.md` 列出新的端點與欄位 |
+| 5.2 | 介面：合併生圖與結果，以 Dialog 放大與下載圖片，顯示參考圖並可以並排比較，刪除圖片與批次，說明關閉時會清除（第 5 節的「介面版面」、FR-3.3、FR-8.4、FR-8.7、FR-9.9、FR-9.10） | packages/studio | 測試包含：1. 生圖途中自動顯示最新的圖片，選取後維持該張。2. 批次完成時留在同一個步驟。3. 刪除前出現確認，取消時保留。4. 刪除最後一張後，批次仍可以開啟。5. 沒有參考圖時不顯示並排的切換。另外以 `--fake-engines` 在瀏覽器走完這些操作，附 1440 乘 900 的深色截圖 |
+| 5.3 | 代入 owner 現有 workflow 的模型名稱與 LoRA 選單。只修改本機的 `studio.toml` 與 `data_dir`，不進版控 | 無 | 介面列出模型組合與選單，排除的 LoRA 不在其中 |
+| 5.4 | owner 再次試用 | 無 | owner 確認 |
+| 5.R | 最後審查，並更新 spec 的狀態行 | specs/studio | AC-1 到 AC-61 逐條附輸出 |
 
 ## 里程碑與依賴
 
@@ -122,7 +133,7 @@
                                                               3.R ─> owner 驗收
                                                                       │
    ┌──────────────────────────────────────────────────────────────────┘
-   └─> 4.1 實機整合 ─> 4.2 文件 ─> 4.3 owner 使用 ─> 4.R
+   └─> 4.1 實機整合 ─> 4.2 文件 ─> 4.3 owner 使用 ─> 5.1 ─> 5.2 ─> 5.3 ─> 5.4 ─> 5.R
 ```
 
 可以平行的有三組：1.2 與 1.3；2.1、2.2 與 2.3；3.2 到 3.5。其餘依箭頭順序執行。
