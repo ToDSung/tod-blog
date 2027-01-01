@@ -1,0 +1,383 @@
+import type {
+  Batch,
+  BatchImage,
+  BatchSettings,
+  BatchStatus,
+  ImageRecord,
+  LoraMenu,
+  LoraMenuItem,
+  ModelSet,
+  PromptTemplate,
+  Seed,
+} from '@/api/types';
+
+import { landscapePrompt } from '@/api/fake/content';
+import { drawLoras } from '@/api/fake/drawLoras';
+import { parsePrompt } from '@/api/fake/dynamicPrompts';
+import { seededRandom } from '@/api/fake/random';
+import { statusWork } from '@/lib/batch';
+
+const item = (
+  lora: string,
+  enabled: boolean,
+  weight: number,
+  fileMissing = false
+): LoraMenuItem => ({ id: lora, lora, enabled, weight, fileMissing });
+
+export const seedMenus = (): LoraMenu[] => [
+  {
+    id: 'menu-base',
+    name: '基礎風格',
+    draw: { count: 0, minMultiplier: 0.8, maxMultiplier: 1.2, scope: 'own' },
+    items: [
+      item('ink-wash', true, 0.8),
+      item('film-grain', true, 0.35),
+      item('soft-light', false, 0.5),
+      item('paper-texture', false, 0.4),
+    ],
+  },
+  {
+    id: 'menu-weather',
+    name: '天氣隨機',
+    draw: {
+      count: 2,
+      minMultiplier: 0.8,
+      maxMultiplier: 1.2,
+      scope: 'ownAndPrevious',
+    },
+    items: [
+      item('mist-layer', false, 0.6),
+      item('rain-streak', false, 0.5),
+      item('golden-hour', false, 0.7),
+      item('snow-fall', false, 0.55),
+      item('cloud-study', false, 0),
+    ],
+  },
+  {
+    id: 'menu-composition',
+    name: '構圖輔助',
+    draw: { count: 0, minMultiplier: 1, maxMultiplier: 1, scope: 'own' },
+    items: [
+      item('wide-vista', true, 0.45),
+      item('low-horizon', false, 0.3),
+      item('old-canvas', false, 0.5, true),
+    ],
+  },
+  {
+    id: 'menu-night',
+    name: '夜色',
+    draw: { count: 1, minMultiplier: -1, maxMultiplier: 1, scope: 'own' },
+    items: [
+      item('blue-hour', true, 0.6),
+      item('star-field', false, 0.4),
+      item('moon-glow', false, 0.5),
+    ],
+  },
+  {
+    id: 'menu-empty',
+    name: '還沒整理',
+    draw: { count: 0, minMultiplier: 1, maxMultiplier: 1, scope: 'own' },
+    items: [],
+  },
+];
+
+export const LORA_FILES = [
+  'blue-hour',
+  'cloud-study',
+  'film-grain',
+  'golden-hour',
+  'ink-wash',
+  'low-horizon',
+  'mist-layer',
+  'moon-glow',
+  'paper-texture',
+  'rain-streak',
+  'river-stone',
+  'snow-fall',
+  'soft-light',
+  'star-field',
+  'wide-vista',
+];
+
+export const seedTemplates = (): PromptTemplate[] => [
+  {
+    id: 'template-1',
+    kind: 'system',
+    name: '風景描述',
+    text: defaultSettings().systemPrompt,
+  },
+  {
+    id: 'template-2',
+    kind: 'system',
+    name: '短句風格',
+    text: '把主題改寫成一句不超過 30 字的生圖提示詞。',
+  },
+  {
+    id: 'template-3',
+    kind: 'user',
+    name: '湖泊四季',
+    text: '同一座湖泊在不同季節的樣子，每則一個季節。',
+  },
+];
+
+export const MODEL_SETS: ModelSet[] = [
+  {
+    id: 'z-image',
+    name: 'Z-Image',
+    defaults: {
+      width: 768,
+      height: 960,
+      steps: 5,
+      cfg: 1,
+      sampler: 'euler',
+      scheduler: 'simple',
+    },
+  },
+  {
+    id: 'z-image-soft',
+    name: 'Z-Image（柔和）',
+    defaults: {
+      width: 1024,
+      height: 768,
+      steps: 8,
+      cfg: 1.5,
+      sampler: 'dpmpp_2m',
+      scheduler: 'normal',
+    },
+  },
+];
+
+export const defaultSettings = (): BatchSettings => ({
+  promptMode: 'generate',
+  systemPrompt:
+    '你負責把使用者的主題改寫成生圖提示詞。每則描述一個風景，依序寫出主體、時間與天氣、光線、色調與筆觸，不超過 80 字。',
+  userPrompt:
+    '山谷與湖泊的風景，每則用不同的時間與天氣，整體保持安靜、留白多的畫面。',
+  reference: null,
+  promptCount: 4,
+  dynamicPrompts: false,
+  dynamicSeed: { mode: 'random' },
+  menuIds: ['menu-base', 'menu-weather'],
+  loraSeed: { mode: 'random' },
+  modelSetId: MODEL_SETS[0].id,
+  ...MODEL_SETS[0].defaults,
+  negativePrompt: '',
+  samplingSeed: { mode: 'random' },
+  imagesPerPrompt: 3,
+});
+
+const seedValue = (seed: Seed, random: number) =>
+  seed.mode === 'fixed' ? seed.value : random;
+
+export const fakeImage = (
+  {
+    appliedMenus,
+    id,
+    prompts,
+    settings,
+  }: Pick<Batch, 'appliedMenus' | 'id' | 'prompts' | 'settings'>,
+  index: number
+): BatchImage => {
+  const promptIndex = Math.floor(index / settings.imagesPerPrompt);
+  const { samplingSeed } = settings;
+  const loraSeed = seedValue(settings.loraSeed, 77120 + index * 13);
+  const dynamicSeed = settings.dynamicPrompts
+    ? seedValue(settings.dynamicSeed, 5120 + index * 17)
+    : null;
+  const expandsHere = settings.promptMode === 'direct' && dynamicSeed !== null;
+  const prompt = expandsHere
+    ? parsePrompt(settings.userPrompt)(seededRandom(dynamicSeed))
+    : (prompts[promptIndex]?.text ?? settings.userPrompt);
+  return {
+    id: `${id}-image-${index + 1}`,
+    state: 'complete',
+    record: {
+      prompt,
+      template: settings.userPrompt,
+      modelSetName:
+        MODEL_SETS.find(
+          ({ id: modelSetId }) => modelSetId === settings.modelSetId
+        )?.name ?? settings.modelSetId,
+      negativePrompt: settings.negativePrompt,
+      width: settings.width,
+      height: settings.height,
+      steps: settings.steps,
+      cfg: settings.cfg,
+      sampler: settings.sampler,
+      scheduler: settings.scheduler,
+      dynamicSeed,
+      loraSeed,
+      samplingSeed:
+        samplingSeed.mode === 'fixed'
+          ? samplingSeed.value + (index % settings.imagesPerPrompt)
+          : 482913 + index * 7919,
+      loras: drawLoras(appliedMenus ?? [], loraSeed),
+    },
+  };
+};
+
+/** The settings that reproduce one image. */
+export const settingsOfRecord = (
+  record: ImageRecord,
+  settings: BatchSettings
+): BatchSettings => ({
+  ...settings,
+  promptMode: 'direct',
+  userPrompt: record.prompt,
+  dynamicPrompts: false,
+  modelSetId:
+    MODEL_SETS.find(({ name }) => name === record.modelSetName)?.id ??
+    settings.modelSetId,
+  negativePrompt: record.negativePrompt,
+  width: record.width,
+  height: record.height,
+  steps: record.steps,
+  cfg: record.cfg,
+  sampler: record.sampler,
+  scheduler: record.scheduler,
+  samplingSeed: { mode: 'fixed', value: record.samplingSeed },
+  loraSeed: { mode: 'fixed', value: record.loraSeed },
+});
+
+interface SeedOptions {
+  images?: number;
+  prompts?: number;
+  settings?: Partial<BatchSettings>;
+}
+
+export const seedBatch = (
+  id: string,
+  name: string,
+  createdAt: string,
+  status: BatchStatus,
+  { images = 0, prompts = 0, settings: changes }: SeedOptions = {}
+): Batch => {
+  const settings = { ...defaultSettings(), ...changes };
+  const promptList = Array.from({ length: prompts }, (_, index) =>
+    landscapePrompt(index)
+  );
+  const drawsImages =
+    statusWork(status) === 'images' ||
+    status.kind === 'done' ||
+    status.kind === 'cancelled';
+  const batch: Batch = {
+    id,
+    name,
+    createdAt,
+    status,
+    settings,
+    appliedMenus: drawsImages
+      ? seedMenus().filter(menu => settings.menuIds.includes(menu.id))
+      : null,
+    prompts: promptList,
+    images: [],
+  };
+  return {
+    ...batch,
+    images: Array.from({ length: images }, (_, index) =>
+      fakeImage(batch, index)
+    ),
+  };
+};
+
+export const seedBatches = (now: number): Batch[] => {
+  const interrupted = seedBatch(
+    'cliff-rain',
+    '雨中的斷崖',
+    '2026-12-28T21:15:00+08:00',
+    { kind: 'interrupted', work: 'images', reason: 'ComfyUI 沒有回應' },
+    { prompts: 4, images: 5 }
+  );
+  interrupted.images[4] = { ...interrupted.images[4], state: 'incomplete' };
+
+  return [
+    seedBatch('lake-valley', '湖泊與山谷', '2026-12-31T20:10:00+08:00', {
+      kind: 'draft',
+    }),
+    seedBatch(
+      'misty-terraces',
+      '霧中梯田',
+      '2026-12-31T19:42:00+08:00',
+      { kind: 'prompting', regeneratingId: null },
+      { prompts: 2 }
+    ),
+    seedBatch(
+      'coast-dawn',
+      '海岸晨光',
+      '2026-12-31T18:30:00+08:00',
+      { kind: 'review' },
+      {
+        prompts: 4,
+        settings: {
+          reference: { id: 'reference-1', fileName: 'coast-sketch.png' },
+        },
+      }
+    ),
+    seedBatch('bamboo-path', '竹林小徑', '2026-12-31T17:05:00+08:00', {
+      kind: 'queued',
+      work: 'prompts',
+      regeneratingId: null,
+    }),
+    seedBatch(
+      'moor-night',
+      '荒原夜色',
+      '2026-12-31T16:20:00+08:00',
+      { kind: 'queued', work: 'images' },
+      { prompts: 3, settings: { menuIds: ['menu-base', 'menu-night'] } }
+    ),
+    seedBatch(
+      'alpine-lake',
+      '高山湖泊',
+      '2026-12-31T15:48:00+08:00',
+      { kind: 'generating', samplingStep: 3 },
+      { prompts: 4, images: 5, settings: { width: 1280, height: 768 } }
+    ),
+    seedBatch(
+      'snow-dusk',
+      '雪原黃昏',
+      '2026-12-30T22:40:00+08:00',
+      {
+        kind: 'paused',
+        work: 'images',
+        since: new Date(now - 55_000).toISOString(),
+      },
+      { prompts: 4, images: 4 }
+    ),
+    seedBatch(
+      'river-delta',
+      '河口沙洲',
+      '2026-12-29T11:20:00+08:00',
+      {
+        kind: 'interrupted',
+        work: 'prompts',
+        regeneratingId: null,
+        reason: '引擎已停止',
+      },
+      { prompts: 1 }
+    ),
+    interrupted,
+    seedBatch(
+      'autumn-road',
+      '秋日林道',
+      '2026-12-28T10:42:00+08:00',
+      { kind: 'done' },
+      {
+        images: 8,
+        settings: {
+          promptMode: 'direct',
+          imagesPerPrompt: 8,
+          width: 1280,
+          height: 768,
+          samplingSeed: { mode: 'fixed', value: 482913 },
+        },
+      }
+    ),
+    seedBatch(
+      'dune-wind',
+      '沙丘與風',
+      '2026-12-27T09:12:00+08:00',
+      { kind: 'cancelled' },
+      { prompts: 4, images: 5, settings: { width: 1024, height: 1024 } }
+    ),
+  ];
+};

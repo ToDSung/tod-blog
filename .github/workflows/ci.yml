@@ -55,6 +55,12 @@ jobs:
       - name: Check exported articles
         run: node packages/tod-blog/scripts/check-articles.mjs
 
+      - name: Test studio
+        run: pnpm -F studio test
+
+      - name: Build studio (static export)
+        run: pnpm -F studio build
+
       - name: Test leetcode
         run: pnpm -F @tod-workspace/leetcode test
 

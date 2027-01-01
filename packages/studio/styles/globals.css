@@ -1,0 +1,15 @@
+/* Tailwind itself is imported (once) via the ui package's stylesheet. */
+@import "@tod-workspace/ui/globals.css";
+@source "../../ui/src";
+
+* {
+  scrollbar-color: var(--input) transparent;
+  scrollbar-width: thin;
+}
+
+body {
+  font-family:
+    ui-sans-serif, system-ui, "Segoe UI", "Microsoft JhengHei UI",
+    "Noto Sans TC", sans-serif;
+  text-autospace: normal;
+}

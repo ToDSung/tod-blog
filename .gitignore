@@ -62,6 +62,8 @@ packages/mui-with-linaria/dist/*
 packages/tod-blog/.next/*
 packages/tod-blog/out/*
 packages/tod-blog/next-env.d.ts
+packages/studio/out/*
+packages/studio/next-env.d.ts
 
 # Next.js
 .next

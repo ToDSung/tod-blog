@@ -1,0 +1,181 @@
+export type Engine = 'basalt' | 'comfyUi';
+
+export type EngineState =
+  | { state: 'stopped' }
+  | { state: 'starting'; engine: Engine }
+  | { state: 'running'; engine: Engine }
+  | { state: 'stopping'; engine: Engine }
+  | { state: 'failed'; engine: Engine; reason: string };
+
+export interface Resources {
+  ram: { availableMib: number; warnBelowMib: number };
+  commit: { availableMib: number; warnBelowMib: number };
+  vram: { availableMib: number };
+  gpu: { usagePercent: number; temperatureC: number };
+}
+
+export type Seed = { mode: 'random' } | { mode: 'fixed'; value: number };
+
+export interface LoraMenuItem {
+  /** The UI makes the id of an item that it adds. */
+  id: string;
+  enabled: boolean;
+  fileMissing: boolean;
+  lora: string;
+  weight: number;
+}
+
+export interface LoraMenu {
+  id: string;
+  draw: {
+    count: number;
+    maxMultiplier: number;
+    minMultiplier: number;
+    scope: 'own' | 'ownAndPrevious';
+  };
+  items: LoraMenuItem[];
+  name: string;
+}
+
+/** What the user edits in a menu. The server finds out which files exist. */
+export interface LoraMenuContent {
+  draw: LoraMenu['draw'];
+  items: Omit<LoraMenuItem, 'fileMissing'>[];
+}
+
+export interface PromptTemplate {
+  id: string;
+  kind: 'system' | 'user';
+  name: string;
+  text: string;
+}
+
+export interface PromptFile {
+  id: string;
+  name: string;
+}
+
+export type PromptPreview =
+  | { kind: 'expanded'; texts: string[] }
+  /** `position` is the UTF-16 index of the first wrong character, as `slice` takes it. */
+  | { kind: 'invalid'; message: string; position: number };
+
+export interface ReferenceImage {
+  id: string;
+  fileName: string;
+}
+
+export interface ModelSet {
+  id: string;
+  defaults: Pick<
+    BatchSettings,
+    'cfg' | 'height' | 'sampler' | 'scheduler' | 'steps' | 'width'
+  >;
+  name: string;
+}
+
+export interface BatchSettings {
+  cfg: number;
+  dynamicPrompts: boolean;
+  dynamicSeed: Seed;
+  height: number;
+  imagesPerPrompt: number;
+  loraSeed: Seed;
+  /** Unordered: menus always apply in the order of the library. */
+  menuIds: string[];
+  modelSetId: string;
+  negativePrompt: string;
+  promptCount: number;
+  promptMode: 'generate' | 'direct';
+  reference: ReferenceImage | null;
+  sampler: string;
+  samplingSeed: Seed;
+  scheduler: string;
+  steps: number;
+  systemPrompt: string;
+  userPrompt: string;
+  width: number;
+}
+
+export type Work = 'prompts' | 'images';
+
+/** What a waiting or stopped batch still has to do. */
+export type PendingWork =
+  /** `regeneratingId` names the one prompt to replace. Null means the whole list. */
+  { work: 'prompts'; regeneratingId: string | null } | { work: 'images' };
+
+export type BatchStatus =
+  | { kind: 'draft' }
+  | { kind: 'prompting'; regeneratingId: string | null }
+  | { kind: 'review' }
+  | ({ kind: 'queued' } & PendingWork)
+  | { kind: 'generating'; samplingStep: number }
+  | ({ kind: 'paused'; since: string } & PendingWork)
+  | ({ kind: 'interrupted'; reason: string } & PendingWork)
+  | { kind: 'done' }
+  | { kind: 'cancelled' };
+
+export interface Prompt {
+  /** The UI makes the id of a prompt that it adds. */
+  id: string;
+  text: string;
+}
+
+export interface ImageRecord {
+  dynamicSeed: number | null;
+  height: number;
+  cfg: number;
+  loras: { drawn: boolean; lora: string; weight: number }[];
+  loraSeed: number;
+  modelSetName: string;
+  negativePrompt: string;
+  prompt: string;
+  sampler: string;
+  samplingSeed: number;
+  scheduler: string;
+  steps: number;
+  template: string;
+  width: number;
+}
+
+export interface BatchImage {
+  id: string;
+  record: ImageRecord;
+  /** `incomplete` means the record was written but the picture was not. */
+  state: 'complete' | 'incomplete';
+}
+
+export interface Batch {
+  id: string;
+  /** The menus as they were when image generation was requested, in order. */
+  appliedMenus: LoraMenu[] | null;
+  createdAt: string;
+  images: BatchImage[];
+  name: string;
+  prompts: Prompt[];
+  settings: BatchSettings;
+  status: BatchStatus;
+}
+
+/** What the user edits in a batch. */
+export type BatchContent = Pick<Batch, 'prompts' | 'settings'>;
+
+export interface StudioData {
+  batches: Batch[];
+  engine: EngineState;
+  loras: string[];
+  /** In the order in which they apply. */
+  menus: LoraMenu[];
+  modelSets: ModelSet[];
+  /** Ids of the batches that hold or wait for an engine, first in line first. */
+  queue: string[];
+  resources: Resources;
+  templates: PromptTemplate[];
+}
+
+export type LoadedSnapshot = StudioData & {
+  /** `lost` keeps the last data until the connection is back. */
+  connection: 'connected' | 'lost';
+};
+
+export type StudioSnapshot = { connection: 'connecting' } | LoadedSnapshot;

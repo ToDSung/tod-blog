@@ -1,0 +1,140 @@
+import type { StudioClient } from '@/api/client';
+import type { Batch, BatchContent, BatchSettings, Work } from '@/api/types';
+import type { MenuStore } from '@/state/menuStore';
+
+import { acceptsEdits } from '@/lib/batch';
+import { reportDroppedEdits } from '@/lib/feedback';
+import { createAutosave } from '@/state/autosave';
+
+export interface BatchEdits {
+  prompts?: BatchContent['prompts'];
+  settings?: Partial<BatchSettings>;
+}
+
+interface Submission {
+  error: string | null;
+  running: boolean;
+}
+
+const NO_SUBMISSION: Submission = { error: null, running: false };
+
+export const applyEdits = (
+  { prompts, settings }: Batch,
+  edits: BatchEdits | null
+): BatchContent => ({
+  prompts: edits?.prompts ?? prompts,
+  settings: { ...settings, ...edits?.settings },
+});
+
+export const createDraftStore = (
+  client: StudioClient,
+  menuStore: MenuStore
+) => {
+  const listeners = new Set<() => void>();
+  const submissions = new Map<string, Submission>();
+
+  const notify = () => listeners.forEach(listener => listener());
+
+  const findBatch = (batchId: string) => {
+    const snapshot = client.getSnapshot();
+    return snapshot.connection === 'connecting'
+      ? undefined
+      : snapshot.batches.find(({ id }) => id === batchId);
+  };
+
+  const autosave = createAutosave<BatchEdits>(client, {
+    acceptsEdits: (batchId, { batches }) =>
+      batches.some(({ id, status }) => id === batchId && acceptsEdits(status)),
+    merge: (edits, { prompts, settings }) => ({
+      prompts: prompts ?? edits?.prompts,
+      settings: { ...edits?.settings, ...settings },
+    }),
+    onChange: notify,
+    onDrop: (batchId, { batches }) => {
+      // Our own submit saves first, so the batch was locked elsewhere.
+      const batch = batches.find(({ id }) => id === batchId);
+      if (batch) reportDroppedEdits(batch.name);
+    },
+    save: async (batchId, edits) => {
+      const batch = findBatch(batchId);
+      if (batch) await client.saveBatch(batchId, applyEdits(batch, edits));
+    },
+  });
+
+  const setSubmission = (batchId: string, submission: Submission) => {
+    submissions.set(batchId, submission);
+    notify();
+  };
+
+  const getSubmission = (batchId: string) =>
+    submissions.get(batchId) ?? NO_SUBMISSION;
+
+  const clearError = (batchId: string) => {
+    const submission = getSubmission(batchId);
+    if (submission.error) {
+      setSubmission(batchId, { ...submission, error: null });
+    }
+  };
+
+  const saveMenus = async (batchId: string) => {
+    const batch = findBatch(batchId);
+    if (!batch) return;
+    const { settings } = applyEdits(batch, autosave.getDraft(batchId).edits);
+    await menuStore.saveBeforeSubmit(settings.menuIds);
+  };
+
+  /** Resolves to whether the server accepted the batch. */
+  const saveThenSend = async (
+    batchId: string,
+    work: Work,
+    send: () => Promise<void>
+  ) => {
+    if (getSubmission(batchId).running) return false;
+    setSubmission(batchId, { error: null, running: true });
+    let error: string | null = null;
+    let sent = false;
+    try {
+      if (work === 'images') await saveMenus(batchId);
+      const saved = await autosave.flush(batchId).then(
+        () => true,
+        // The failure is already in the draft.
+        () => false
+      );
+      if (saved) {
+        await send();
+        sent = true;
+      }
+    } catch (failure) {
+      error = (failure as Error).message;
+    }
+    setSubmission(batchId, { error, running: false });
+    return sent;
+  };
+
+  return {
+    getDraft: autosave.getDraft,
+    getSubmission,
+    saveInBackground: autosave.flushInBackground,
+    change: (batchId: string, edits: BatchEdits) => {
+      clearError(batchId);
+      autosave.change(batchId, edits);
+    },
+    regenerate: (batchId: string, promptId: string) =>
+      saveThenSend(batchId, 'prompts', () =>
+        client.regeneratePrompt(batchId, promptId)
+      ),
+    retrySave: (batchId: string) => {
+      clearError(batchId);
+      autosave.flushInBackground(batchId);
+      menuStore.retrySave();
+    },
+    submit: (batchId: string, work: Work) =>
+      saveThenSend(batchId, work, () => client.submitBatch(batchId, work)),
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+};
+
+export type DraftStore = ReturnType<typeof createDraftStore>;
