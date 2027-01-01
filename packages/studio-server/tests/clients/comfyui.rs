@@ -11,7 +11,7 @@ use studio_server::clients::{
     SecondStageJob, StageJob,
 };
 use studio_server::engine::{ApiKey, Engine};
-use studio_server::lora::AppliedLora;
+use studio_server::lora::{AppliedLora, CheckedLoras, LoraFolders};
 use studio_server::store::{PictureFormat, ReferenceFile};
 use tempfile::TempDir;
 use tokio::sync::oneshot;
@@ -29,6 +29,21 @@ fn lora(name: &str, weight: f64) -> AppliedLora {
     }
 }
 
+/// Creates the files, because a job takes only LoRAs that passed the check.
+fn checked(loras: Vec<AppliedLora>) -> CheckedLoras {
+    let folder = tempfile::tempdir().unwrap();
+    let dirs = ["loras", "excluded"].map(|name| folder.path().join(name));
+    fs::create_dir(&dirs[1]).unwrap();
+    for lora in &loras {
+        let path = dirs[0].join(&lora.lora);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, "").unwrap();
+    }
+    let [lora_dir, exclude_dir] = dirs;
+    let folders = LoraFolders::new(vec![lora_dir], vec![exclude_dir]);
+    CheckedLoras::check(loras, &folders).unwrap()
+}
+
 fn one_stage() -> ImageJob {
     ImageJob {
         prompt: "a mountain lake at sunrise".to_string(),
@@ -40,11 +55,11 @@ fn one_stage() -> ImageJob {
         vae: "vae.safetensors".to_string(),
         first_stage: StageJob {
             diffusion_model: "first.safetensors".to_string(),
-            loras: vec![
+            loras: checked(vec![
                 lora("light\\dusk.safetensors", 0.8),
                 lora("clouds.safetensors", -0.3512),
                 lora("light\\dusk.safetensors", 1.0),
-            ],
+            ]),
             steps: 3,
             cfg: 1.0,
             sampler: "euler".to_string(),
@@ -59,10 +74,10 @@ fn two_stages(upscale: Upscale) -> ImageJob {
         second_stage: Some(SecondStageJob {
             stage: StageJob {
                 diffusion_model: "second.safetensors".to_string(),
-                loras: vec![
+                loras: checked(vec![
                     lora("water.safetensors", 0.25),
                     lora("clouds.safetensors", 0.5),
-                ],
+                ]),
                 steps: 2,
                 cfg: 1.5,
                 sampler: "heun".to_string(),
@@ -257,7 +272,7 @@ fn assert_stage(graph: &Value, sampler: &Value, stage: &StageJob, denoise: f64) 
     };
     // The chain was followed from its end.
     loras.reverse();
-    assert_eq!(loras, stage.loras);
+    assert_eq!(loras, *stage.loras);
     let expected = json!({ "unet_name": stage.diffusion_model, "weight_dtype": "default" });
     assert_eq!(*model, expected);
 }

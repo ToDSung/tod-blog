@@ -1,7 +1,7 @@
 use std::net::{Ipv4Addr, Ipv6Addr, TcpListener};
 use std::time::Duration;
 
-use studio_server::engine::{Engine, EngineEnd, EngineState, follow_activity};
+use studio_server::engine::{Engine, EngineEnd, EngineState};
 use tokio::time::{self, Instant};
 
 use crate::support::{PLENTY_MIB, World, engine_port, failure, listen, wait_for_state};
@@ -165,7 +165,7 @@ async fn ac_11_values_that_cannot_be_read_refuse_the_start() {
 async fn ac_12_exit_while_running_ends_the_remaining_processes() {
     let world = World::new();
     world.run(BASALT).await;
-    let connection = world.manager.connect(BASALT).await.unwrap();
+    let connection = world.connect(BASALT).await.unwrap();
 
     world.started()[0].process.lock().unwrap().exit_code = Some(7);
 
@@ -513,7 +513,7 @@ async fn connect_waits_for_the_engine_and_tells_when_it_is_stopped() {
     let world = World::new();
     world.set_health(vec![Err("沒有回應".to_string()), Ok(())]);
 
-    let connection = world.manager.connect(BASALT).await.unwrap();
+    let connection = world.connect(BASALT).await.unwrap();
 
     assert_eq!(world.manager.state(), running(BASALT));
     let port = world.ports.basalt;
@@ -533,7 +533,7 @@ async fn connect_waits_for_the_engine_and_tells_when_it_is_stopped() {
 async fn connect_returns_why_the_engine_is_not_running() {
     let world = World::new();
     world.never_ready();
-    let reason = world.manager.connect(BASALT).await.unwrap_err();
+    let reason = world.connect(BASALT).await.unwrap_err();
     assert!(reason.contains("120 秒"), "{reason}");
 
     world.manager.stop().await.unwrap();
@@ -542,7 +542,7 @@ async fn connect_returns_why_the_engine_is_not_running() {
         time::sleep(seconds(5)).await;
         world.manager.stop().await.unwrap();
     };
-    let (result, ()) = tokio::join!(world.manager.connect(BASALT), stop_later);
+    let (result, ()) = tokio::join!(world.connect(BASALT), stop_later);
     assert!(result.unwrap_err().contains("已被停止"));
 }
 
@@ -595,14 +595,20 @@ async fn shutdown_ends_the_engine_and_refuses_later_requests() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn resource_log_gets_the_engine_state() {
+async fn connect_from_before_a_stop_is_refused_and_keeps_the_running_engine() {
     let world = World::new();
-    let mut activity = follow_activity(world.manager.subscribe());
-    assert_eq!(activity.borrow().engine_state, "stopped");
+    let stop_count = world.manager.stop_count();
+    world.manager.stop().await.unwrap();
 
-    world.run(COMFY_UI).await;
+    let refusal = world.manager.connect(COMFY_UI, stop_count).await;
+    assert!(refusal.unwrap_err().contains("已被停止"));
+    assert!(world.started().is_empty());
 
-    let is_running =
-        |activity: &studio_server::monitor::Activity| activity.engine_state == "running ComfyUI";
-    activity.wait_for(is_running).await.unwrap();
+    // Another tab starts an engine after the stop.
+    world.run(BASALT).await;
+    let refusal = world.manager.connect(COMFY_UI, stop_count).await;
+    assert!(refusal.unwrap_err().contains("已被停止"));
+    time::sleep(seconds(60)).await;
+    assert_eq!(world.manager.state(), running(BASALT));
+    assert_eq!(world.started().len(), 1);
 }

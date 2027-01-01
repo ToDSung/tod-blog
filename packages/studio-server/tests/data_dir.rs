@@ -2,31 +2,40 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use serde_json::Value;
-use tempfile::NamedTempFile;
+use tempfile::{NamedTempFile, TempDir};
 
 /// Ends the server by force when it goes out of scope.
 struct Server {
     process: Child,
     stderr_file: NamedTempFile,
+    _temp_dir: TempDir,
 }
 
 impl Server {
     /// The working folder differs from the folder of the config file on purpose.
     fn start(config_path: &Path) -> Self {
+        Self::start_with(config_path, tempfile::tempdir().unwrap())
+    }
+
+    /// The server deletes old key files in its temporary folder, so it never gets the real one.
+    fn start_with(config_path: &Path, temp_dir: TempDir) -> Self {
         let stderr_file = NamedTempFile::new().unwrap();
         let process = Command::new(env!("CARGO_BIN_EXE_studio-server"))
             .arg("--config")
             .arg(config_path)
-            .current_dir(std::env::temp_dir())
+            .current_dir(temp_dir.path())
+            .env("TEMP", temp_dir.path())
+            .env("TMP", temp_dir.path())
             .stderr(stderr_file.reopen().unwrap())
             .spawn()
             .unwrap();
         Self {
             process,
             stderr_file,
+            _temp_dir: temp_dir,
         }
     }
 
@@ -123,7 +132,7 @@ fn ac_47_default_data_folder_is_next_to_the_config_and_survives_a_second_start()
     assert_eq!(fs::read_to_string(&gitignore_path).unwrap(), "*");
 
     let image_path = data_dir.join("images").join("one.png");
-    fs::create_dir(image_path.parent().unwrap()).unwrap();
+    fs::create_dir_all(image_path.parent().unwrap()).unwrap();
     fs::write(&image_path, "image").unwrap();
     fs::write(&gitignore_path, "*\n!kept.txt\n").unwrap();
     let first_log = read_resource_logs(&data_dir);
@@ -178,4 +187,22 @@ fn data_folder_that_cannot_be_created_is_named() {
     assert!(!status.success());
     let stderr = server.stderr();
     assert!(stderr.contains(&data_dir.display().to_string()), "{stderr}");
+}
+
+#[test]
+fn start_deletes_old_key_files() {
+    let folder = tempfile::tempdir().unwrap();
+    let temp_dir = tempfile::tempdir().unwrap();
+    let name = format!("studio-server-{}.key", "0".repeat(64));
+    let key_path = temp_dir.path().join(name);
+    let hour = Duration::from_secs(3_600);
+    let key_file = fs::File::create(&key_path).unwrap();
+    key_file.set_modified(SystemTime::now() - hour).unwrap();
+    drop(key_file);
+
+    let _server = Server::start_with(&write_config(folder.path(), ""), temp_dir);
+
+    // The first record is written after the cleanup.
+    wait_for_record(&folder.path().join("data"), 0);
+    assert!(!key_path.exists());
 }

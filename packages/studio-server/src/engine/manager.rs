@@ -107,13 +107,13 @@ impl EngineManager {
 
     /// Starts the engine, or switches to it. Returns when it is starting, running or refused.
     pub async fn start(&self, engine: Engine) -> Result<(), String> {
-        self.request_start(|request| Command::Start(engine, request))
+        self.request_start(self.stop_count(), |request| Command::Start(engine, request))
             .await
     }
 
     /// Starts the failed engine again. Returns when it is starting or refused.
     pub async fn retry(&self) -> Result<(), String> {
-        self.request_start(Command::Retry).await
+        self.request_start(self.stop_count(), Command::Retry).await
     }
 
     /// Also cancels every start that was requested before. Returns when the engine is stopping.
@@ -132,9 +132,16 @@ impl EngineManager {
         }
     }
 
-    /// Like `start`, but waits until the engine is running.
-    pub async fn connect(&self, engine: Engine) -> Result<Connection, String> {
-        self.start(engine).await?;
+    /// How often the engine was stopped, for `connect`.
+    pub fn stop_count(&self) -> u64 {
+        self.stops.borrow().count
+    }
+
+    /// Like `start`, but waits until the engine is running. Refused when a stop was requested
+    /// since the caller read `stop_count`, also when that stop has already ended.
+    pub async fn connect(&self, engine: Engine, stop_count: u64) -> Result<Connection, String> {
+        self.request_start(stop_count, |request| Command::Start(engine, request))
+            .await?;
         let mut state = self.state.clone();
         let is_settled = |state: &EngineState| match state {
             EngineState::Starting { engine: current }
@@ -181,10 +188,10 @@ impl EngineManager {
 
     async fn request_start(
         &self,
+        stop_count: u64,
         command: impl FnOnce(StartRequest) -> Command,
     ) -> Result<(), String> {
         let mut stops = self.stops.subscribe();
-        let stop_count = stops.borrow_and_update().count;
         let (reply, answer) = oneshot::channel();
         let _ = self
             .commands
@@ -192,7 +199,7 @@ impl EngineManager {
         tokio::select! {
             biased;
             result = answer => result.unwrap_or_else(|_| Err(MANAGER_GONE.to_string())),
-            Ok(()) = stops.changed() => Err(START_CANCELLED.to_string()),
+            Ok(_) = stops.wait_for(|stops| stops.count != stop_count) => Err(START_CANCELLED.to_string()),
         }
     }
 }

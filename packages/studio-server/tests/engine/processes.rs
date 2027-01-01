@@ -10,7 +10,8 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use studio_server::engine::{
-    Dependencies, Engine, EngineManager, EngineState, HttpHealthCheck, Ports, ProcessStarter,
+    Connection, Dependencies, Engine, EngineManager, EngineState, HttpHealthCheck, Ports,
+    ProcessStarter,
 };
 use studio_server::process::{EngineCommand, EngineProcess, JobProcess};
 use tempfile::TempDir;
@@ -166,6 +167,11 @@ fn start_manager_with(basalt_arguments: &[&'static str], listener: Listener) -> 
 }
 
 impl RealEngines {
+    async fn connect(&self, engine: Engine) -> Result<Connection, String> {
+        let stop_count = self.manager.stop_count();
+        self.manager.connect(engine, stop_count).await
+    }
+
     pub async fn run(&self, engine: Engine) {
         self.manager.start(engine).await.unwrap();
         wait_for_state(&self.manager, &EngineState::Running { engine }).await;
@@ -223,7 +229,7 @@ async fn listener_outside_of_the_job_fails_the_engine_and_is_named() {
     for engine in [BASALT, COMFY_UI] {
         let engines = start_manager_with(&[], Listener::OutsideOfTheJob);
 
-        let reason = engines.manager.connect(engine).await.unwrap_err();
+        let reason = engines.connect(engine).await.unwrap_err();
 
         let (mut escaped, _) = engines.records.escaped.lock().unwrap().take().unwrap();
         let owner = format!("fake-engine.exe（PID {}）", escaped.id());
@@ -244,7 +250,7 @@ async fn listener_outside_of_the_job_fails_the_engine_and_is_named() {
 async fn no_engine_starts_while_a_listener_outside_of_the_job_remains() {
     for (engine, other) in [(BASALT, COMFY_UI), (COMFY_UI, BASALT)] {
         let engines = start_manager_with(&[], Listener::OutsideOfTheJob);
-        engines.manager.connect(engine).await.unwrap_err();
+        engines.connect(engine).await.unwrap_err();
 
         let refusals = [
             engines.manager.retry().await.unwrap_err(),
@@ -271,7 +277,7 @@ async fn no_engine_starts_while_a_listener_outside_of_the_job_remains() {
 #[tokio::test]
 async fn port_of_a_listener_outside_of_the_job_is_forgotten_after_the_next_start() {
     let engines = start_manager_with(&[], Listener::OutsideOfTheJob);
-    engines.manager.connect(COMFY_UI).await.unwrap_err();
+    engines.connect(COMFY_UI).await.unwrap_err();
     engines.manager.stop().await.unwrap();
     let port = {
         let mut escaped = engines.records.escaped.lock().unwrap();

@@ -1,0 +1,17 @@
+#[path = "../common/mod.rs"]
+mod common;
+mod edit;
+#[path = "../engine/support.rs"]
+#[expect(dead_code, reason = "only the engine tests use the rest")]
+mod engine_support;
+mod engines;
+mod fake_clients;
+mod history;
+mod images;
+mod prompts;
+mod races;
+mod real;
+mod refusals;
+mod stop_race;
+mod support;
+mod warnings;

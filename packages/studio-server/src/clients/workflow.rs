@@ -1,7 +1,7 @@
 use serde_json::{Map, Value, json};
 
 use crate::batch::{SeedValue, Stage, Upscale};
-use crate::lora::AppliedLora;
+use crate::lora::CheckedLoras;
 
 /// Everything that decides how one image looks. It has no field for a reference image, because
 /// ComfyUI must never get one (spec D13).
@@ -24,8 +24,8 @@ pub struct ImageJob {
 #[derive(Debug, Clone, PartialEq)]
 pub struct StageJob {
     pub diffusion_model: String,
-    /// In the order in which they apply. Check every name with `LoraFolders::check` first.
-    pub loras: Vec<AppliedLora>,
+    /// In the order in which they apply.
+    pub loras: CheckedLoras,
     pub steps: u32,
     pub cfg: f64,
     pub sampler: String,
@@ -133,7 +133,7 @@ impl Workflow {
             "UNETLoader",
             json!({ "unet_name": job.diffusion_model, "weight_dtype": "default" }),
         );
-        for lora in &job.loras {
+        for lora in job.loras.iter() {
             model = self.add(
                 "LoraLoaderModelOnly",
                 json!({

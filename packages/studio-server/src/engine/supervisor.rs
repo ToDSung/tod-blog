@@ -83,6 +83,11 @@ impl<H: HealthCheck> Supervisor<H> {
     }
 
     async fn start(&mut self, engine: Engine, request: StartRequest) {
+        // Before the switch, because a cancelled start must not end the engine that runs now.
+        if self.is_cancelled(&request) {
+            let _ = request.reply.send(Err(START_CANCELLED.to_string()));
+            return;
+        }
         if let Err(reason) = launch::check_table(engine, &self.config) {
             let _ = request.reply.send(Err(reason));
             return;
@@ -143,10 +148,15 @@ impl<H: HealthCheck> Supervisor<H> {
         })
     }
 
+    /// The stop itself can still wait in `commands`, behind this request.
+    fn is_cancelled(&self, request: &StartRequest) -> bool {
+        self.stops.borrow().count != request.stop_count
+    }
+
     fn start_from_stopped(&mut self, engine: Engine, request: StartRequest) {
+        let is_cancelled = self.is_cancelled(&request);
         let reply = request.reply;
-        // The stop itself still waits in `commands`, behind this request.
-        if self.stops.borrow().count != request.stop_count {
+        if is_cancelled {
             let _ = reply.send(Err(START_CANCELLED.to_string()));
             return;
         }

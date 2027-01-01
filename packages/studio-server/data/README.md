@@ -17,7 +17,7 @@ server 在需要時建立下列資料夾：
 | `references/` | 參考圖 |
 | `logs/` | 資源紀錄與引擎輸出。資源紀錄保留 30 天，引擎輸出只保留最近兩次啟動 |
 | `engines/` | server 每次啟動引擎時重新產生的設定檔，不需要備份 |
-| `comfyui-output/` | ComfyUI 剛畫好的圖片，完成後移到 `images/`，不需要備份 |
+| `comfyui-output/` | ComfyUI 剛畫好的圖片，完成後移到 `images/`，不需要備份。引擎在存檔前結束時，圖片會留在這裡，停止 server 後可以刪除 |
 
 server 也會在這裡建立內容為 `*` 的 `.gitignore`。請保留這個檔案，因為切換到沒有忽略規則的舊分支時，它能避免資料被 `git add -A` 加入。
 

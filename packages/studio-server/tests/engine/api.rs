@@ -5,11 +5,13 @@ use std::sync::Mutex;
 
 use serde_json::{Value, json};
 use studio_server::api;
+use studio_server::batch::queue::{BatchQueue, EngineClients};
 use studio_server::engine::{Engine, EngineManager, EngineState};
 use tokio::net::TcpListener;
+use tokio::sync::mpsc;
 
 use crate::processes::start_manager;
-use crate::support::{World, wait_for_state};
+use crate::support::{World, config, wait_for_state};
 
 struct Api {
     origin: String,
@@ -17,10 +19,15 @@ struct Api {
 }
 
 impl Api {
-    async fn serve(manager: EngineManager) -> Self {
+    async fn serve(manager: EngineManager, data_dir: &Path) -> Self {
+        let clients = EngineClients {
+            data_dir: data_dir.to_path_buf(),
+        };
+        let samples = mpsc::unbounded_channel().1;
+        let queue = BatchQueue::start(config(data_dir), manager, clients, samples).unwrap();
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
         let port = listener.local_addr().unwrap().port();
-        let router = api::router(port, manager);
+        let router = api::router(port, queue);
         tokio::spawn(async move { axum::serve(listener, router).await });
         Self {
             origin: format!("http://127.0.0.1:{port}"),
@@ -77,7 +84,7 @@ async fn ac_33_api_key_is_in_no_log_no_file_and_no_response() {
     // Global, because tests without a subscriber on other threads can switch off a local one.
     tracing::subscriber::set_global_default(subscriber).unwrap();
     let engines = start_manager(&[]);
-    let api = Api::serve(engines.manager.clone()).await;
+    let api = Api::serve(engines.manager.clone(), engines.data_dir.path()).await;
     let start = json!({ "engine": "basalt" });
     let mut responses = vec![api.post("/api/engine/start", Some(start.clone())).await];
     let running = EngineState::Running {
@@ -123,7 +130,7 @@ async fn ac_33_api_key_is_in_no_log_no_file_and_no_response() {
 #[tokio::test]
 async fn answers_show_the_state_that_the_engine_enters_first() {
     let engines = start_manager(&["--ready-after-ms", "60000"]);
-    let api = Api::serve(engines.manager.clone()).await;
+    let api = Api::serve(engines.manager.clone(), engines.data_dir.path()).await;
     assert_eq!(
         parse(api.get("/api/engine").await),
         (200, json!({ "state": "stopped" }))
@@ -152,7 +159,7 @@ async fn answers_show_the_state_that_the_engine_enters_first() {
 #[tokio::test]
 async fn refusals_are_409_with_a_message() {
     let world = World::with_config(|config| config.basalt = None);
-    let api = Api::serve(world.manager.clone()).await;
+    let api = Api::serve(world.manager.clone(), world.data_dir.path()).await;
 
     let body = json!({ "engine": "basalt" });
     let (status, answer) = parse(api.post("/api/engine/start", Some(body)).await);
@@ -168,7 +175,7 @@ async fn refusals_are_409_with_a_message() {
 async fn failed_state_has_a_reason_without_local_paths() {
     let world = World::new();
     *world.start_error.lock().unwrap() = Some(2);
-    let api = Api::serve(world.manager.clone()).await;
+    let api = Api::serve(world.manager.clone(), world.data_dir.path()).await;
     let body = json!({ "engine": "comfyUi" });
     api.post("/api/engine/start", Some(body)).await;
 

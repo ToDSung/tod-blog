@@ -7,6 +7,15 @@ pub enum Seed {
     Fixed { value: SeedValue },
 }
 
+impl Seed {
+    pub fn value(self) -> SeedValue {
+        match self {
+            Seed::Random => SeedValue::random(),
+            Seed::Fixed { value } => value,
+        }
+    }
+}
+
 /// At most `MAX`, the largest seed that the UI accepts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "u64", into = "u64")]

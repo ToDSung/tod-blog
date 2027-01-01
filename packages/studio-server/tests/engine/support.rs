@@ -12,7 +12,8 @@ use std::time::Duration;
 use serde_json::Value;
 use studio_server::config::Config;
 use studio_server::engine::{
-    Dependencies, Engine, EngineManager, EngineState, HealthCheck, Ports, ProcessStarter, Resources,
+    Connection, Dependencies, Engine, EngineManager, EngineState, HealthCheck, Ports,
+    ProcessStarter, Resources,
 };
 use studio_server::monitor::{Gpu, GpuSample, Memory, MemorySample};
 use studio_server::process::{EngineCommand, EngineProcess};
@@ -357,6 +358,11 @@ impl World {
 
     pub fn started(&self) -> Vec<Started> {
         self.started.lock().unwrap().clone()
+    }
+
+    pub async fn connect(&self, engine: Engine) -> Result<Connection, String> {
+        let stop_count = self.manager.stop_count();
+        self.manager.connect(engine, stop_count).await
     }
 
     pub async fn run(&self, engine: Engine) {

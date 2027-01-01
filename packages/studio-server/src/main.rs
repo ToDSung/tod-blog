@@ -5,12 +5,13 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::Parser;
+use studio_server::batch::queue::{BatchQueue, EngineClients};
 use studio_server::engine::{
-    Dependencies, EngineManager, HttpHealthCheck, JobProcessStarter, Ports,
+    ApiKey, Dependencies, EngineManager, HttpHealthCheck, JobProcessStarter, Ports,
 };
 use studio_server::monitor::{MemorySample, NvmlReader, WindowsMemoryReader};
 use studio_server::store::ResourceLog;
-use studio_server::{api, config, engine, monitor, store};
+use studio_server::{api, config, monitor, store};
 use tokio::net::TcpListener;
 use tokio::sync::mpsc;
 
@@ -65,10 +66,14 @@ async fn run(cli: Cli) -> Result<(), Box<dyn Error>> {
         .map_err(|error| format!("cannot listen on 127.0.0.1:{}: {error}", config.port))?;
     let address = listener.local_addr()?;
     tracing::info!("listening on http://{address}");
+    // After the bind, so that a second server that cannot start deletes nothing.
+    ApiKey::delete_leftover_files(&std::env::temp_dir());
 
     let (sample_sender, memory_samples) = mpsc::unbounded_channel();
+    let (queue_sample_sender, queue_memory_samples) = mpsc::unbounded_channel();
     let on_memory_sample = move |sample: &MemorySample| {
         let _ = sample_sender.send(sample.clone());
+        let _ = queue_sample_sender.send(sample.clone());
     };
     let gpu_reader = NvmlReader::default();
     let readings = monitor::start_reading(WindowsMemoryReader, gpu_reader, on_memory_sample).await;
@@ -80,14 +85,14 @@ async fn run(cli: Cli) -> Result<(), Box<dyn Error>> {
         resources: Box::new(readings.clone()),
         memory_samples,
     };
-    let manager = EngineManager::new(config, Ports::default(), dependencies);
-    monitor::start_logging(
-        resource_log,
-        readings,
-        engine::follow_activity(manager.subscribe()),
-    );
+    let manager = EngineManager::new(config.clone(), Ports::default(), dependencies);
+    let clients = EngineClients {
+        data_dir: config.data_dir.clone(),
+    };
+    let queue = BatchQueue::start(config, manager.clone(), clients, queue_memory_samples)?;
+    monitor::start_logging(resource_log, readings, queue.follow_activity());
 
-    axum::serve(listener, api::router(address.port(), manager.clone()))
+    axum::serve(listener, api::router(address.port(), queue))
         .with_graceful_shutdown(async move {
             wait_for_ctrl_c().await;
             manager.shutdown().await;

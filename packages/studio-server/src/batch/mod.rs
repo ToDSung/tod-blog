@@ -1,5 +1,6 @@
 mod data;
 pub mod limits;
+pub mod queue;
 mod record;
 mod seed;
 mod settings;

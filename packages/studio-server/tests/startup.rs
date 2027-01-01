@@ -7,8 +7,12 @@ use std::time::{Duration, Instant};
 
 /// Starts the server, expects it to exit with a failure code by itself, and returns its stderr.
 fn stderr_of_refused_start(arguments: &[&str]) -> String {
+    // The server deletes old key files in this folder when it starts by mistake.
+    let temp_dir = tempfile::tempdir().unwrap();
     let mut child = Command::new(env!("CARGO_BIN_EXE_studio-server"))
         .args(arguments)
+        .env("TEMP", temp_dir.path())
+        .env("TMP", temp_dir.path())
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
@@ -101,6 +105,8 @@ fn print_resources_needs_no_config_file() {
 
     let output = Command::new(env!("CARGO_BIN_EXE_studio-server"))
         .arg("--print-resources")
+        .env("TEMP", folder.path())
+        .env("TMP", folder.path())
         .current_dir(folder.path())
         .output()
         .unwrap();

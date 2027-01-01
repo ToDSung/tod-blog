@@ -1,6 +1,8 @@
 use std::net::Ipv4Addr;
 
 use studio_server::api;
+use studio_server::batch::queue::{BatchQueue, EngineClients};
+use studio_server::config::Config;
 use studio_server::engine::{
     Dependencies, EngineManager, HttpHealthCheck, JobProcessStarter, Ports, Resources,
 };
@@ -29,12 +31,17 @@ async fn start_server() -> u16 {
         resources: Box::new(NoResources),
         memory_samples: mpsc::unbounded_channel().1,
     };
-    let config = toml::from_str("").unwrap();
-    let manager = EngineManager::new(config, Ports::default(), dependencies);
+    // Kept until the process ends, because every test uses its server to the end.
+    let data_dir = tempfile::tempdir().unwrap().keep();
+    let mut config: Config = toml::from_str("").unwrap();
+    config.data_dir = data_dir.clone();
+    let manager = EngineManager::new(config.clone(), Ports::default(), dependencies);
+    let samples = mpsc::unbounded_channel().1;
+    let queue = BatchQueue::start(config, manager, EngineClients { data_dir }, samples).unwrap();
 
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
     let port = listener.local_addr().unwrap().port();
-    tokio::spawn(async move { axum::serve(listener, api::router(port, manager)).await });
+    tokio::spawn(async move { axum::serve(listener, api::router(port, queue)).await });
     port
 }
 

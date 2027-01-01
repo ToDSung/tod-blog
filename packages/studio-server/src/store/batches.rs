@@ -137,20 +137,32 @@ impl BatchStore {
     /// Call this once at the start, when no engine works on a batch any more.
     pub fn interrupt_after_restart(&mut self) {
         for position in 0..self.batches.len() {
-            let batch = &mut self.batches[position];
-            if matches!(batch.status, BatchStatus::Interrupted { .. }) {
-                continue;
-            }
-            let Some(pending) = batch.status.pending_work() else {
-                continue;
-            };
-            batch.status = BatchStatus::Interrupted {
-                reason: "server 重新啟動".to_string(),
-                pending,
-            };
-            // `write` logs the failure. The next start then interrupts the batch again.
-            let _ = self.write(&self.batches[position]);
+            self.interrupt_at(position, "server 重新啟動");
         }
+    }
+
+    /// Only a batch with pending work changes, and it does so even when the write fails, because
+    /// it must not continue by itself. The next start then interrupts it again.
+    pub fn interrupt(&mut self, id: &str, reason: &str) {
+        if let Ok(position) = self.position(id) {
+            self.interrupt_at(position, reason);
+        }
+    }
+
+    fn interrupt_at(&mut self, position: usize, reason: &str) {
+        let batch = &mut self.batches[position];
+        if matches!(batch.status, BatchStatus::Interrupted { .. }) {
+            return;
+        }
+        let Some(pending) = batch.status.pending_work() else {
+            return;
+        };
+        batch.status = BatchStatus::Interrupted {
+            reason: reason.to_string(),
+            pending,
+        };
+        // `write` logs the failure.
+        let _ = self.write(&self.batches[position]);
     }
 
     fn position(&self, id: &str) -> Result<usize, BatchError> {

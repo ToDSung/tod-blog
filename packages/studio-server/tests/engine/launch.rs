@@ -83,7 +83,7 @@ async fn comfyui_gets_only_safe_arguments() {
         model_paths.into_os_string(),
     ];
     assert_eq!(started.arguments, arguments);
-    let connection = world.manager.connect(Engine::ComfyUi).await.unwrap();
+    let connection = world.connect(Engine::ComfyUi).await.unwrap();
     assert_eq!(connection.base_url, format!("http://127.0.0.1:{port}"));
     assert!(connection.api_key.is_none());
 }

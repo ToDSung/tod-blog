@@ -1,4 +1,3 @@
-mod activity;
 mod api_key;
 mod basalt;
 mod checks;
@@ -12,7 +11,6 @@ mod ports;
 mod run;
 mod supervisor;
 
-pub use activity::follow_activity;
 pub use api_key::ApiKey;
 pub(crate) use comfyui::output_dir as comfyui_output_dir;
 pub use health::{HealthCheck, HttpHealthCheck};
