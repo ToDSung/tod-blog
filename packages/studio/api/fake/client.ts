@@ -24,6 +24,8 @@ import { seededRandom } from '@/api/fake/random';
 import {
   LORA_FILES,
   MODEL_SETS,
+  SAMPLERS,
+  SCHEDULERS,
   defaultSettings,
   fakeImage,
   seedBatches,
@@ -42,6 +44,7 @@ import {
   statusWork,
 } from '@/lib/batch';
 import { ENGINE_LABEL, STATUS_LABEL } from '@/lib/labels';
+import { NUMBER_SETTINGS, describeProblem } from '@/lib/numbers';
 
 const TICK_MS = 80;
 const START_TICKS = 15;
@@ -99,6 +102,8 @@ export const createFakeClient = ({
     modelSets: MODEL_SETS,
     queue: [],
     resources: resourcesFor(initialBatches, initialEngine),
+    samplers: SAMPLERS,
+    schedulers: SCHEDULERS,
     templates: seedTemplates(),
   };
   const listeners = new Set<() => void>();
@@ -341,6 +346,17 @@ export const createFakeClient = ({
     }
   };
 
+  const rejectInvalidNumbers = (settings: BatchSettings) => {
+    const keys = Object.keys(
+      NUMBER_SETTINGS
+    ) as (keyof typeof NUMBER_SETTINGS)[];
+    for (const key of keys) {
+      const { label, ...range } = NUMBER_SETTINGS[key];
+      const problem = describeProblem(label, String(settings[key]), range);
+      if (problem) throw new Error(problem);
+    }
+  };
+
   const enqueue = (
     batchId: string,
     changes: Partial<Batch>,
@@ -437,6 +453,7 @@ export const createFakeClient = ({
     saveBatch: async (batchId, { prompts, settings }) => {
       const { status } = findBatch(batchId);
       if (!acceptsEdits(status)) rejectStatus(status, '修改設定');
+      rejectInvalidNumbers(settings);
       const menuIds = withoutDeletedMenus(settings.menuIds);
       changeBatch(batchId, { prompts, settings: { ...settings, menuIds } });
     },

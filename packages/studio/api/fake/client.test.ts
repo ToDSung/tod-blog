@@ -262,6 +262,22 @@ describe('LoRA menus', () => {
     }
   });
 
+  it('draw the same LoRAs for every image of a batch with a fixed seed', async () => {
+    const client = createFakeClient();
+    await changeSettings(client, 'coast-dawn', {
+      loraSeed: { mode: 'fixed', value: 7 },
+      menuIds: ['menu-weather'],
+    });
+    await client.submitBatch('coast-dawn', 'images');
+    await vi.advanceTimersByTimeAsync(20_000);
+
+    const { images } = findBatch(client, 'coast-dawn');
+    expect(images).toHaveLength(12);
+    const [first, ...others] = images.map(({ record }) => record.loras);
+    expect(first).not.toEqual([]);
+    for (const loras of others) expect(loras).toEqual(first);
+  });
+
   it('apply every candidate when they ask for more, except weight 0', () => {
     const [base, weather] = seedMenus();
     const menus = [base, { ...weather, draw: { ...weather.draw, count: 9 } }];
@@ -314,4 +330,23 @@ describe('one image', () => {
       menuIds: ['menu-base'],
     });
   });
+});
+
+it.each<[string, Partial<Batch['settings']>, Partial<Batch['settings']>]>([
+  ['寬', { width: 264 }, { width: 272 }],
+  ['高', { height: 2064 }, { height: 2048 }],
+  ['steps', { steps: 101 }, { steps: 100 }],
+  ['CFG', { cfg: 100.5 }, { cfg: 7.3 }],
+  ['每則張數', { imagesPerPrompt: 0 }, { imagesPerPrompt: 1 }],
+])('a save outside the range of %s is refused', async (label, bad, good) => {
+  const client = createFakeClient();
+  const before = findBatch(client, 'lake-valley').settings;
+
+  await expect(changeSettings(client, 'lake-valley', bad)).rejects.toThrow(
+    new RegExp(`^${label}`)
+  );
+  expect(findBatch(client, 'lake-valley').settings).toEqual(before);
+
+  await changeSettings(client, 'lake-valley', good);
+  expect(findBatch(client, 'lake-valley').settings).toMatchObject(good);
 });

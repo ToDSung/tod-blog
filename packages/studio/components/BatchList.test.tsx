@@ -1,6 +1,8 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { createFakeClient } from '@/api/fake/client';
+import { seedBatch } from '@/api/fake/seed';
 import { createPendingClient } from '@/test/clients';
 import { button, elapse, renderStudio } from '@/test/renderStudio';
 
@@ -17,14 +19,41 @@ describe('BatchList', () => {
 
     await chooseDelete();
     await user.click(button('返回'));
-    expect(actionsOf('湖泊與山谷')).toBeVisible();
-
     await elapse(500);
+    expect(actionsOf('湖泊與山谷')).toHaveFocus();
+
     await chooseDelete();
     await user.click(button('刪除'));
     expect(actionsOf('湖泊與山谷')).toBeNull();
     expect(window.location.search).toBe('?batch=misty-terraces&step=confirm');
+    await elapse(500);
+    expect(actionsOf('霧中梯田')).toHaveFocus();
   });
+
+  it.each([
+    [2, '「留下的」的操作'],
+    [1, '新批次'],
+  ])(
+    'has the focus after the last of %i batches is deleted',
+    async (count, name) => {
+      const batches = ['留下的', '刪掉的'].map(batchName =>
+        seedBatch(batchName, batchName, '2026-12-31T00:00:00Z', {
+          kind: 'draft',
+        })
+      );
+      const user = renderStudio(
+        '/',
+        createFakeClient({ batches: batches.slice(-count) })
+      );
+
+      await user.click(button('「刪掉的」的操作'));
+      await user.click(screen.getByRole('menuitem', { name: '刪除' }));
+      await user.click(button('刪除'));
+      await elapse(500);
+
+      expect(button(name)).toHaveFocus();
+    }
+  );
 
   it('offers no delete for a batch that is running', async () => {
     const user = renderStudio();
@@ -73,5 +102,18 @@ describe('BatchList', () => {
 
     expect(actionsOf('清晨的湖')).toBeVisible();
     expect(actionsOf('高山湖泊')).toBeNull();
+    await elapse(500);
+    expect(actionsOf('清晨的湖')).toHaveFocus();
+  });
+
+  it('gives the focus back when the user leaves the name as it is', async () => {
+    const user = renderStudio();
+    await user.click(button('「高山湖泊」的操作'));
+    await user.click(screen.getByRole('menuitem', { name: '改名' }));
+
+    await user.click(button('返回'));
+    await elapse(500);
+
+    expect(actionsOf('高山湖泊')).toHaveFocus();
   });
 });

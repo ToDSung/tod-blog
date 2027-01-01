@@ -1,6 +1,7 @@
 'use client';
 
 import Stepper, { StepperItem } from '@tod-workspace/ui/composed/Stepper';
+import { useEffect, useRef } from 'react';
 
 import type { Batch } from '@/api/types';
 import type { Step } from '@/state/steps';
@@ -31,6 +32,19 @@ const BatchScreen = ({ batch }: BatchScreenProps) => {
   const { settings } = useBatchDraft(batch);
   const { step, view } = useStep(batch, settings.promptMode);
 
+  const stepperRef = useRef<HTMLDivElement>(null);
+  const shownStep = useRef(step);
+
+  // A step that places the focus itself has done so by now.
+  useEffect(() => {
+    if (shownStep.current === step) return;
+    shownStep.current = step;
+    if (document.activeElement !== document.body) return;
+    stepperRef.current
+      ?.querySelector<HTMLElement>('[aria-current="step"]')
+      ?.focus();
+  }, [step]);
+
   const openStep = (next: Step) => {
     window.history.pushState(null, '', batchHref(batch.id, next));
   };
@@ -50,7 +64,10 @@ const BatchScreen = ({ batch }: BatchScreenProps) => {
 
   return (
     <main className='flex min-h-0 min-w-0 flex-1 flex-col gap-2.5'>
-      <div className='flex shrink-0 items-center justify-between gap-4 pt-1'>
+      <div
+        ref={stepperRef}
+        className='flex shrink-0 items-center justify-between gap-4 pt-1'
+      >
         <Stepper aria-label='批次的步驟' className='w-auto shrink-0'>
           {STEPS.map(item => (
             <StepperItem

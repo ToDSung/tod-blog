@@ -126,3 +126,52 @@ describe('batch flow', () => {
     ).toBeVisible();
   });
 });
+
+describe('the focus after a step change', () => {
+  it('goes to the current step when the user returns to the settings', async () => {
+    const user = renderStudio('/?batch=coast-dawn');
+
+    await user.click(button('回到設定'));
+
+    expect(currentStep()).toBe('設定');
+    expect(button('設定')).toHaveFocus();
+  });
+
+  it('goes to the current step when a cancelled batch shows its result', async () => {
+    const user = renderStudio('/?batch=alpine-lake');
+
+    await user.click(button('取消批次'));
+    await elapse(0);
+
+    expect(button('結果')).toHaveFocus();
+  });
+
+  it('goes to the heading after the prompts were discarded', async () => {
+    const user = renderStudio('/?batch=coast-dawn&step=settings');
+
+    await user.click(button('重新產生整批'));
+    await user.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', {
+        name: '重新產生整批',
+      })
+    );
+    await elapse(500);
+
+    expect(screen.getByRole('heading', { name: '確認提示詞' })).toHaveFocus();
+  });
+
+  it('is left alone when the page opens', () => {
+    renderStudio('/?batch=lake-valley');
+
+    expect(document.body).toHaveFocus();
+  });
+
+  it('stays on the batch that the user opened', async () => {
+    const user = renderStudio('/?batch=coast-dawn');
+
+    await user.click(screen.getByRole('button', { name: /^湖泊與山谷/ }));
+
+    expect(currentStep()).toBe('設定');
+    expect(screen.getByRole('button', { name: /^湖泊與山谷/ })).toHaveFocus();
+  });
+});

@@ -204,6 +204,7 @@ const MenuEditor = ({
               <FieldLabel htmlFor={`${fieldId}-${key}`}>{label}</FieldLabel>
               <NumberField
                 id={`${fieldId}-${key}`}
+                label={label}
                 step={step}
                 value={draw[key]}
                 onValueChange={value => changeDraw({ [key]: value })}

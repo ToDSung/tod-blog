@@ -36,6 +36,7 @@ export const useBatchDraft = (batch: Batch) => {
     change: (settings: Partial<BatchSettings>) =>
       draftStore.change(id, { settings }),
     changePrompts: (prompts: Prompt[]) => draftStore.change(id, { prompts }),
+    refuseInvalid: () => draftStore.refuseInvalid(id),
     regenerate: (promptId: string) => draftStore.regenerate(id, promptId),
     /** Saves the edits of the menus too. */
     retrySave: () => draftStore.retrySave(id),

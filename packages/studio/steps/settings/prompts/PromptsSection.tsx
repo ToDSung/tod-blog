@@ -45,7 +45,8 @@ export interface PromptsSectionProps {
 const PromptsSection = ({ batch }: PromptsSectionProps) => {
   const { client, draftStore } = useStudio();
   const { templates } = useSnapshot();
-  const { change, editable, prompts, settings, submit } = useBatchDraft(batch);
+  const { change, editable, prompts, refuseInvalid, settings, submit } =
+    useBatchDraft(batch);
   const [previewing, setPreviewing] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [replacement, setReplacement] = useState<Replacement | null>(null);
@@ -140,7 +141,10 @@ const PromptsSection = ({ batch }: PromptsSectionProps) => {
       <Button
         disabled={!editable || blockedReason !== null}
         size='lg'
-        onClick={() => (prompts.length > 0 ? setConfirming(true) : send())}
+        onClick={() => {
+          if (prompts.length === 0) send();
+          else if (!refuseInvalid()) setConfirming(true);
+        }}
       >
         {submitLabel}
       </Button>
@@ -259,6 +263,7 @@ const PromptsSection = ({ batch }: PromptsSectionProps) => {
             <NumberField
               disabled={!editable}
               id={`${fieldId}-count`}
+              label='則數'
               min={1}
               value={settings.promptCount}
               onValueChange={promptCount => change({ promptCount })}

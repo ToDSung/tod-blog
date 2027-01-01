@@ -11,6 +11,12 @@ export interface BatchEdits {
   settings?: Partial<BatchSettings>;
 }
 
+/** An invalid text in a field that is on screen. */
+export interface FieldProblem {
+  element: HTMLElement;
+  reason: string;
+}
+
 interface Submission {
   error: string | null;
   running: boolean;
@@ -32,6 +38,7 @@ export const createDraftStore = (
 ) => {
   const listeners = new Set<() => void>();
   const submissions = new Map<string, Submission>();
+  const problems = new Set<FieldProblem>();
 
   const notify = () => listeners.forEach(listener => listener());
 
@@ -76,6 +83,15 @@ export const createDraftStore = (
     }
   };
 
+  /** Shows the text that turned invalid first, and tells whether there is one. */
+  const refuseInvalid = (batchId: string) => {
+    const [problem] = problems;
+    if (!problem) return false;
+    setSubmission(batchId, { error: problem.reason, running: false });
+    problem.element.focus();
+    return true;
+  };
+
   const saveMenus = async (batchId: string) => {
     const batch = findBatch(batchId);
     if (!batch) return;
@@ -90,6 +106,7 @@ export const createDraftStore = (
     send: () => Promise<void>
   ) => {
     if (getSubmission(batchId).running) return false;
+    if (refuseInvalid(batchId)) return false;
     setSubmission(batchId, { error: null, running: true });
     let error: string | null = null;
     let sent = false;
@@ -114,6 +131,17 @@ export const createDraftStore = (
   return {
     getDraft: autosave.getDraft,
     getSubmission,
+    refuseInvalid,
+    /** Returns what removes it, which also takes back a refusal that it caused. */
+    addProblem: (problem: FieldProblem) => {
+      problems.add(problem);
+      return () => {
+        problems.delete(problem);
+        for (const [batchId, { error }] of submissions) {
+          if (error === problem.reason) clearError(batchId);
+        }
+      };
+    },
     saveInBackground: autosave.flushInBackground,
     change: (batchId: string, edits: BatchEdits) => {
       clearError(batchId);

@@ -150,6 +150,10 @@ export const MODEL_SETS: ModelSet[] = [
   },
 ];
 
+export const SAMPLERS = ['euler', 'dpmpp_2m', 'res_multistep'];
+
+export const SCHEDULERS = ['simple', 'normal', 'beta'];
+
 export const defaultSettings = (): BatchSettings => ({
   promptMode: 'generate',
   systemPrompt:

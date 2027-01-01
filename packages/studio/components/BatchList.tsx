@@ -18,7 +18,8 @@ import Input from '@tod-workspace/ui/components/Input';
 import Progress from '@tod-workspace/ui/components/Progress';
 import { cn } from 'cn';
 import { EllipsisIcon, PlusIcon } from 'lucide-react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
+import { flushSync } from 'react-dom';
 
 import type { Batch } from '@/api/types';
 import type { FormEvent } from 'react';
@@ -57,6 +58,10 @@ const BatchList = ({ selectedId }: BatchListProps) => {
   const { batches } = useSnapshot();
   const [renaming, setRenaming] = useState<Batch | null>(null);
   const [deleting, setDeleting] = useState<Batch | null>(null);
+  const [returnFocusId, setReturnFocusId] = useState<string>();
+  const listId = useId();
+  const createId = `${listId}-create`;
+  const actionsId = (batchId: string) => `${listId}-actions-${batchId}`;
 
   const select = (batchId: string) => {
     window.history.pushState(null, '', batchHref(batchId));
@@ -72,6 +77,12 @@ const BatchList = ({ selectedId }: BatchListProps) => {
 
   const remove = () => {
     if (!deleting) return;
+    const index = batches.findIndex(({ id }) => id === deleting.id);
+    const neighbour = batches[index + 1] ?? batches[index - 1];
+    // The dialog closes in this same event, and must know by then where to return.
+    flushSync(() =>
+      setReturnFocusId(neighbour ? actionsId(neighbour.id) : createId)
+    );
     reportFailure(client.deleteBatch(deleting.id));
   };
 
@@ -83,6 +94,7 @@ const BatchList = ({ selectedId }: BatchListProps) => {
       <Button
         className='mx-1 mt-1'
         disabled={creating}
+        id={createId}
         variant='outline'
         onClick={() => create(() => client.createBatch().then(select))}
       >
@@ -129,6 +141,7 @@ const BatchList = ({ selectedId }: BatchListProps) => {
                   <IconButton
                     aria-label={`「${name}」的操作`}
                     className='absolute top-1 right-1'
+                    id={actionsId(id)}
                     size='sm'
                     variant='ghost'
                   >
@@ -136,13 +149,21 @@ const BatchList = ({ selectedId }: BatchListProps) => {
                   </IconButton>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align='end'>
-                  <DropdownMenuItem onSelect={() => setRenaming(batch)}>
+                  <DropdownMenuItem
+                    onSelect={() => {
+                      setReturnFocusId(actionsId(id));
+                      setRenaming(batch);
+                    }}
+                  >
                     改名
                   </DropdownMenuItem>
                   {acceptsEdits(status) && (
                     <DropdownMenuItem
                       variant='destructive'
-                      onSelect={() => setDeleting(batch)}
+                      onSelect={() => {
+                        setReturnFocusId(actionsId(id));
+                        setDeleting(batch);
+                      }}
                     >
                       刪除
                     </DropdownMenuItem>
@@ -158,7 +179,14 @@ const BatchList = ({ selectedId }: BatchListProps) => {
         open={renaming !== null}
         onOpenChange={open => !open && setRenaming(null)}
       >
-        <DialogContent aria-describedby={undefined} showCloseButton={false}>
+        <DialogContent
+          aria-describedby={undefined}
+          showCloseButton={false}
+          onCloseAutoFocus={event => {
+            event.preventDefault();
+            if (returnFocusId) document.getElementById(returnFocusId)?.focus();
+          }}
+        >
           <form className='grid gap-4' onSubmit={rename}>
             <DialogHeader>
               <DialogTitle>改名</DialogTitle>
@@ -185,6 +213,7 @@ const BatchList = ({ selectedId }: BatchListProps) => {
         confirmLabel='刪除'
         description='設定與提示詞會一起刪除，不能復原。'
         open={deleting !== null}
+        returnFocusId={returnFocusId}
         title={`刪除「${deleting?.name ?? ''}」？`}
         variant='destructive'
         onConfirm={remove}

@@ -170,6 +170,9 @@ export interface StudioData {
   /** Ids of the batches that hold or wait for an engine, first in line first. */
   queue: string[];
   resources: Resources;
+  /** The names that the config file lists. */
+  samplers: string[];
+  schedulers: string[];
   templates: PromptTemplate[];
 }
 

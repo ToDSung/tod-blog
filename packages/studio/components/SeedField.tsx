@@ -8,6 +8,11 @@ import { useId } from 'react';
 import type { Seed } from '@/api/types';
 
 import NumberField from '@/components/NumberField';
+import { NUMBER_SETTINGS } from '@/lib/numbers';
+
+// The images of a prompt count up from the seed.
+const MAX_SEED =
+  Number.MAX_SAFE_INTEGER - (NUMBER_SETTINGS.imagesPerPrompt.max - 1);
 
 export interface SeedFieldProps {
   disabled: boolean;
@@ -38,7 +43,7 @@ const SeedField = ({
       <span className='text-[0.8rem] leading-snug font-medium' id={labelId}>
         {label}
       </span>
-      <div className='flex items-center gap-2'>
+      <div className='flex items-start gap-2'>
         <ToggleGroup
           aria-labelledby={labelId}
           className='shrink-0'
@@ -55,6 +60,8 @@ const SeedField = ({
             aria-label={`${label}的值`}
             className='max-w-40'
             disabled={disabled}
+            label={label}
+            max={MAX_SEED}
             min={0}
             value={seed.value}
             onValueChange={value => onChange({ mode: 'fixed', value })}

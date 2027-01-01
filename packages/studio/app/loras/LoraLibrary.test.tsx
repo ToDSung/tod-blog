@@ -146,13 +146,13 @@ describe('menus', () => {
     await user.tab();
 
     expect(screen.getByText(/^名稱不能是空白/)).toBeVisible();
-    expect(nameField()).toBeInvalid();
+    expect(nameField()).toHaveAttribute('aria-invalid', 'true');
     expect(names()[0]).toBe('基礎風格');
 
     await user.click(nameField());
     await user.keyboard('{Escape}');
     expect(nameField()).toHaveValue('基礎風格');
-    expect(nameField()).toBeValid();
+    expect(nameField()).toHaveAttribute('aria-invalid', 'false');
   });
 
   it('saves a name when the user opens another menu', async () => {
@@ -614,5 +614,54 @@ describe('rescanning', () => {
     await settle(new Error('讀不到資料夾'));
 
     expect(screen.getByText('沒有掃描完成：讀不到資料夾')).toBeVisible();
+  });
+});
+
+describe('an invalid number', () => {
+  it('stays with the reason, is not saved, and goes away with the menu', async () => {
+    const { client, saves } = recordSaves(createFakeClient());
+    const user = renderStudio('/loras', client);
+
+    await user.clear(weight('ink-wash'));
+    await user.tab();
+    await user.clear(screen.getByRole('spinbutton', { name: '抽選數量' }));
+    await user.tab();
+    await elapse(SAVE_MS);
+
+    expect(weight('ink-wash')).toHaveAccessibleDescription('權重要是數字。');
+    expect(weight('ink-wash')).toHaveValue(null);
+    expect(screen.getByText('抽選數量要是 0 以上的整數。')).toBeVisible();
+    expect(saves).toEqual([]);
+
+    await user.click(row('構圖輔助'));
+    await user.click(row('基礎風格'));
+    expect(weight('ink-wash')).toHaveValue(0.8);
+  });
+
+  it('gives way to the slider', async () => {
+    const user = renderStudio('/loras');
+    await user.clear(weight('ink-wash'));
+
+    act(() => slider('ink-wash').focus());
+    await user.keyboard('{ArrowRight}');
+
+    expect(weight('ink-wash')).toHaveValue(0.85);
+    expect(weight('ink-wash')).toHaveAttribute('aria-invalid', 'false');
+  });
+
+  it('gives way to the slider also when that reaches 0', async () => {
+    const user = renderStudio('/loras');
+    await user.clear(weight('ink-wash'));
+    await user.type(weight('ink-wash'), '0.05');
+    await user.tab();
+    await user.clear(weight('ink-wash'));
+    await user.tab();
+    expect(screen.getByText('權重要是數字。')).toBeVisible();
+
+    act(() => slider('ink-wash').focus());
+    await user.keyboard('{ArrowLeft}');
+
+    expect(weight('ink-wash')).toHaveValue(0);
+    expect(screen.queryByText('權重要是數字。')).toBeNull();
   });
 });

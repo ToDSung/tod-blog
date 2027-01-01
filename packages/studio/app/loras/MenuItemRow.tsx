@@ -67,6 +67,7 @@ const MenuItemRow = ({
       />
       <NumberField
         aria-label={`${label} 的權重`}
+        label='權重'
         step={0.05}
         value={weight}
         onValueChange={next => onChange({ weight: next })}

@@ -3,24 +3,32 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { NumberFieldProps } from '@/components/NumberField';
+
 import NumberField from '@/components/NumberField';
+import StudioProvider from '@/state/StudioProvider';
 
 const report = vi.fn();
 
-const Example = ({ min = 2, step }: { min?: number; step?: number }) => {
+const Example = (props: Partial<NumberFieldProps>) => {
   const [value, setValue] = useState(5);
   return (
-    <NumberField
-      aria-label='數字'
-      max={20}
-      min={min}
-      step={step}
-      value={value}
-      onValueChange={next => {
-        report(next);
-        setValue(next);
-      }}
-    />
+    <>
+      <NumberField
+        label='數字'
+        max={20}
+        min={2}
+        value={value}
+        onValueChange={next => {
+          report(next);
+          setValue(next);
+        }}
+        {...props}
+      />
+      <button type='button' onClick={() => setValue(7)}>
+        改成 7
+      </button>
+    </>
   );
 };
 
@@ -33,44 +41,82 @@ describe('NumberField', () => {
     report.mockClear();
   });
 
-  it('stays empty until it loses focus, then shows the last valid value', async () => {
-    render(<Example min={0} />);
+  it('keeps an invalid text with the reason once it loses focus, until it is corrected', async () => {
+    render(<Example />, { wrapper: StudioProvider });
+    const reason = '數字要是 2 到 20 之間的整數。';
 
     await user.clear(input());
-    expect(input()).toHaveValue(null);
+    await user.type(input(), '1');
+    expect(screen.queryByText(reason)).toBeNull();
+    await user.tab();
+
+    expect(input()).toHaveValue(1);
+    expect(input()).toHaveAttribute('aria-invalid', 'true');
+    expect(input()).toHaveAccessibleDescription(reason);
     expect(report).not.toHaveBeenCalled();
 
-    await user.tab();
-    expect(input()).toHaveValue(5);
+    await user.type(input(), '2');
+    expect(report.mock.calls).toEqual([[12]]);
+    expect(input()).toHaveAttribute('aria-invalid', 'false');
+    expect(screen.queryByText(reason)).toBeNull();
   });
 
-  it.each([
-    ['below the minimum', undefined, '1', []],
-    ['above the maximum', undefined, '21', [2]],
-    ['a fraction of a whole step', undefined, '2.5', [2]],
-    ['a fraction of a fractional step', 0.5, '2.5', [2, 2.5]],
-  ])('reports valid values only: %s', async (_, step, text, reported) => {
-    render(<Example step={step} />);
+  it.each<[string, Partial<NumberFieldProps>, string | null]>([
+    ['', {}, '數字要是 2 到 20 之間的整數。'],
+    ['21', {}, '數字要是 2 到 20 之間的整數。'],
+    ['2.5', {}, '數字要是 2 到 20 之間的整數。'],
+    ['2.7', { step: 0.5 }, null],
+    ['21', { label: 'CFG', step: 0.5 }, 'CFG 要是 2 到 20 之間的數字。'],
+    [
+      '264',
+      { max: 2048, min: 256, step: 16 },
+      '數字要是 256 到 2048 之間，而且是 16 的倍數。',
+    ],
+    ['272', { max: 2048, min: 256, step: 16 }, null],
+    ['0', { max: undefined, min: 1 }, '數字要是 1 以上的整數。'],
+    ['', { max: undefined, min: undefined, step: 0.05 }, '數字要是數字。'],
+  ])('judges "%s" with %o', async (text, props, reason) => {
+    render(<Example {...props} />, { wrapper: StudioProvider });
 
     await user.clear(input());
-    await user.type(input(), text);
-
-    expect(input()).toHaveValue(Number(text));
-    expect(report.mock.calls.flat()).toEqual(reported);
+    if (text) await user.type(input(), text);
     await user.tab();
-    expect(input()).toHaveValue(reported.at(-1) ?? 5);
+
+    if (reason) expect(input()).toHaveAccessibleDescription(reason);
+    else {
+      expect(input()).toHaveAttribute('aria-invalid', 'false');
+      expect(report).toHaveBeenLastCalledWith(Number(text));
+    }
+  });
+
+  it('announces the reason in a region that was there before', async () => {
+    const { container } = render(<Example />, { wrapper: StudioProvider });
+    const region = container.querySelector('[aria-live="polite"]');
+    expect(region).toBeEmptyDOMElement();
+
+    await user.clear(input());
+    await user.tab();
+
+    expect(region).toHaveTextContent('數字要是 2 到 20 之間的整數。');
+  });
+
+  it('follows a value that something else changed', async () => {
+    render(<Example />, { wrapper: StudioProvider });
+    await user.clear(input());
+
+    await user.click(screen.getByRole('button'));
+
+    expect(input()).toHaveValue(7);
+    expect(input()).toHaveAttribute('aria-invalid', 'false');
   });
 
   it('forgets an unfinished text when it is disabled', async () => {
-    const field = (disabled: boolean) => (
-      <NumberField disabled={disabled} value={5} onValueChange={report} />
-    );
-    const { rerender } = render(field(false));
+    const { rerender } = render(<Example />, { wrapper: StudioProvider });
     await user.clear(input());
 
-    rerender(field(true));
+    rerender(<Example disabled />);
     expect(input()).toHaveValue(5);
-    rerender(field(false));
+    rerender(<Example />);
     expect(input()).toHaveValue(5);
   });
 });
