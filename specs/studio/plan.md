@@ -12,6 +12,7 @@
 - 改到 Rust 的任務，結束時 AC-1、AC-2、AC-3 都通過。改到 JS 或 TS 的任務，結束時 AC-4 通過。
 - AC-6 到 AC-36 與 AC-41 到 AC-53 的測試以編號命名，格式依 spec 第 8 節。任務完成時，它負責的編號都出現在 `cargo test -- --list` 的輸出。
 - 測試不讀取本機的模型與 LoRA 資料夾，一律在暫存資料夾建立假檔案。
+- 測試不啟動 `cmd.exe`、PowerShell 或其他 shell，需要子行程時使用 `fake-engine`。測試程式啟動 shell 時，Microsoft Defender 可能判定為木馬並跳出警告。不為了測試加入 Defender 的排除項目。
 - 使用 GPU 的任務是 0.2、0.3、0.4、1.5 與 4.1，一次只執行一個。執行前先請 owner 關閉遊戲與其他使用 GPU 的程式。
 - 使用 GPU 的任務一律用風景提示詞測試，不套用人物 LoRA。
 - 實作時發現 spec 與事實不符，先更新 spec，再調整任務。
