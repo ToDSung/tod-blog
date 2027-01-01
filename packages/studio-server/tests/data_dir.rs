@@ -1,0 +1,181 @@
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use serde_json::Value;
+use tempfile::NamedTempFile;
+
+/// Ends the server by force when it goes out of scope.
+struct Server {
+    process: Child,
+    stderr_file: NamedTempFile,
+}
+
+impl Server {
+    /// The working folder differs from the folder of the config file on purpose.
+    fn start(config_path: &Path) -> Self {
+        let stderr_file = NamedTempFile::new().unwrap();
+        let process = Command::new(env!("CARGO_BIN_EXE_studio-server"))
+            .arg("--config")
+            .arg(config_path)
+            .current_dir(std::env::temp_dir())
+            .stderr(stderr_file.reopen().unwrap())
+            .spawn()
+            .unwrap();
+        Self {
+            process,
+            stderr_file,
+        }
+    }
+
+    fn stderr(&self) -> String {
+        fs::read_to_string(self.stderr_file.path()).unwrap()
+    }
+
+    fn end_by_force(&mut self) {
+        self.process.kill().unwrap();
+        self.process.wait().unwrap();
+    }
+}
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        let _ = self.process.kill();
+        let _ = self.process.wait();
+    }
+}
+
+/// Port 0 lets Windows pick a free port, so the tests can run at the same time.
+fn write_config(folder: &Path, data_dir_line: &str) -> PathBuf {
+    let config_path = folder.join("studio.toml");
+    let exclude_dir = folder.display();
+    fs::write(
+        &config_path,
+        format!("port = 0\n{data_dir_line}\nlora_exclude_dirs = ['{exclude_dir}']\n"),
+    )
+    .unwrap();
+    config_path
+}
+
+/// All resource logs joined, so a test that runs over midnight still passes.
+fn read_resource_logs(data_dir: &Path) -> String {
+    let Ok(entries) = fs::read_dir(data_dir.join("logs")) else {
+        return String::new();
+    };
+    let mut paths: Vec<PathBuf> = entries.map(|entry| entry.unwrap().path()).collect();
+    paths.sort();
+    paths
+        .iter()
+        .map(|path| fs::read_to_string(path).unwrap())
+        .collect()
+}
+
+/// Returns as soon as the resource logs are longer than `length`.
+fn wait_for_record(data_dir: &Path, length: usize) {
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while read_resource_logs(data_dir).len() <= length {
+        assert!(Instant::now() < deadline, "no resource record was written");
+        thread::sleep(Duration::from_millis(1));
+    }
+}
+
+#[test]
+fn ac_16_record_survives_a_forced_end_directly_after_the_write() {
+    let folder = tempfile::tempdir().unwrap();
+    let data_dir = folder.path().join("data");
+    let mut server = Server::start(&write_config(folder.path(), ""));
+    wait_for_record(&data_dir, 0);
+
+    server.end_by_force();
+
+    let log = read_resource_logs(&data_dir);
+    assert!(log.ends_with('\n'), "{log}");
+    let record: Value = serde_json::from_str(log.lines().next().unwrap()).unwrap();
+    assert!(record["availableRamMib"].as_u64().unwrap() > 0);
+    assert!(record["availableCommitMib"].as_u64().unwrap() > 0);
+    for name in [
+        "availableVramMib",
+        "totalVramMib",
+        "gpuUsagePercent",
+        "gpuTemperatureC",
+    ] {
+        let value = record.get(name).unwrap();
+        assert!(value.is_u64() || value.is_null(), "{name}: {value}");
+    }
+    assert_eq!(record["engineState"], "stopped");
+    assert_eq!(record["runningBatch"], Value::Null);
+    let time = record["time"].as_str().unwrap();
+    assert_eq!(time.len(), "2026-01-31T09:05:00+08:00".len(), "{time}");
+}
+
+#[test]
+fn ac_47_default_data_folder_is_next_to_the_config_and_survives_a_second_start() {
+    let folder = tempfile::tempdir().unwrap();
+    let data_dir = folder.path().join("data");
+    let config_path = write_config(folder.path(), "");
+
+    let mut server = Server::start(&config_path);
+    wait_for_record(&data_dir, 0);
+    server.end_by_force();
+    let gitignore_path = data_dir.join(".gitignore");
+    assert_eq!(fs::read_to_string(&gitignore_path).unwrap(), "*");
+
+    let image_path = data_dir.join("images").join("one.png");
+    fs::create_dir(image_path.parent().unwrap()).unwrap();
+    fs::write(&image_path, "image").unwrap();
+    fs::write(&gitignore_path, "*\n!kept.txt\n").unwrap();
+    let first_log = read_resource_logs(&data_dir);
+
+    let mut server = Server::start(&config_path);
+    wait_for_record(&data_dir, first_log.len());
+    server.end_by_force();
+    assert_eq!(
+        fs::read_to_string(&gitignore_path).unwrap(),
+        "*\n!kept.txt\n"
+    );
+    assert_eq!(fs::read_to_string(&image_path).unwrap(), "image");
+    assert!(read_resource_logs(&data_dir).starts_with(&first_log));
+}
+
+#[test]
+fn server_keeps_running_when_the_log_cannot_be_written() {
+    let folder = tempfile::tempdir().unwrap();
+    let data_dir = folder.path().join("data");
+    fs::create_dir(&data_dir).unwrap();
+    let logs_path = data_dir.join("logs");
+    fs::write(&logs_path, "a file in place of the folder").unwrap();
+    let mut server = Server::start(&write_config(folder.path(), ""));
+
+    let problem = format!("cannot create {}", logs_path.display());
+    let deadline = Instant::now() + Duration::from_secs(20);
+    // The second message shows that the server did not end after the first one.
+    while server.stderr().matches(&problem).count() < 2 {
+        assert!(Instant::now() < deadline, "{}", server.stderr());
+        thread::sleep(Duration::from_millis(20));
+    }
+
+    assert!(server.process.try_wait().unwrap().is_none());
+}
+
+#[test]
+fn data_folder_that_cannot_be_created_is_named() {
+    let folder = tempfile::tempdir().unwrap();
+    let data_dir = folder.path().join("data");
+    fs::write(&data_dir, "a file in place of the folder").unwrap();
+    let mut server = Server::start(&write_config(folder.path(), ""));
+
+    let deadline = Instant::now() + Duration::from_secs(20);
+    let status = loop {
+        if let Some(status) = server.process.try_wait().unwrap() {
+            break status;
+        }
+        assert!(Instant::now() < deadline, "the server did not refuse");
+        thread::sleep(Duration::from_millis(20));
+    };
+
+    assert!(!status.success());
+    let stderr = server.stderr();
+    assert!(stderr.contains(&data_dir.display().to_string()), "{stderr}");
+}

@@ -5,8 +5,11 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::Parser;
-use studio_server::{api, config};
+use studio_server::monitor::{Activity, NvmlReader, WindowsMemoryReader};
+use studio_server::store::ResourceLog;
+use studio_server::{api, config, monitor, store};
 use tokio::net::TcpListener;
+use tokio::sync::watch;
 
 /// Local image generation server.
 #[derive(Parser)]
@@ -44,19 +47,28 @@ async fn main() -> ExitCode {
 
 async fn run(cli: Cli) -> Result<(), Box<dyn Error>> {
     if cli.print_resources {
-        return Err("--print-resources is not available yet".into());
+        println!("{}", monitor::read_once());
+        return Ok(());
     }
     if cli.fake_engines {
         return Err("--fake-engines is not available yet".into());
     }
 
     let config = config::load(&cli.config)?;
+    store::create_data_dir(&config.data_dir)?;
 
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, config.port))
         .await
         .map_err(|error| format!("cannot listen on 127.0.0.1:{}: {error}", config.port))?;
     let address = listener.local_addr()?;
     tracing::info!("listening on http://{address}");
+
+    let readings = monitor::start_reading(WindowsMemoryReader, NvmlReader::default(), |_| {}).await;
+    let (_activity_sender, activity) = watch::channel(Activity {
+        engine_state: "stopped".to_string(),
+        running_batch: None,
+    });
+    monitor::start_logging(ResourceLog::new(&config.data_dir), readings, activity);
 
     axum::serve(listener, api::router(address.port()))
         .with_graceful_shutdown(wait_for_ctrl_c())

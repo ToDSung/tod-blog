@@ -1,0 +1,39 @@
+# Studio 的資料夾
+
+Studio 把圖片、提示詞、LoRA 選單與紀錄存在這裡。git 只追蹤這份說明，其他檔案只存在你的電腦上，git 無法還原。
+
+資料夾的位置由 `studio.toml` 的 `data_dir` 決定，沒有設定時就是這裡。
+
+## 內容
+
+server 在需要時建立下列資料夾：
+
+| 資料夾 | 內容 |
+| --- | --- |
+| `prompts/` | 系統提示詞與使用者提示詞的範本 |
+| `lora-menus/` | LoRA 選單，一份選單一個檔案 |
+| `batches/` | 每個批次的設定與狀態 |
+| `images/` | 圖片，以及同名的 JSON 紀錄 |
+| `references/` | 參考圖 |
+| `logs/` | 資源紀錄與引擎輸出。資源紀錄保留 30 天 |
+
+server 也會在這裡建立內容為 `*` 的 `.gitignore`。請保留這個檔案，因為切換到沒有忽略規則的舊分支時，它能避免資料被 `git add -A` 加入。
+
+## 會刪除或複製資料的 git 指令
+
+忽略規則不能防止資料被刪除。執行下列指令前，先備份這個資料夾：
+
+| 指令 | 結果 |
+| --- | --- |
+| `git worktree remove <path>` | 直接刪除該 worktree 的資料，不出現警告 |
+| `git clean -fdx` 或 `git clean -fdX` | 刪除所有被忽略的檔案，包含這裡的資料 |
+| `git stash push -a` | 把資料寫進 git 的物件，並從資料夾移除 |
+
+實際使用時，從主 checkout 執行 server。其他 worktree 只用來測試。
+
+## 備份
+
+1. 停止 server，避免複製到寫入中的檔案。
+2. 把整個資料夾複製到 repo 以外的位置。
+
+還原時，先停止 server，再把備份複製回 `data_dir` 指定的位置。

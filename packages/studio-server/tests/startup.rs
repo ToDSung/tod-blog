@@ -87,12 +87,29 @@ fn ac_30_refuses_nonexistent_exclude_dir() {
 }
 
 #[test]
-fn unfinished_flags_are_refused() {
-    for flag in ["--print-resources", "--fake-engines"] {
-        let stderr = stderr_of_refused_start(&[flag]);
-        assert!(
-            stderr.contains(&format!("{flag} is not available yet")),
-            "{stderr}"
-        );
-    }
+fn unfinished_flag_is_refused() {
+    let stderr = stderr_of_refused_start(&["--fake-engines"]);
+    assert!(
+        stderr.contains("--fake-engines is not available yet"),
+        "{stderr}"
+    );
+}
+
+#[test]
+fn print_resources_needs_no_config_file() {
+    let folder = tempfile::tempdir().unwrap();
+
+    let output = Command::new(env!("CARGO_BIN_EXE_studio-server"))
+        .arg("--print-resources")
+        .current_dir(folder.path())
+        .output()
+        .unwrap();
+
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    let lines: Vec<&str> = stdout.lines().collect();
+    assert_eq!(lines.len(), 6, "{stdout}");
+    assert!(lines[0].starts_with("Available RAM: "), "{stdout}");
+    assert!(lines[0].ends_with(" MiB"), "{stdout}");
+    assert_eq!(fs::read_dir(folder.path()).unwrap().count(), 0);
 }

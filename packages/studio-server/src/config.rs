@@ -1,7 +1,7 @@
 use std::fmt;
 use std::fs;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::{self, Path, PathBuf};
 
 use serde::Deserialize;
 
@@ -10,6 +10,8 @@ use serde::Deserialize;
 pub struct Config {
     #[serde(default = "default_port")]
     pub port: u16,
+    /// Always absolute after `load`.
+    #[serde(default = "default_data_dir")]
     pub data_dir: PathBuf,
     #[serde(default)]
     pub lora_dirs: Vec<PathBuf>,
@@ -54,6 +56,10 @@ fn default_port() -> u16 {
     4600
 }
 
+fn default_data_dir() -> PathBuf {
+    "data".into()
+}
+
 #[derive(Debug)]
 pub enum ConfigError {
     Unreadable {
@@ -70,6 +76,10 @@ pub enum ConfigError {
     ExcludeDirNotFound {
         config_path: PathBuf,
         dir: PathBuf,
+    },
+    DataDirHoldsConfig {
+        config_path: PathBuf,
+        data_dir: PathBuf,
     },
 }
 
@@ -99,6 +109,15 @@ impl fmt::Display for ConfigError {
                 config_path.display(),
                 dir.display()
             ),
+            ConfigError::DataDirHoldsConfig {
+                config_path,
+                data_dir,
+            } => write!(
+                f,
+                "data_dir in {} is {}, which contains the config file; choose a separate folder",
+                config_path.display(),
+                data_dir.display()
+            ),
         }
     }
 }
@@ -107,16 +126,35 @@ impl std::error::Error for ConfigError {}
 
 /// Reads the config file and refuses one that leaves the LoRA exclusion switched off.
 pub fn load(config_path: &Path) -> Result<Config, ConfigError> {
-    let text = fs::read_to_string(config_path).map_err(|source| ConfigError::Unreadable {
+    let unreadable = |source| ConfigError::Unreadable {
         config_path: config_path.to_path_buf(),
         source,
-    })?;
-    let config: Config = toml::from_str(&text).map_err(|source| ConfigError::Invalid {
+    };
+    let text = fs::read_to_string(config_path).map_err(unreadable)?;
+    let mut config: Config = toml::from_str(&text).map_err(|source| ConfigError::Invalid {
         config_path: config_path.to_path_buf(),
         source,
     })?;
     check_exclude_dirs(&config, config_path)?;
+    // `join` and `absolute` leave a path that is already absolute unchanged.
+    let data_dir = config_path.with_file_name("").join(&config.data_dir);
+    config.data_dir = path::absolute(data_dir).map_err(unreadable)?;
+    if contains_config_file(&config.data_dir, config_path) {
+        return Err(ConfigError::DataDirHoldsConfig {
+            config_path: config_path.to_path_buf(),
+            data_dir: config.data_dir,
+        });
+    }
     Ok(config)
+}
+
+/// The `.gitignore` in such a data folder would hide the source files next to the config file.
+fn contains_config_file(data_dir: &Path, config_path: &Path) -> bool {
+    // `canonicalize` ignores the case and follows junctions. It fails for a folder that does not exist.
+    match (fs::canonicalize(data_dir), fs::canonicalize(config_path)) {
+        (Ok(data_dir), Ok(config_path)) => config_path.starts_with(data_dir),
+        _ => false,
+    }
 }
 
 fn check_exclude_dirs(config: &Config, config_path: &Path) -> Result<(), ConfigError> {
@@ -175,7 +213,6 @@ mod tests {
             ("data_dir = 'x'\nlora_exclude_dir = []", "lora_exclude_dir"),
             ("data_dir = 'x'\n[thresholds]\nstart_ram = 1", "start_ram"),
             ("data_dir = 'x'\nport = 'abc'", "port"),
-            ("port = 4600", "data_dir"),
         ];
 
         for (text, key) in cases {
@@ -184,6 +221,59 @@ mod tests {
             assert!(message.contains(key), "{message}");
             assert!(
                 message.contains(&config_path.display().to_string()),
+                "{message}"
+            );
+        }
+    }
+
+    #[test]
+    fn data_dir_is_resolved_from_the_folder_of_the_config_file() {
+        let folder = tempfile::tempdir().unwrap();
+        let config_folder = folder.path().join("config");
+        fs::create_dir(&config_folder).unwrap();
+        let config_path = config_folder.join("studio.toml");
+        let absolute = folder.path().join("elsewhere");
+        let cases = [
+            (String::new(), config_folder.join("data")),
+            (
+                "data_dir = 'my\\files'".to_string(),
+                config_folder.join("my").join("files"),
+            ),
+            (
+                "data_dir = '..\\shared'".to_string(),
+                folder.path().join("shared"),
+            ),
+            (format!("data_dir = '{}'", absolute.display()), absolute),
+        ];
+
+        for (data_dir_line, expected) in cases {
+            let exclude_dir = folder.path().display();
+            let text = format!("{data_dir_line}\nlora_exclude_dirs = ['{exclude_dir}']");
+            fs::write(&config_path, text).unwrap();
+            assert_eq!(load(&config_path).unwrap().data_dir, expected);
+        }
+    }
+
+    #[test]
+    fn data_dir_that_contains_the_config_file_is_refused() {
+        let folder = tempfile::tempdir().unwrap();
+        let config_folder = folder.path().join("config");
+        fs::create_dir(&config_folder).unwrap();
+        let config_path = config_folder.join("studio.toml");
+        let upper_case = config_folder.display().to_string().to_uppercase();
+
+        for data_dir in ["", ".", "..", "nowhere\\..", upper_case.as_str()] {
+            let exclude_dir = folder.path().display();
+            let text = format!("data_dir = '{data_dir}'\nlora_exclude_dirs = ['{exclude_dir}']");
+            fs::write(&config_path, text).unwrap();
+            let error = load(&config_path).unwrap_err();
+            let ConfigError::DataDirHoldsConfig { data_dir, .. } = &error else {
+                panic!("{error}");
+            };
+            let message = error.to_string();
+            assert!(message.contains("data_dir"), "{message}");
+            assert!(
+                message.contains(&data_dir.display().to_string()),
                 "{message}"
             );
         }

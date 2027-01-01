@@ -2,8 +2,9 @@
 
 port = 4600
 
-# Prompts, LoRA menus, batches, images and logs. Keep it outside the repo.
-data_dir = 'X:\path\to\studio-data'
+# Prompts, LoRA menus, batches, images and logs. Optional; the default is the folder "data".
+# A relative path starts at the folder of this file. Git ignores the content of the data folder.
+# data_dir = 'X:\path\to\studio-data'
 
 lora_dirs = ['X:\path\to\loras']
 
