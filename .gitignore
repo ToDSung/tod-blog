@@ -83,3 +83,7 @@ storybook-static/
 # generated from .agents/skills by scripts/sync-skills.mjs
 .claude/skills/
 .claude/settings.local.json
+
+# studio-server
+packages/studio-server/target/
+packages/studio-server/studio.toml

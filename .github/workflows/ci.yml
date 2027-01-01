@@ -57,3 +57,25 @@ jobs:
 
       - name: Test leetcode
         run: pnpm -F @tod-workspace/leetcode test
+
+  studio-server:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: packages/studio-server
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust stable
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt --component clippy
+          rustup default stable
+
+      - name: Check formatting
+        run: cargo fmt --check
+
+      - name: Lint
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Test
+        run: cargo test --locked

@@ -1,0 +1,27 @@
+# Copy this file to studio.toml, which git ignores, and replace every path.
+
+port = 4600
+
+# Prompts, LoRA menus, batches, images and logs. Keep it outside the repo.
+data_dir = 'X:\path\to\studio-data'
+
+lora_dirs = ['X:\path\to\loras']
+
+# Required. The server refuses to start when this is empty or a folder does not exist.
+lora_exclude_dirs = ['X:\path\to\loras\excluded-folder']
+
+wildcard_dirs = ['X:\path\to\wildcards']
+prompt_file_dirs = ['X:\path\to\prompt-files']
+
+# Available memory in MiB.
+[thresholds]
+# An engine does not start below these.
+start_ram_mib = 8192
+start_commit_mib = 24576
+start_vram_mib = 12288
+# The queue pauses below these.
+warning_ram_mib = 1280
+warning_commit_mib = 2048
+# The engine is stopped below these.
+critical_ram_mib = 768
+critical_commit_mib = 1024

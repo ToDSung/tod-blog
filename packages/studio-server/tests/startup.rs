@@ -1,0 +1,98 @@
+use std::fs;
+use std::io::Read;
+use std::path::Path;
+use std::process::{Child, Command, Stdio};
+use std::thread;
+use std::time::{Duration, Instant};
+
+/// Starts the server, expects it to exit with a failure code by itself, and returns its stderr.
+fn stderr_of_refused_start(arguments: &[&str]) -> String {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_studio-server"))
+        .args(arguments)
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    wait_for_exit(&mut child);
+
+    let mut stderr = String::new();
+    child
+        .stderr
+        .take()
+        .unwrap()
+        .read_to_string(&mut stderr)
+        .unwrap();
+    let status = child.wait().unwrap();
+    assert!(!status.success(), "exit code was 0, stderr: {stderr}");
+    stderr
+}
+
+fn wait_for_exit(child: &mut Child) {
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while child.try_wait().unwrap().is_none() {
+        if Instant::now() > deadline {
+            child.kill().unwrap();
+            child.wait().unwrap();
+            panic!("the server started instead of refusing");
+        }
+        thread::sleep(Duration::from_millis(20));
+    }
+}
+
+/// Port 0 lets Windows pick a free port if the server starts by mistake.
+fn stderr_with_config(folder: &Path, exclude_line: &str) -> String {
+    let config_path = folder.join("studio.toml");
+    let data_dir = folder.display();
+    fs::write(
+        &config_path,
+        format!("port = 0\ndata_dir = '{data_dir}'\n{exclude_line}\n"),
+    )
+    .unwrap();
+
+    let stderr = stderr_of_refused_start(&["--config", config_path.to_str().unwrap()]);
+    assert!(stderr.contains("lora_exclude_dirs"), "{stderr}");
+    assert!(
+        stderr.contains(&config_path.display().to_string()),
+        "{stderr}"
+    );
+    stderr
+}
+
+#[test]
+fn ac_30_refuses_missing_exclude_dirs() {
+    let folder = tempfile::tempdir().unwrap();
+    let stderr = stderr_with_config(folder.path(), "");
+    assert!(stderr.contains("missing or empty"), "{stderr}");
+}
+
+#[test]
+fn ac_30_refuses_empty_exclude_dirs() {
+    let folder = tempfile::tempdir().unwrap();
+    let stderr = stderr_with_config(folder.path(), "lora_exclude_dirs = []");
+    assert!(stderr.contains("missing or empty"), "{stderr}");
+}
+
+#[test]
+fn ac_30_refuses_nonexistent_exclude_dir() {
+    let folder = tempfile::tempdir().unwrap();
+    let existing = folder.path().display().to_string();
+    let nonexistent = folder.path().join("nowhere").display().to_string();
+
+    let stderr = stderr_with_config(
+        folder.path(),
+        &format!("lora_exclude_dirs = ['{existing}', '{nonexistent}']"),
+    );
+
+    assert!(stderr.contains("does not exist"), "{stderr}");
+    assert!(stderr.contains(&nonexistent), "{stderr}");
+}
+
+#[test]
+fn unfinished_flags_are_refused() {
+    for flag in ["--print-resources", "--fake-engines"] {
+        let stderr = stderr_of_refused_start(&[flag]);
+        assert!(
+            stderr.contains(&format!("{flag} is not available yet")),
+            "{stderr}"
+        );
+    }
+}
