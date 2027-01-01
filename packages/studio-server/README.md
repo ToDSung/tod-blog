@@ -4,6 +4,41 @@
 
 需求與設計見 [spec](../../specs/studio/spec.md)，HTTP API 見 [API.md](API.md)。
 
+## 目前狀況
+
+第一版的功能都已實作，真正的引擎也完整執行過。修改前先讀這一節，再依需要查 spec 的條目。
+
+| 功能 | 行為 | 介面（`packages/studio`） | server（`src`） |
+| --- | --- | --- | --- |
+| 引擎 | basalt 與 ComfyUI 不同時執行，依批次自動切換，也可以手動啟動與停止 | `components` | `engine`、`process` |
+| 資源保護 | 記憶體低於警戒值時暫停批次，低於危急值時結束引擎，並記錄到磁碟 | `components` | `monitor` |
+| 設定 | 提示詞與範本、參考圖、動態提示詞、兩段採樣各自的 LoRA 與參數 | `steps/settings` | `template`、`batch` |
+| LoRA 選單庫 | 多個選單，可以全部套用或隨機抽選，排除的資料夾不會出現 | `app/loras` | `lora` |
+| 確認提示詞 | 逐則修改、刪除、重新產生或新增，確認後才生圖 | `steps/confirm` | `batch/queue` |
+| 生圖與結果 | 進度、縮圖、紀錄、放大、和參考圖並排、下載、重畫、載回設定 | `steps/images` | `batch/queue`、`clients` |
+| 刪除與清除 | 刪除圖片與批次；`clear_on_exit` 在正常關閉時清除全部批次與圖片 | `steps/images`、`components/BatchList.tsx` | `exit.rs`、`store/clearing.rs`、`batch/queue/deletion.rs` |
+
+參考圖只用來讓 Qwen4 描述畫面，不會送進生圖。這一點與 `lora_exclude_dirs` 是安全限制，不可以放寬，理由見 spec 的 D13 與 D14。
+
+還沒完成或沒有驗證的部分：
+
+- spec 第 8 節的驗收標準，在加入刪除功能與合併步驟之後，沒有逐條重跑。
+- `.github/workflows/ci.yml` 的 Studio 檢查沒有在 GitHub 上執行過。
+- 登出或關機時應該保留資料，這個情況只有單元測試。
+- 圖片的永久保存方式還沒決定，`clear_on_exit` 是目前的做法。
+- 聊天、小說與版本控制不在第一版，見 spec 第 9 節。
+
+已知限制：
+
+- 同時開啟約 6 個分頁時，瀏覽器的連線數會用完，操作會停住。
+- 無法讀取的批次或圖片檔案只記錄在 server 的終端機，介面不會提示。
+
+修改時要遵守：
+
+- 測試不可以啟動 `cmd.exe`、PowerShell 或其他 shell，因為 Microsoft Defender 可能判定為木馬。需要子行程時使用 `src/bin/fake-engine`。
+- 使用真正引擎的測試要先請使用者關閉遊戲與 ComfyUI，並且只用風景提示詞，不套用人物 LoRA。
+- 本機路徑、LoRA 檔名與電腦規格不可以寫進 repo。
+
 ## 需要的軟體
 
 只支援 Windows 與 NVIDIA 顯示卡。
@@ -71,7 +106,7 @@ cargo run --release
 
    - `data_dir` 設成 `'data/fake'`。
    - `lora_dirs` 與 `lora_exclude_dirs` 設成兩個存在的資料夾，可以是空的。
-   - `wildcard_dirs` 與 `prompt_file_dirs` 設成 `[]`。
+   - `wildcard_dirs` 設成 `[]`。
    - `[basalt]`、`[comfyui]` 與 `[[model_sets]]` 不需要修改。
 
 3. 建置並啟動：
