@@ -11,7 +11,6 @@ import RunActions from '@/components/RunActions';
 import StatusBadge from '@/components/StatusBadge';
 import ThumbnailGrid from '@/components/ThumbnailGrid';
 import {
-  batchAhead,
   completedImages,
   plannedImages,
   progressPercent,
@@ -20,6 +19,7 @@ import {
 import { STATUS_LABEL } from '@/lib/labels';
 import { useSnapshot, useStudio } from '@/state/StudioProvider';
 import { describeCancel } from '@/steps/generate/describeCancel';
+import { describeRun } from '@/steps/generate/describeRun';
 
 export interface GenerateStepProps {
   batch: Batch;
@@ -28,10 +28,9 @@ export interface GenerateStepProps {
 const GenerateStep = ({ batch }: GenerateStepProps) => {
   const { client } = useStudio();
   const snapshot = useSnapshot();
-  const { id, images, name, settings, status } = batch;
+  const { images, name, settings, status } = batch;
   const total = plannedImages(batch);
   const completed = completedImages(batch);
-  const ahead = batchAhead(snapshot, id);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   // The button that led here, or that changed the status, is often gone.
@@ -41,29 +40,7 @@ const GenerateStep = ({ batch }: GenerateStepProps) => {
     }
   }, [status.kind]);
 
-  const shortage = () => {
-    const { commit, ram } = snapshot.resources;
-    const low = [
-      { label: '可用 RAM', ...ram },
-      { label: '可用 commit', ...commit },
-    ].filter(({ availableMib, warnBelowMib }) => availableMib < warnBelowMib);
-    return low.map(({ label }) => `${label} `).join('與') || '資源';
-  };
-
-  const detail = () => {
-    switch (status.kind) {
-      case 'queued':
-        return ahead ? `排在「${ahead.name}」後面。` : '等待 ComfyUI 就緒。';
-      case 'generating':
-        return `正在畫第 ${images.length + 1} 張。`;
-      case 'paused':
-        return `${shortage()}不足，第 ${images.length + 1} 張還沒有送出。`;
-      case 'interrupted':
-        return `${status.reason}。`;
-      default:
-        return '';
-    }
-  };
+  const detail = describeRun(batch, snapshot);
 
   const thumbnails = Array.from({ length: total }, (_, index): Thumbnail => {
     const image = images.at(index);
@@ -106,11 +83,11 @@ const GenerateStep = ({ batch }: GenerateStepProps) => {
           </div>
         </div>
         <p className='text-sm tabular-nums'>
-          已完成 {completed} 張，共 {total} 張。{detail()}
+          已完成 {completed} 張，共 {total} 張。{detail}
         </p>
         <p aria-live='polite' className='sr-only'>
           批次的狀態是「{STATUS_LABEL[status.kind]}」。
-          {status.kind !== 'generating' && detail()}
+          {status.kind !== 'generating' && detail}
         </p>
         <Progress
           aria-label='批次進度'

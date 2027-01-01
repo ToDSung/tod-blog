@@ -33,17 +33,18 @@ const BatchScreen = ({ batch }: BatchScreenProps) => {
   const { step, view } = useStep(batch, settings.promptMode);
 
   const stepperRef = useRef<HTMLDivElement>(null);
-  const shownStep = useRef(step);
+  const shown = useRef({ batchId: batch.id, step });
 
   // A step that places the focus itself has done so by now.
   useEffect(() => {
-    if (shownStep.current === step) return;
-    shownStep.current = step;
+    const { batchId, step: before } = shown.current;
+    if (batchId === batch.id && before === step) return;
+    shown.current = { batchId: batch.id, step };
     if (document.activeElement !== document.body) return;
     stepperRef.current
       ?.querySelector<HTMLElement>('[aria-current="step"]')
       ?.focus();
-  }, [step]);
+  }, [batch.id, step]);
 
   const openStep = (next: Step) => {
     window.history.pushState(null, '', batchHref(batch.id, next));

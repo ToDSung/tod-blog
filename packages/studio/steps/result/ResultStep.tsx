@@ -1,6 +1,5 @@
 'use client';
 
-import Button from '@tod-workspace/ui/components/Button';
 import { useState } from 'react';
 
 import type { Batch } from '@/api/types';
@@ -9,8 +8,9 @@ import Pane from '@/components/Pane';
 import StatusBadge from '@/components/StatusBadge';
 import ThumbnailGrid from '@/components/ThumbnailGrid';
 import { completedImages, plannedImages } from '@/lib/batch';
-import { notifyUnfinished } from '@/lib/feedback';
-import { useStudio } from '@/state/StudioProvider';
+import { useSnapshot, useStudio } from '@/state/StudioProvider';
+import { describeRun } from '@/steps/generate/describeRun';
+import RecordActions from '@/steps/result/RecordActions';
 
 export interface ResultStepProps {
   batch: Batch;
@@ -18,14 +18,26 @@ export interface ResultStepProps {
 
 const ResultStep = ({ batch }: ResultStepProps) => {
   const { client } = useStudio();
+  const snapshot = useSnapshot();
   const { images, name, status } = batch;
   const [selectedId, setSelectedId] = useState(images[0].id);
   const selected = images.find(({ id }) => id === selectedId) ?? images[0];
   const { record } = selected;
   const aspectRatio = record.width / record.height;
+  const place = images.indexOf(selected) + 1;
+  const completed = completedImages(batch);
+  const total = plannedImages(batch);
+  const incomplete = images.length - completed;
+
+  const detail =
+    status.kind === 'cancelled'
+      ? `其餘 ${total - completed} 張不會再畫。`
+      : describeRun(batch, snapshot);
 
   const details = [
-    ['範本原文', record.template],
+    ...(record.template === record.prompt
+      ? []
+      : [['範本原文', record.template]]),
     ['模型組合', record.modelSetName],
     ['尺寸', `${record.width} × ${record.height}`],
     ['steps', record.steps],
@@ -47,7 +59,8 @@ const ResultStep = ({ batch }: ResultStepProps) => {
             <StatusBadge status={status} />
           </div>
           <p className='text-sm text-muted-foreground tabular-nums'>
-            已完成 {completedImages(batch)} 張，共 {plannedImages(batch)} 張。
+            已完成 {completed} 張，共 {total} 張。{detail}
+            {incomplete > 0 && `有 ${incomplete} 張只有紀錄，沒有圖片。`}
           </p>
         </div>
         <ThumbnailGrid
@@ -69,20 +82,13 @@ const ResultStep = ({ batch }: ResultStepProps) => {
       </Pane>
       <Pane
         footer={
-          <>
-            <Button size='lg' onClick={notifyUnfinished}>
-              重畫
-            </Button>
-            <Button size='lg' variant='outline' onClick={notifyUnfinished}>
-              載回設定
-            </Button>
-          </>
+          <RecordActions batchName={name} imageId={selected.id} place={place} />
         }
         label='圖片與紀錄'
       >
         {selected.state === 'complete' ? (
           <div
-            aria-label={`第 ${images.indexOf(selected) + 1} 張圖片`}
+            aria-label={`第 ${place} 張圖片`}
             className='shrink-0 self-center rounded-lg bg-contain bg-center bg-no-repeat'
             role='img'
             style={{
@@ -92,29 +98,40 @@ const ResultStep = ({ batch }: ResultStepProps) => {
             }}
           />
         ) : (
-          <p className='text-sm text-warning'>
+          <p className='text-sm leading-relaxed text-pretty text-warning'>
             這張圖未完成，只有紀錄，沒有圖片。
           </p>
         )}
-        <p className='text-sm leading-relaxed text-pretty'>{record.prompt}</p>
+        <div className='flex flex-col gap-1.5'>
+          <h3 className='text-sm font-semibold'>第 {place} 張的紀錄</h3>
+          <p className='text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap'>
+            {record.prompt}
+          </p>
+        </div>
         <dl className='grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-[0.8rem] leading-relaxed'>
           <dt className='text-muted-foreground'>實際套用的 LoRA</dt>
           <dd>
-            <ul>
-              {record.loras.map(({ drawn, lora, weight }, index) => (
-                <li key={`${index}-${lora}`}>
-                  <span className='font-mono'>
-                    {lora} {weight}
-                  </span>
-                  {drawn && '（抽中）'}
-                </li>
-              ))}
-            </ul>
+            {record.loras.length === 0 ? (
+              '沒有套用 LoRA'
+            ) : (
+              <ul className='flex flex-col gap-1'>
+                {record.loras.map(({ drawn, lora, weight }, index) => (
+                  <li key={`${index}-${lora}`}>
+                    <span className='font-mono wrap-anywhere'>
+                      {lora} {weight}
+                    </span>
+                    {drawn && '（抽中）'}
+                  </li>
+                ))}
+              </ul>
+            )}
           </dd>
           {details.map(([label, value]) => (
             <div key={label} className='col-span-2 grid grid-cols-subgrid'>
               <dt className='text-muted-foreground'>{label}</dt>
-              <dd className='tabular-nums'>{value}</dd>
+              <dd className='wrap-anywhere whitespace-pre-wrap tabular-nums'>
+                {value}
+              </dd>
             </div>
           ))}
         </dl>
