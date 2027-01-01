@@ -27,7 +27,7 @@ server 使用 Rust，另一個目的是讓 owner 學習這個語言，所以程�
 | D5 | 每個引擎直接在一個 Windows Job Object 裡建立。Job 設定關閉 handle 時結束所有行程。程式在 Python 的 venv 裡時，直接啟動它的基底直譯器。引擎就緒前，監聽它的 port 的行程必須在 Job 裡，否則視為啟動失敗 | `basalt serve` 會把 Python server 當子行程執行，只結束父行程會留下子行程。server 異常結束時，handle 關閉也會讓引擎跟著結束。venv 的 `python.exe` 只會再啟動基底直譯器，而 Microsoft Store 版的直譯器這樣啟動時不在 Job 裡，停止後會留下來，兩個引擎就可能同時執行 |
 | D6 | 生圖提示詞由 basalt 產生，不使用 ComfyUI 裡啟動 llama-server 的節點 | llama-server 會占用 GPU，而且與 basalt 同樣使用 port 8080。它由 ComfyUI 啟動，server 無法單獨控制它 |
 | D7 | 語言模型使用 Qwen4-35B-A3B 的 NVFP4 pack，basalt 使用 v0.7.3 | 這個組合已經實際執行過。模型與執行檔的路徑都寫在設定檔，換版本不必改程式 |
-| D8 | server 使用自己的 basalt 設定檔，只列出 Qwen4，並設定 `vision` 為 `dynamic`、`kv` 為 `int8`、`max-context` 為 32768、`ram-reserve-mib` 為 3072 | 列出多個模型時，basalt 會先載入第一個再切換，多花一次載入時間。`vision` 預設是 `off`，參考圖會無法使用；`max-context` 預設是 8192，放不下長提示詞加上參考圖。`ram-reserve-mib` 預設是 2048，載入後可能因 RAM 不足而結束，見第 3 節 |
+| D8 | server 使用自己的 basalt 設定檔，只列出 Qwen4，並設定 `vision` 為 `dynamic`、`kv` 為 `int8`、`max-context` 為 32768、`ram-reserve-mib` 為 5120 | 列出多個模型時，basalt 會先載入第一個再切換，多花一次載入時間。`vision` 預設是 `off`，參考圖會無法使用；`max-context` 預設是 8192，放不下長提示詞加上參考圖。`ram-reserve-mib` 預設是 2048，載入後可能因 RAM 不足而結束，連續切換後 commit 也會接近警戒值，見第 3 節 |
 | D9 | 工作以批次執行：先產生整批提示詞，再切換到 ComfyUI 畫完整批 | 每次切換都要重新載入模型，逐張切換時，等待時間會超過生圖時間 |
 | D10 | ComfyUI 以 `--disable-all-custom-nodes` 啟動，workflow 只使用內建節點 | 隨機 LoRA 與動態提示詞由 server 處理後，生圖流程不再需要 custom node，也不受 custom node 更新影響。已實際以這個參數啟動，只用內建節點畫出套用兩個 LoRA 的 Z-Image 圖片 |
 | D11 | 隨機 LoRA 與動態提示詞在 server 抽選，結果寫進每張圖的紀錄 | 重畫時直接使用紀錄裡的抽選結果，不必重現亂數，也不受選單後來的修改影響 |
@@ -54,9 +54,9 @@ server 使用 Rust，另一個目的是讓 owner 學習這個語言，所以程�
 
 Qwen4 放不進 VRAM 的部分會放在 RAM，仍放不下的部分從 SSD 讀取。載入前的可用 RAM 越少，從 SSD 讀取的比例越高。
 
-basalt 依 `ram-reserve-mib` 的保留量決定把多少模型放進 RAM。載入完成後，basalt 會短暫多用約 3 GiB；這時可用 RAM 低於 1,024 MiB，basalt 就會自行結束。保留量設為 3,072 MiB，讓這段時間有足夠的餘裕，代價是多一小部分模型從 SSD 讀取。不用 `resident-budget-gib` 設定固定上限，因為可用 RAM 放不下該上限時，basalt 會拒絕啟動。
+basalt 依 `ram-reserve-mib` 的保留量決定把多少模型放進 RAM。載入完成後，basalt 會短暫多用約 3 GiB；這時可用 RAM 低於 1,024 MiB，basalt 就會自行結束。保留量設為 5,120 MiB，原因有兩個：這段時間需要餘裕；連續切換引擎後，Windows 把其他程式移到分頁檔，可用 RAM 變多，basalt 就放進更多模型，可用 commit 因此逐次減少。保留量是 3,072 MiB 時，切換 10 次後的可用 commit 已經接近警戒值；5,120 MiB 時，切換 20 次都維持穩定。代價是多一小部分模型從 SSD 讀取。不用 `resident-budget-gib` 設定固定上限，因為可用 RAM 放不下該上限時，basalt 會拒絕啟動。
 
-執行時，可用 RAM 低於保留量，basalt 就自行減少快取，新的請求最多等 30 秒。低於 1,024 MiB，或連續 10 秒低於保留量時，basalt 中止請求。Qwen4 剛載入完成時，可用 RAM 會短暫低於 2,048 MiB，所以 server 的警戒值必須更低，否則正常載入時就會觸發警戒。server 的危急值低於 basalt 的中止門檻，只在 basalt 自己的保護失效時才會用到。
+執行時，可用 RAM 低於保留量，basalt 就自行減少快取，新的請求最多等 30 秒。低於 1,024 MiB，或連續 10 秒低於保留量時，basalt 中止請求。server 的警戒值必須低於 Qwen4 剛載入完成時的短暫低點，否則正常載入時就會觸發警戒。server 的危急值低於 basalt 的中止門檻，只在 basalt 自己的保護失效時才會用到。
 
 commit 的啟動門檻要大於 Qwen4 載入所需的量加上警戒值，否則引擎能夠啟動，但載入途中可能低於警戒值或危急值。GPU 的配置與 page-locked RAM 都計入 commit。可用 RAM 越多，basalt 放進 RAM 的部分越多，commit 的用量也可能越高。
 
@@ -482,7 +482,3 @@ VRAM 不設警戒值與危急值，因為兩個引擎都會主動用滿 VRAM，�
 - 讓 basalt 與 ComfyUI 同時執行：Qwen4 會用滿 VRAM，剩餘空間放不下 11,738 MiB 的 Z-Image 主模型。
 - basalt 的 `/sleep`：只支援 Linux。
 - 直接載入現有的 workflow 檔案：檔案是 ComfyUI 介面的格式，而且依賴十多個 custom node，與 D10 衝突。
-
-## 10. 未決事項
-
-- Q2：FR-6 的門檻依單次載入的實測推估，還沒有經過整個批次與連續切換。完成 AC-37 到 AC-39 後再調整，並確認兩點：平時的可用 commit 能不能達到啟動門檻；可用 RAM 很多時，commit 會不會低於警戒值或危急值。後者發生時，提高 basalt 設定檔的 `ram-reserve-mib`。

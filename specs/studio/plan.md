@@ -95,7 +95,7 @@
 
 | 編號 | 任務 | 檔案範圍 | 驗收 |
 | --- | --- | --- | --- |
-| 4.1 | 補完 `smoke.ps1`，以真正的引擎執行整個流程。依 FR-6 的紀錄調整門檻，結果寫回 spec 並刪除 Q2 | packages/studio-server/scripts/smoke.ps1、packages/studio-server/studio.example.toml、specs/studio/spec.md | AC-37、AC-38、AC-39 |
+| 4.1 | 補完 `smoke.ps1`，以真正的引擎執行整個流程。依 FR-6 的紀錄調整門檻，結果寫回 spec | packages/studio-server/scripts/smoke.ps1、packages/studio-server/studio.example.toml、specs/studio/spec.md | AC-37、AC-38、AC-39 |
 | 4.2 | 文件：`packages/studio-server/README.md` 寫安裝、設定、啟動、常見的拒絕原因，以及異常關機後如何查看資源紀錄。AGENTS.md 加上兩個 package 的檢查指令。backend-roadmap.md 的狀態改成現況 | packages/studio-server/README.md、AGENTS.md、.agents/docs/backend-roadmap.md | 新的 context 只依 README，在另一個 clone 以 `--fake-engines` 啟動 server 並開啟介面 |
 | 4.3 | owner 實際使用，完成至少一個 10 張以上的批次。這一步由 owner 執行 | 無 | owner 確認。發現的問題各自列成任務，處理完才進行 4.R |
 | 4.R | 最後審查，並更新 spec 的狀態行 | specs/studio | AC-1 到 AC-53 逐條附輸出 |

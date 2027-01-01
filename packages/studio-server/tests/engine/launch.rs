@@ -47,7 +47,7 @@ async fn basalt_gets_its_config_file_and_key_file() {
                 "max-context": 32768,
                 "kv": "int8",
                 "vision": "dynamic",
-                "ram-reserve-mib": 3072,
+                "ram-reserve-mib": 5120,
             }],
             "server": { "port": world.ports.basalt },
         })

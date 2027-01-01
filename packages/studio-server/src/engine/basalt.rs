@@ -10,8 +10,9 @@ use crate::config::BasaltConfig;
 use crate::process::EngineCommand;
 
 /// After the load, basalt takes a few more GB for a moment, and it exits when less than 1 GiB is left.
-/// Its default of 2048 leaves too little room for that.
-const RAM_RESERVE_MIB: u32 = 3072;
+/// With a smaller reserve, each switch back to basalt also leaves less commit, because Windows pages
+/// out other programs and basalt fills the RAM that this frees.
+const RAM_RESERVE_MIB: u32 = 5120;
 
 pub fn prepare(
     table: &BasaltConfig,
