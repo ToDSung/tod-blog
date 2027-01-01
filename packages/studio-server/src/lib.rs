@@ -6,5 +6,6 @@ pub mod engine;
 pub mod lora;
 pub mod monitor;
 pub mod process;
+mod seeded_random;
 pub mod store;
 pub mod template;

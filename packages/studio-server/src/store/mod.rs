@@ -1,6 +1,9 @@
+pub mod atomic_file;
+mod json_folder;
 mod local_time;
 mod resource_log;
 
+pub(crate) use json_folder::new_id;
 pub use local_time::{Date, LocalTime};
 pub use resource_log::ResourceLog;
 
