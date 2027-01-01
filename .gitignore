@@ -89,5 +89,6 @@ storybook-static/
 # studio-server
 packages/studio-server/target/
 packages/studio-server/studio.toml
+packages/studio-server/studio.fake.toml
 packages/studio-server/data/*
 !packages/studio-server/data/README.md
