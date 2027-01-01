@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { BatchSettings, PromptPreview } from '@/api/types';
 
 import { useStudio } from '@/state/StudioProvider';
-import { useTask } from '@/steps/settings/prompts/useTask';
+import { useTask } from '@/state/useTask';
 
 const CHECK_DELAY_MS = 300;
 

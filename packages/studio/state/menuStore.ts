@@ -8,8 +8,8 @@ export type MenuEdits = Partial<LoraMenuContent>;
 
 export interface MenuState {
   drafts: ReadonlyMap<string, Draft<MenuEdits>>;
-  /** Whether a reorder or a rename still runs. */
-  running: boolean;
+  renaming: boolean;
+  reordering: boolean;
 }
 
 export const applyMenuEdits = (
@@ -30,10 +30,19 @@ export const createMenuStore = (client: StudioClient) => {
   const listeners = new Set<() => void>();
   /** `menuId` is null for a reorder, which concerns every menu. */
   const operations = new Set<{ menuId: string | null; done: Promise<void> }>();
-  let state: MenuState = { drafts: new Map(), running: false };
+  let state: MenuState = {
+    drafts: new Map(),
+    renaming: false,
+    reordering: false,
+  };
 
   const refresh = () => {
-    state = { drafts: autosave.getDrafts(), running: operations.size > 0 };
+    const running = [...operations];
+    state = {
+      drafts: autosave.getDrafts(),
+      renaming: running.some(({ menuId }) => menuId !== null),
+      reordering: running.some(({ menuId }) => menuId === null),
+    };
     listeners.forEach(listener => listener());
   };
 
@@ -81,6 +90,12 @@ export const createMenuStore = (client: StudioClient) => {
     getState: () => state,
     retrySave: flushAll,
     duplicate: async (menuId: string) => {
+      // A failed rename leaves the old name, which the copy can take.
+      await Promise.allSettled(
+        [...operations]
+          .filter(operation => operation.menuId === menuId)
+          .map(({ done }) => done)
+      );
       await autosave.flush(menuId);
       return client.duplicateMenu(menuId);
     },

@@ -21,6 +21,7 @@ import { acceptsEdits } from '@/lib/batch';
 import { STATUS_LABEL } from '@/lib/labels';
 import { useSnapshot, useStudio } from '@/state/StudioProvider';
 import { useBatchDraft } from '@/state/useBatchDraft';
+import { useTask } from '@/state/useTask';
 import DynamicPrompts from '@/steps/settings/prompts/DynamicPrompts';
 import PromptFileDialog from '@/steps/settings/prompts/PromptFileDialog';
 import ReferenceField from '@/steps/settings/prompts/ReferenceField';
@@ -31,7 +32,6 @@ import {
   useReferenceUpload,
 } from '@/steps/settings/prompts/useReferenceUpload';
 import UserPromptTextarea from '@/steps/settings/prompts/UserPromptTextarea';
-import { useTask } from '@/steps/settings/prompts/useTask';
 
 interface Replacement {
   field: 'systemPrompt' | 'userPrompt';

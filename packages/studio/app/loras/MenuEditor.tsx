@@ -2,158 +2,223 @@
 
 import Button from '@tod-workspace/ui/components/Button';
 import Field, { FieldLabel } from '@tod-workspace/ui/components/Field';
-import IconButton from '@tod-workspace/ui/components/IconButton';
-import Input from '@tod-workspace/ui/components/Input';
 import Select, {
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from '@tod-workspace/ui/components/Select';
-import Slider from '@tod-workspace/ui/components/Slider';
-import Switch from '@tod-workspace/ui/components/Switch';
-import { ArrowDownIcon, ArrowUpIcon, PlusIcon, XIcon } from 'lucide-react';
-import { useId } from 'react';
+import Spinner from '@tod-workspace/ui/components/Spinner';
+import { cn } from 'cn';
+import { useId, useRef } from 'react';
+import { flushSync } from 'react-dom';
 
-import type { LoraMenu } from '@/api/types';
+import type { LoraMenu, LoraMenuItem } from '@/api/types';
+import type { DrawContext } from '@/app/loras/describeDraw';
+import type { Rescan } from '@/app/loras/useRescan';
 
+import AddLorasDialog from '@/app/loras/AddLorasDialog';
+import { describeDraw } from '@/app/loras/describeDraw';
+import MenuItemRow from '@/app/loras/MenuItemRow';
+import MenuName from '@/app/loras/MenuName';
 import NumberField from '@/components/NumberField';
 import Pane from '@/components/Pane';
-import { notifyUnfinished } from '@/lib/feedback';
+import { useAnnouncement } from '@/components/useAnnouncement';
+import { useMenus } from '@/state/useMenus';
+import { itemLabels } from '@/steps/settings/menus/itemLabels';
 
-export interface MenuEditorProps {
+export interface MenuEditorProps extends Pick<
+  DrawContext,
+  'appliedIds' | 'batchName'
+> {
+  /** Whether a new menu or a copy is being made. */
+  adding: boolean;
+  deleting: boolean;
   menu: LoraMenu;
+  naming: boolean;
+  rescan: Rescan;
+  onDelete: () => void;
+  onDuplicate: () => void;
 }
 
-const MenuEditor = ({ menu }: MenuEditorProps) => {
-  const { draw, items, name } = menu;
+const MenuEditor = ({
+  adding,
+  appliedIds,
+  batchName,
+  deleting,
+  menu,
+  naming,
+  rescan,
+  onDelete,
+  onDuplicate,
+}: MenuEditorProps) => {
+  const { change, menus } = useMenus();
+  const { draw, id: menuId, items } = menu;
+  const { announce, announceMove, region } = useAnnouncement();
   const fieldId = useId();
+  const labels = itemLabels(items);
+  const listRef = useRef<HTMLUListElement>(null);
+  const addId = `${fieldId}-add`;
+  const removeId = (itemId: string) => `${fieldId}-remove-${itemId}`;
+  const { text, warning } = describeDraw({
+    appliedIds,
+    batchName,
+    menuId,
+    menus,
+  });
+
+  const changeItems = (next: LoraMenuItem[]) => change(menuId, { items: next });
+  const changeDraw = (changes: Partial<LoraMenu['draw']>) =>
+    change(menuId, { draw: { ...draw, ...changes } });
+
+  const add = (loras: string[]) => {
+    const added = loras.map(lora => ({
+      id: crypto.randomUUID(),
+      enabled: true,
+      fileMissing: false,
+      lora,
+      weight: 1,
+    }));
+    flushSync(() => changeItems([...items, ...added]));
+    listRef.current?.lastElementChild?.scrollIntoView({ block: 'nearest' });
+    announce(`已加入 ${loras.length} 個 LoRA`);
+  };
+
+  const move = (index: number, offset: -1 | 1) => {
+    const next = [...items];
+    next.splice(index + offset, 0, ...next.splice(index, 1));
+    changeItems(next);
+    announceMove(index + offset + 1);
+  };
+
+  const remove = (index: number) => {
+    const neighbour = items[index + 1] ?? items[index - 1];
+    flushSync(() => changeItems(items.toSpliced(index, 1)));
+    document
+      .getElementById(neighbour ? removeId(neighbour.id) : addId)
+      ?.focus();
+  };
+
   const drawFields = [
-    { key: 'count', label: '抽選數量', min: 0, step: 1, value: draw.count },
-    { key: 'min', label: '權重倍率下限', step: 0.1, value: draw.minMultiplier },
-    { key: 'max', label: '權重倍率上限', step: 0.1, value: draw.maxMultiplier },
-  ];
+    { key: 'count', label: '抽選數量', min: 0, step: 1 },
+    { key: 'minMultiplier', label: '權重倍率下限', step: 0.1 },
+    { key: 'maxMultiplier', label: '權重倍率上限', step: 0.1 },
+  ] as const;
 
   return (
     <Pane label='選單內容'>
-      <div className='flex items-center gap-2'>
-        <Input
-          aria-label='選單名稱'
-          className='max-w-64 font-medium'
-          value={name}
-          onChange={notifyUnfinished}
-        />
-        <Button className='ml-auto' variant='ghost' onClick={notifyUnfinished}>
+      <div className='flex shrink-0 items-start gap-2'>
+        <MenuName menu={menu} naming={naming} readOnly={adding} />
+        <Button
+          className='ml-auto'
+          disabled={adding || deleting}
+          variant='ghost'
+          onClick={onDuplicate}
+        >
           複製
         </Button>
-        <Button variant='destructive' onClick={notifyUnfinished}>
+        <Button
+          disabled={adding || deleting}
+          variant='destructive'
+          onClick={onDelete}
+        >
           刪除
         </Button>
       </div>
 
-      <div className='flex flex-col gap-3'>
+      <div
+        className={cn(
+          'flex flex-col gap-3',
+          items.length > 5 ? 'min-h-72' : 'shrink-0'
+        )}
+      >
         {items.length === 0 ? (
           <p className='text-sm text-muted-foreground'>這份選單還沒有 LoRA。</p>
         ) : (
-          <ul aria-label='項目' className='flex flex-col gap-1'>
-            {items.map(({ enabled, fileMissing, id, lora, weight }, index) => (
-              <li
-                key={id}
-                className='grid min-h-10 grid-cols-[2rem_minmax(0,1fr)_minmax(6rem,11rem)_5rem_auto] items-center gap-3'
-              >
-                <Switch
-                  aria-label={`開啟 ${lora}`}
-                  checked={enabled}
-                  onCheckedChange={notifyUnfinished}
-                />
-                <span className='truncate font-mono text-[0.8rem]'>
-                  {lora}
-                  {fileMissing && (
-                    <span className='pl-2 font-sans text-destructive'>
-                      缺少檔案
-                    </span>
-                  )}
-                </span>
-                <Slider
-                  aria-label={`${lora} 的權重滑桿`}
-                  max={2}
-                  min={-1}
-                  step={0.05}
-                  value={[weight]}
-                  onValueChange={notifyUnfinished}
-                />
-                <NumberField
-                  aria-label={`${lora} 的權重`}
-                  step={0.05}
-                  value={weight}
-                  onValueChange={notifyUnfinished}
-                />
-                <span className='flex'>
-                  <IconButton
-                    aria-label={`把 ${lora} 往前移`}
-                    disabled={index === 0}
-                    size='sm'
-                    variant='ghost'
-                    onClick={notifyUnfinished}
-                  >
-                    <ArrowUpIcon />
-                  </IconButton>
-                  <IconButton
-                    aria-label={`把 ${lora} 往後移`}
-                    disabled={index === items.length - 1}
-                    size='sm'
-                    variant='ghost'
-                    onClick={notifyUnfinished}
-                  >
-                    <ArrowDownIcon />
-                  </IconButton>
-                  <IconButton
-                    aria-label={`移除 ${lora}`}
-                    size='sm'
-                    variant='ghost'
-                    onClick={notifyUnfinished}
-                  >
-                    <XIcon />
-                  </IconButton>
-                </span>
-              </li>
+          <ul
+            ref={listRef}
+            aria-label='項目'
+            className='-m-1 flex min-h-0 flex-col gap-1 overflow-y-auto p-1'
+          >
+            {items.map((item, index) => (
+              <MenuItemRow
+                key={item.id}
+                isFirst={index === 0}
+                isLast={index === items.length - 1}
+                item={item}
+                label={labels[index]}
+                removeId={removeId(item.id)}
+                onChange={changes =>
+                  changeItems(items.with(index, { ...item, ...changes }))
+                }
+                onMove={offset => move(index, offset)}
+                onRemove={() => remove(index)}
+              />
             ))}
           </ul>
         )}
-        <div className='flex gap-2'>
-          <Button variant='outline' onClick={notifyUnfinished}>
-            <PlusIcon />
-            加入 LoRA
-          </Button>
-          <Button variant='ghost' onClick={notifyUnfinished}>
+        {region}
+        <div className='flex shrink-0 items-center gap-2'>
+          <AddLorasDialog
+            present={items.map(({ lora }) => lora)}
+            triggerId={addId}
+            onAdd={add}
+          />
+          <Button
+            aria-disabled={rescan.running}
+            variant='ghost'
+            onClick={rescan.start}
+          >
             重新掃描
           </Button>
+          <p
+            className='flex min-w-0 items-center gap-1.5 text-[0.8rem] text-muted-foreground'
+            role='status'
+          >
+            {rescan.running && (
+              <>
+                <Spinner aria-hidden className='size-3.5 shrink-0' />
+                正在掃描 LoRA 資料夾…
+              </>
+            )}
+            {!rescan.running && !rescan.error && rescan.result}
+          </p>
+          {rescan.error && (
+            <p className='text-[0.8rem] text-destructive' role='alert'>
+              沒有掃描完成：{rescan.error}
+            </p>
+          )}
         </div>
       </div>
 
       <section
         aria-labelledby={`${fieldId}-draw`}
-        className='flex flex-col gap-3'
+        className='flex shrink-0 flex-col gap-3'
       >
         <h2 className='text-base font-semibold' id={`${fieldId}-draw`}>
           隨機抽選
         </h2>
         <div className='grid grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,2fr)] gap-3'>
-          {drawFields.map(({ key, label, min, step, value }) => (
+          {drawFields.map(({ key, label, step, ...limits }) => (
             <Field key={key}>
               <FieldLabel htmlFor={`${fieldId}-${key}`}>{label}</FieldLabel>
               <NumberField
                 id={`${fieldId}-${key}`}
-                min={min}
                 step={step}
-                value={value}
-                onValueChange={notifyUnfinished}
+                value={draw[key]}
+                onValueChange={value => changeDraw({ [key]: value })}
+                {...limits}
               />
             </Field>
           ))}
           <Field>
             <FieldLabel htmlFor={`${fieldId}-scope`}>候選範圍</FieldLabel>
-            <Select value={draw.scope} onValueChange={notifyUnfinished}>
+            <Select
+              value={draw.scope}
+              onValueChange={(scope: LoraMenu['draw']['scope']) =>
+                changeDraw({ scope })
+              }
+            >
               <SelectTrigger className='min-w-0' id={`${fieldId}-scope`}>
                 <SelectValue />
               </SelectTrigger>
@@ -166,11 +231,12 @@ const MenuEditor = ({ menu }: MenuEditorProps) => {
             </Select>
           </Field>
         </div>
-        <p className='text-[0.8rem] text-pretty text-muted-foreground'>
-          {draw.count === 0
-            ? '抽選數量是 0，只套用開啟的項目。'
-            : '每張圖從關閉的項目抽選。權重為 0 的項目不會被抽中。'}
-        </p>
+        <div className='flex max-w-[40ic] flex-col gap-1 text-[0.8rem] leading-relaxed text-pretty'>
+          {text && <p className='text-muted-foreground'>{text}</p>}
+          <p className={warning ? 'text-warning' : 'sr-only'} role='status'>
+            {warning}
+          </p>
+        </div>
       </section>
     </Pane>
   );

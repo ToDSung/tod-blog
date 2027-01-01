@@ -4,7 +4,7 @@ import { useState } from 'react';
 import type { ReferenceImage } from '@/api/types';
 
 import { useStudio } from '@/state/StudioProvider';
-import { useTask } from '@/steps/settings/prompts/useTask';
+import { useTask } from '@/state/useTask';
 
 const REFERENCE_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 

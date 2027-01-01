@@ -14,10 +14,10 @@ import Spinner from '@tod-workspace/ui/components/Spinner';
 import { useState } from 'react';
 
 import type { PromptFile } from '@/api/types';
-import type { Task } from '@/steps/settings/prompts/useTask';
+import type { Task } from '@/state/useTask';
 
 import { useStudio } from '@/state/StudioProvider';
-import { useTask } from '@/steps/settings/prompts/useTask';
+import { useTask } from '@/state/useTask';
 
 export interface PromptFileDialogProps {
   disabled: boolean;

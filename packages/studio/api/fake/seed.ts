@@ -71,6 +71,7 @@ export const seedMenus = (): LoraMenu[] => [
       item('blue-hour', true, 0.6),
       item('star-field', false, 0.4),
       item('moon-glow', false, 0.5),
+      item('aurora-veil', false, 0.4, true),
     ],
   },
   {
@@ -84,7 +85,9 @@ export const seedMenus = (): LoraMenu[] => [
 export const LORA_FILES = [
   'blue-hour',
   'cloud-study',
+  'coast/dawn-glow',
   'film-grain',
+  'forest/dawn-glow',
   'golden-hour',
   'ink-wash',
   'low-horizon',

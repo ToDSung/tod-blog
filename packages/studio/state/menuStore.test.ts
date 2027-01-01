@@ -109,6 +109,28 @@ describe('menuStore', () => {
     const copy = loadedSnapshot(client).menus.find(({ id }) => id === copyId);
     expect(copy?.draw).toEqual(DRAW);
   });
+
+  it('duplicates a menu after its running rename', async () => {
+    const { finish, promise } = deferred();
+    const fake = createFakeClient();
+    const menuStore = createMenuStore({
+      ...fake,
+      renameMenu: async (menuId, name) => {
+        await promise;
+        await fake.renameMenu(menuId, name);
+      },
+    });
+
+    const rename = menuStore.rename('menu-base', '水彩');
+    const copying = menuStore.duplicate('menu-base');
+    await vi.advanceTimersByTimeAsync(100);
+    finish();
+    await rename;
+    const copyId = await copying;
+
+    const copy = loadedSnapshot(fake).menus.find(({ id }) => id === copyId);
+    expect(copy?.name).toBe('水彩 複本');
+  });
 });
 
 describe('submitting images', () => {

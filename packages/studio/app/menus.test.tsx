@@ -5,7 +5,7 @@ import { createFakeClient } from '@/api/fake/client';
 import { useMenus } from '@/state/useMenus';
 import { button, elapse, renderStudio } from '@/test/renderStudio';
 
-/** Stands in for the editing controls, which are not connected yet. */
+/** Edits a menu on every screen, also where a locked batch has no controls. */
 const Probe = () => {
   const { change } = useMenus();
   const item = { id: 'mine', enabled: true, lora: 'river-stone', weight: 0.9 };

@@ -363,10 +363,13 @@ export const createFakeClient = ({
     return trimmed;
   };
 
-  const markMissing = (items: LoraMenuContent['items']): LoraMenu['items'] =>
+  const markMissing = (
+    items: LoraMenuContent['items'],
+    loras = snapshot.loras
+  ): LoraMenu['items'] =>
     items.map(item => ({
       ...item,
-      fileMissing: !snapshot.loras.includes(item.lora),
+      fileMissing: !loras.includes(item.lora),
     }));
 
   const rejectStatus = (status: BatchStatus, action: string): never => {
@@ -628,7 +631,13 @@ export const createFakeClient = ({
     },
     rescanLoras: async () => {
       const loras = [...new Set([...snapshot.loras, 'aurora-veil'])].toSorted();
-      update({ loras });
+      update({
+        loras,
+        menus: snapshot.menus.map(menu => ({
+          ...menu,
+          items: markMissing(menu.items, loras),
+        })),
+      });
     },
 
     redrawImage: async imageId => {
