@@ -10,13 +10,13 @@ use super::batches::{NewName, Submission};
 use super::engine::StartRequest;
 use super::events::BatchProgress;
 use super::menus::MenuOrder;
-use super::prompts::{PreviewRequest, PromptFileText};
+use super::prompts::PreviewRequest;
 use super::views::{ModelSetView, ResourcesView};
 use crate::batch::queue::{PromptPreview, Restored};
 use crate::batch::{BatchContent, BatchView, ReferenceImage};
 use crate::engine::EngineState;
 use crate::lora::{LoraMenuContent, MarkedLoraMenu};
-use crate::store::{PromptFile, PromptTemplate, PromptTemplateContent};
+use crate::store::{PromptTemplate, PromptTemplateContent};
 
 const API_MD: &str = include_str!("../../API.md");
 
@@ -54,7 +54,7 @@ fn check<T: Serialize + DeserializeOwned>(json: &str) {
 type Check = fn(&str);
 
 /// One entry for each example, in the order of the document.
-const EXAMPLES: [(&str, Check); 28] = [
+const EXAMPLES: [(&str, Check); 26] = [
     ("錯誤", check::<Problem>),
     ("GET /api/events", check::<FullMessage>),
     ("GET /api/events", check::<ProgressMessage>),
@@ -71,8 +71,6 @@ const EXAMPLES: [(&str, Check); 28] = [
     ("POST /api/prompts/preview", check::<PreviewRequest>),
     ("POST /api/prompts/preview", check::<PromptPreview>),
     ("POST /api/prompts/preview", check::<PromptPreview>),
-    ("GET /api/prompt-files", check::<Vec<PromptFile>>),
-    ("GET /api/prompt-files/{fileId}", check::<PromptFileText>),
     ("PUT /api/templates", check::<PromptTemplateContent>),
     ("POST /api/references", check::<ReferenceImage>),
     ("POST /api/menus", check::<Created>),

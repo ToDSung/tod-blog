@@ -42,7 +42,7 @@ use crate::config::Config;
 use crate::engine::EngineManager;
 use crate::lora::LoraFolders;
 use crate::monitor::MemorySample;
-use crate::store::{PromptFiles, ReferenceStore};
+use crate::store::ReferenceStore;
 use crate::template::WildcardFiles;
 use data::Data;
 
@@ -60,7 +60,6 @@ struct Shared {
     lora_folders: LoraFolders,
     wildcards: WildcardFiles,
     references: ReferenceStore,
-    prompt_files: PromptFiles,
     /// Never held across an await.
     data: Mutex<Data>,
     /// Requests of the user to start, retry or stop an engine. The worker uses no engine in the
@@ -97,7 +96,6 @@ impl BatchQueue {
             shared: Arc::new(Shared {
                 data: Mutex::new(Data::open(&config.data_dir, loras)?),
                 references: ReferenceStore::open(&config.data_dir)?,
-                prompt_files: PromptFiles::new(config.prompt_file_dirs.clone()),
                 wildcards: WildcardFiles::new(config.wildcard_dirs.clone()),
                 lora_folders,
                 is_memory_low: warning::watch_memory(memory_samples, config.thresholds.clone()),

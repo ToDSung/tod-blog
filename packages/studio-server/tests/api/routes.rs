@@ -148,20 +148,9 @@ async fn preview_shows_five_texts_or_the_position_of_the_error() {
 }
 
 #[tokio::test]
-async fn prompt_files_and_templates_are_read_and_saved() {
+async fn template_is_saved() {
     let studio = Studio::new();
-    let texts = studio.folder.path().join("texts");
-    fs::create_dir_all(texts.join("notes")).unwrap();
-    fs::write(texts.join("notes/湖泊 1.txt"), "a mountain lake").unwrap();
-    let studio = studio.restart_with(|config| config.prompt_file_dirs = vec![texts]);
     let api = Api::serve(&studio).await;
-
-    let (_, files) = api.get("/prompt-files").await;
-    assert_eq!(files[0]["name"], "notes/湖泊 1.txt");
-    assert_eq!(files[0]["id"], "0/notes/湖泊 1.txt");
-    let path = "/prompt-files/0%2Fnotes%2F%E6%B9%96%E6%B3%8A%201.txt";
-    let text = json!({ "text": "a mountain lake" });
-    assert_eq!(api.get(path).await, (200, text));
 
     let template = json!({ "kind": "user", "name": "lake", "text": "a lake" });
     assert_done(api.put("/templates", template).await);

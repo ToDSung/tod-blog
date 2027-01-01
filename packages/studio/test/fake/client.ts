@@ -55,11 +55,6 @@ const TICKS_PER_PROMPT = 6;
 
 const REFERENCE_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 
-const PROMPT_FILES = [
-  { id: 'file-1', name: 'lake-notes.txt', text: '清晨的湖泊，岸邊有倒木。' },
-  { id: 'file-2', name: 'valley-notes.txt', text: '寬闊的谷地，遠處有雪峰。' },
-];
-
 const WARNING_LEVELS = {
   ram: 1280,
   commit: 2048,
@@ -633,13 +628,6 @@ export const createFakeClient = ({
           { ...template, id, name },
         ],
       });
-    },
-    listPromptFiles: async () =>
-      PROMPT_FILES.map(({ id, name }) => ({ id, name })),
-    readPromptFile: async fileId => {
-      const file = PROMPT_FILES.find(({ id }) => id === fileId);
-      if (!file) throw new Error('找不到這個文字檔。');
-      return file.text;
     },
     previewPrompts: async ({ dynamicSeed, userPrompt }) => {
       try {

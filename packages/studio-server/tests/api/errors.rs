@@ -1,5 +1,5 @@
 use reqwest::{Method, RequestBuilder};
-use serde_json::{Value, json};
+use serde_json::json;
 
 use crate::http::{Api, message, read};
 use crate::support::Studio;
@@ -80,17 +80,11 @@ async fn references_are_recognized_by_their_content_up_to_the_limit() {
 #[tokio::test]
 async fn ids_are_never_used_as_a_path() {
     let studio = Studio::new();
-    std::fs::create_dir(studio.folder.path().join("texts")).unwrap();
     std::fs::write(studio.folder.path().join("secret.txt"), "secret").unwrap();
     std::fs::write(studio.data_dir().join("secret.png"), "secret").unwrap();
-    let texts = studio.folder.path().join("texts");
-    let studio = studio.restart_with(|config| config.prompt_file_dirs = vec![texts]);
     let api = Api::serve(&studio).await;
 
     for path in [
-        "/prompt-files/0%2F..%2Fsecret.txt",
-        "/prompt-files/0%2F..%5Csecret.txt",
-        "/prompt-files/C%3A%5CWindows%5Cwin.ini",
         "/images/..%2F..%2Fsecret.txt",
         "/images/..%5Cbatches",
         "/references/..%2Fsecret",
@@ -100,6 +94,4 @@ async fn ids_are_never_used_as_a_path() {
     ] {
         assert_refused(api.request(Method::GET, path), 404).await;
     }
-    let (_, files): (u16, Value) = api.get("/prompt-files").await;
-    assert_eq!(files, json!([]));
 }

@@ -427,26 +427,6 @@ server 重新啟動後，`revision` 仍然比之前大，所以重新連線後�
 { "kind": "invalid", "message": "找不到 wildcard 檔案「season」", "position": 3 }
 ```
 
-### `GET /api/prompt-files`
-
-設定檔 `prompt_file_dirs` 裡的文字檔。
-
-回應：
-
-```json
-[{ "id": "0/notes/lake.txt", "name": "notes/lake.txt" }]
-```
-
-### `GET /api/prompt-files/{fileId}`
-
-文字檔的內容。編號含有 `/`，放進路徑前必須編碼，例如 `/api/prompt-files/0%2Fnotes%2Flake.txt`。檔案不是 UTF-8 時回傳 400。
-
-回應：
-
-```json
-{ "text": "清晨的湖泊，岸邊有倒木。" }
-```
-
 ### `PUT /api/templates`
 
 儲存範本，並取代 `kind` 與 `name` 都相同的範本。`kind` 是 `system` 或 `user`。名稱是空白時回傳 400。成功時回傳 204。

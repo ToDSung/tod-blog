@@ -48,5 +48,3 @@ export const useTask = (onUnmountWhileRunning?: () => void) => {
 
   return { ...state, cancel, run };
 };
-
-export type Task = ReturnType<typeof useTask>;

@@ -28,8 +28,6 @@ pub struct Config {
     #[serde(default)]
     pub wildcard_dirs: Vec<PathBuf>,
     #[serde(default)]
-    pub prompt_file_dirs: Vec<PathBuf>,
-    #[serde(default)]
     pub thresholds: Thresholds,
     pub basalt: Option<BasaltConfig>,
     pub comfyui: Option<ComfyuiConfig>,
@@ -273,7 +271,6 @@ pub fn load(config_path: &Path) -> Result<Config, ConfigError> {
         &mut config.lora_dirs,
         &mut config.lora_exclude_dirs,
         &mut config.wildcard_dirs,
-        &mut config.prompt_file_dirs,
     ] {
         // An empty path would become the folder of the config file, so it stays empty and is refused.
         for dir in dirs.iter_mut().filter(|dir| !dir.as_os_str().is_empty()) {
@@ -619,8 +616,7 @@ mod tests {
         fs::create_dir_all(folder.path().join("loras").join("people")).unwrap();
         let text = "lora_dirs = ['loras', 'X:\\more']\n\
              lora_exclude_dirs = ['loras\\people']\n\
-             wildcard_dirs = ['wildcards']\n\
-             prompt_file_dirs = ['..\\prompts']";
+             wildcard_dirs = ['wildcards', '..\\more']";
         fs::write(&config_path, text).unwrap();
 
         let config = load(&config_path).unwrap();
@@ -628,9 +624,9 @@ mod tests {
         let loras = folder.path().join("loras");
         assert_eq!(config.lora_exclude_dirs, [loras.join("people")]);
         assert_eq!(config.lora_dirs, [loras, "X:\\more".into()]);
-        assert_eq!(config.wildcard_dirs, [folder.path().join("wildcards")]);
-        let prompts = folder.path().with_file_name("prompts");
-        assert_eq!(config.prompt_file_dirs, [prompts]);
+        let wildcards = folder.path().join("wildcards");
+        let more = folder.path().with_file_name("more");
+        assert_eq!(config.wildcard_dirs, [wildcards, more]);
     }
 
     #[test]

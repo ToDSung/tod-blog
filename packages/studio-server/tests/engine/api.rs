@@ -104,12 +104,7 @@ async fn ac_33_api_key_is_in_no_log_no_file_and_no_response() {
         engine: Engine::Basalt,
     };
     wait_for_state(&engines.manager, &running).await;
-    for path in [
-        "/api/engine",
-        "/api/engine/output",
-        "/api/health",
-        "/api/prompt-files",
-    ] {
+    for path in ["/api/engine", "/api/engine/output", "/api/health"] {
         responses.push(api.get(path).await);
     }
     responses.push(api.first_event().await);

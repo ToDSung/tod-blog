@@ -11,18 +11,13 @@ use super::body::MAX_UPLOAD_BYTES;
 use super::images::NEVER_CACHE;
 use crate::batch::queue::{BatchQueue, PromptPreview, QueueError};
 use crate::batch::{ReferenceImage, Seed};
-use crate::store::{PromptFile, PromptTemplateContent};
+use crate::store::PromptTemplateContent;
 
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PreviewRequest {
     dynamic_seed: Seed,
     user_prompt: String,
-}
-
-#[derive(Serialize, Deserialize)]
-pub struct PromptFileText {
-    text: String,
 }
 
 #[derive(Deserialize)]
@@ -35,8 +30,6 @@ pub fn routes() -> Router<BatchQueue> {
     let limit = DefaultBodyLimit::max(MAX_UPLOAD_BYTES);
     Router::new()
         .route("/prompts/preview", post(preview))
-        .route("/prompt-files", get(list_files))
-        .route("/prompt-files/{file_id}", get(read_file))
         .route("/templates", put(save_template))
         .route("/references", post(save_reference).layer(limit))
         .route("/references/{reference_id}", get(reference))
@@ -49,20 +42,6 @@ async fn preview(
     let preview =
         move |queue: &BatchQueue| queue.preview_prompts(&request.user_prompt, request.dynamic_seed);
     Json(queue.on_blocking_thread(preview).await)
-}
-
-async fn list_files(State(queue): State<BatchQueue>) -> Json<Vec<PromptFile>> {
-    let list = |queue: &BatchQueue| queue.list_prompt_files();
-    Json(queue.on_blocking_thread(list).await)
-}
-
-async fn read_file(
-    State(queue): State<BatchQueue>,
-    Path(file_id): Path<String>,
-) -> Result<Json<PromptFileText>, QueueError> {
-    let read = move |queue: &BatchQueue| queue.read_prompt_file(&file_id);
-    let text = queue.on_blocking_thread(read).await?;
-    Ok(Json(PromptFileText { text }))
 }
 
 async fn save_template(

@@ -1,7 +1,7 @@
 use std::fmt;
 
 use crate::lora::MenuError;
-use crate::store::{BatchError, ImageError, PromptFileError, PromptTemplateError, ReferenceError};
+use crate::store::{BatchError, ImageError, PromptTemplateError, ReferenceError};
 
 /// Decides the HTTP status.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -113,17 +113,6 @@ impl From<PromptTemplateError> for QueueError {
         let kind = match error {
             PromptTemplateError::BlankName => ErrorKind::Invalid,
             PromptTemplateError::NotSaved { .. } => ErrorKind::Storage,
-        };
-        Self::new(kind, error.to_string())
-    }
-}
-
-impl From<PromptFileError> for QueueError {
-    fn from(error: PromptFileError) -> Self {
-        let kind = match error {
-            PromptFileError::NotFound => ErrorKind::NotFound,
-            PromptFileError::NotUtf8 { .. } => ErrorKind::Invalid,
-            PromptFileError::Unreadable { .. } => ErrorKind::Storage,
         };
         Self::new(kind, error.to_string())
     }

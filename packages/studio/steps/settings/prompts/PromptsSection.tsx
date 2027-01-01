@@ -22,9 +22,7 @@ import { acceptsEdits } from '@/lib/batch';
 import { STATUS_LABEL } from '@/lib/labels';
 import { useSnapshot, useStudio } from '@/state/StudioProvider';
 import { useBatchDraft } from '@/state/useBatchDraft';
-import { useTask } from '@/state/useTask';
 import DynamicPrompts from '@/steps/settings/prompts/DynamicPrompts';
-import PromptFileDialog from '@/steps/settings/prompts/PromptFileDialog';
 import ReferenceField from '@/steps/settings/prompts/ReferenceField';
 import TemplateActions from '@/steps/settings/prompts/TemplateActions';
 import { usePromptCheck } from '@/steps/settings/prompts/usePromptCheck';
@@ -52,7 +50,6 @@ const PromptsSection = ({ batch }: PromptsSectionProps) => {
   const [confirming, setConfirming] = useState(false);
   const [replacement, setReplacement] = useState<Replacement | null>(null);
   const [replacing, setReplacing] = useState(false);
-  const [fileText, setFileText] = useState<string | null>(null);
   const fieldId = useId();
   const { status } = batch;
   const { systemPrompt, userPrompt } = settings;
@@ -77,7 +74,6 @@ const PromptsSection = ({ batch }: PromptsSectionProps) => {
     );
   };
 
-  const reading = useTask();
   const upload = useReferenceUpload(reference => {
     if (acceptsResult()) change({ reference });
     else reportDroppedUpload();
@@ -90,11 +86,9 @@ const PromptsSection = ({ batch }: PromptsSectionProps) => {
   const blockedReason =
     generates && upload.uploadingName
       ? '正在上傳參考圖，完成後才能送出。'
-      : reading.running
-        ? '正在載入文字檔，完成後才能送出。'
-        : check.blocksSubmit
-          ? '使用者提示詞有語法錯誤，修正後才能送出。'
-          : null;
+      : check.blocksSubmit
+        ? '使用者提示詞有語法錯誤，修正後才能送出。'
+        : null;
 
   const send = () => {
     if (!blockedReason) void submit(work);
@@ -102,7 +96,6 @@ const PromptsSection = ({ batch }: PromptsSectionProps) => {
 
   const isTyped = (kind: 'system' | 'user', text: string) =>
     text.trim() !== '' &&
-    !(kind === 'user' && text === fileText) &&
     !templates.some(
       template => template.kind === kind && template.text === text
     );
@@ -121,7 +114,6 @@ const PromptsSection = ({ batch }: PromptsSectionProps) => {
   };
 
   const replaceUserPrompt = (text: string) => {
-    if (!acceptsResult()) return;
     if (isTyped('user', userPrompt)) {
       askToReplace({ field: 'userPrompt', text });
     } else {
@@ -240,14 +232,6 @@ const PromptsSection = ({ batch }: PromptsSectionProps) => {
           id={`${fieldId}-userPrompt`}
           value={userPrompt}
           onValueChange={text => change({ userPrompt: text })}
-        />
-        <PromptFileDialog
-          disabled={!editable}
-          reading={reading}
-          onLoad={text => {
-            setFileText(text);
-            replaceUserPrompt(text);
-          }}
         />
       </Field>
 

@@ -1,7 +1,6 @@
 import type { StudioClient } from '@/api/client';
 import type {
   Batch,
-  PromptFile,
   PromptPreview,
   ReferenceImage,
   Stage,
@@ -192,16 +191,11 @@ export const createHttpClient = (): StudioClient => {
     submitBatch: (batchId, work) =>
       write('POST', `${batchPath(batchId)}/submit`, { work }),
 
-    listPromptFiles: () => ask<PromptFile[]>('GET', '/prompt-files'),
     previewPrompts: ({ dynamicSeed, userPrompt }) =>
       ask<PromptPreview>('POST', '/prompts/preview', {
         dynamicSeed,
         userPrompt,
       }),
-    readPromptFile: async fileId => {
-      const path = `/prompt-files/${encodeURIComponent(fileId)}`;
-      return (await ask<{ text: string }>('GET', path)).text;
-    },
     saveTemplate: template => write('PUT', '/templates', template),
     referenceUrl: referenceId =>
       `/api/references/${encodeURIComponent(referenceId)}`,

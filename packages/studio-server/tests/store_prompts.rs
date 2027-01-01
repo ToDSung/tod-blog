@@ -1,15 +1,9 @@
-mod common;
-
 use std::fs;
-use std::path::Path;
 
-use common::create_junction;
 use serde_json::{Value, json};
 use studio_server::store::{
-    PromptFileError, PromptFiles, PromptKind, PromptTemplateContent, PromptTemplateError,
-    PromptTemplateStore,
+    PromptKind, PromptTemplateContent, PromptTemplateError, PromptTemplateStore,
 };
-use tempfile::TempDir;
 
 fn template(kind: PromptKind, name: &str, text: &str) -> PromptTemplateContent {
     PromptTemplateContent {
@@ -132,124 +126,4 @@ fn second_file_of_a_template_is_reported_and_left_alone() {
         );
     }
     assert_eq!(fs::read_to_string(path(&second)).unwrap(), text);
-}
-
-/// Holds `prompts/`, with `secret.txt` and `other/secret.txt` next to it.
-fn folder_with_prompts(entries: &[(&str, &[u8])]) -> TempDir {
-    let folder = tempfile::tempdir().unwrap();
-    fs::create_dir_all(folder.path().join("prompts/sub")).unwrap();
-    fs::create_dir(folder.path().join("other")).unwrap();
-    fs::write(folder.path().join("secret.txt"), "秘密").unwrap();
-    fs::write(folder.path().join("other/secret.txt"), "秘密").unwrap();
-    for (name, content) in entries {
-        fs::write(folder.path().join("prompts").join(name), content).unwrap();
-    }
-    folder
-}
-
-fn prompt_files(folder: &Path) -> PromptFiles {
-    PromptFiles::new(vec![folder.join("prompts")])
-}
-
-fn names(files: &PromptFiles) -> Vec<String> {
-    files.list().into_iter().map(|file| file.name).collect()
-}
-
-#[test]
-fn text_files_below_every_folder_are_listed_and_read() {
-    let first = folder_with_prompts(&[
-        ("lake.txt", "湖泊".as_bytes()),
-        ("sub/valley.TXT", "\u{feff}谷地\r\n".as_bytes()),
-        ("notes.md", b"x"),
-    ]);
-    let second = folder_with_prompts(&[("lake.txt", "另一座湖泊".as_bytes())]);
-    let files = PromptFiles::new(vec![
-        first.path().join("prompts"),
-        first.path().join("missing"),
-        second.path().join("prompts"),
-    ]);
-
-    let list = files.list();
-
-    assert_eq!(
-        serde_json::to_value(&list).unwrap(),
-        json!([
-            { "id": "0/lake.txt", "name": "lake.txt" },
-            { "id": "0/sub/valley.TXT", "name": "sub/valley.TXT" },
-            { "id": "2/lake.txt", "name": "lake.txt" }
-        ])
-    );
-    let texts: Vec<String> = list
-        .iter()
-        .map(|file| files.read(&file.id).unwrap())
-        .collect();
-    assert_eq!(texts, ["湖泊", "谷地\r\n", "另一座湖泊"]);
-}
-
-#[test]
-fn ids_that_leave_the_folder_are_refused() {
-    let folder = folder_with_prompts(&[("lake.txt", b"1"), ("notes.md", b"2")]);
-    let files = prompt_files(folder.path());
-    assert!(files.read("0/lake.txt").is_ok());
-    let outside = folder.path().join("secret.txt").display().to_string();
-    let inside = folder.path().join("prompts/lake.txt").display().to_string();
-
-    for id in [
-        "0/../secret.txt",
-        r"0/..\secret.txt",
-        "0/sub/../lake.txt",
-        "0/sub/../../secret.txt",
-        "0//lake.txt",
-        "0/lake.txt:stream.txt",
-        "0/notes.md",
-        "0/sub",
-        "0/",
-        "0",
-        "1/lake.txt",
-        "-1/lake.txt",
-        "lake.txt",
-        "",
-        &format!("0/{outside}"),
-        &format!("0/{inside}"),
-        &outside,
-    ] {
-        assert_eq!(files.read(id), Err(PromptFileError::NotFound), "{id}");
-    }
-}
-
-#[test]
-fn junction_that_leaves_the_folder_is_refused() {
-    let folder = folder_with_prompts(&[("lake.txt", b"1")]);
-    let prompts = folder.path().join("prompts");
-    create_junction(&prompts.join("link"), &folder.path().join("other"));
-    assert!(prompts.join("link/secret.txt").is_file());
-    let files = prompt_files(folder.path());
-
-    assert_eq!(names(&files), ["lake.txt"]);
-    assert_eq!(
-        files.read("0/link/secret.txt"),
-        Err(PromptFileError::NotFound)
-    );
-}
-
-#[test]
-fn junction_to_its_own_parent_does_not_loop() {
-    let folder = folder_with_prompts(&[("lake.txt", b"1")]);
-    let prompts = folder.path().join("prompts");
-    create_junction(&prompts.join("sub/up"), &prompts);
-
-    assert_eq!(names(&prompt_files(folder.path())), ["lake.txt"]);
-}
-
-#[test]
-fn file_that_is_not_utf8_is_refused() {
-    let big5 = [0xb4, 0xfa, 0xb8, 0xd5];
-    let folder = folder_with_prompts(&[("old.txt", &big5)]);
-
-    let error = prompt_files(folder.path()).read("0/old.txt").unwrap_err();
-
-    assert_eq!(
-        error.to_string(),
-        "文字檔「old.txt」不是 UTF-8 編碼，請另存成 UTF-8 再載入。"
-    );
 }

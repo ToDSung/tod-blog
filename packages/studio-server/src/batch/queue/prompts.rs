@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{BatchQueue, QueueError};
 use crate::batch::{ReferenceImage, Seed};
-use crate::store::{PromptFile, PromptTemplateContent, ReferenceFile};
+use crate::store::{PromptTemplateContent, ReferenceFile};
 use crate::template;
 
 const PREVIEW_COUNT: usize = 5;
@@ -38,14 +38,6 @@ impl BatchQueue {
 
     pub fn read_reference(&self, reference_id: &str) -> Result<ReferenceFile, QueueError> {
         Ok(self.shared.references.read(reference_id)?)
-    }
-
-    pub fn list_prompt_files(&self) -> Vec<PromptFile> {
-        self.shared.prompt_files.list()
-    }
-
-    pub fn read_prompt_file(&self, file_id: &str) -> Result<String, QueueError> {
-        Ok(self.shared.prompt_files.read(file_id)?)
     }
 
     /// Expands the prompt as a batch with dynamic prompts does. Needs no engine.

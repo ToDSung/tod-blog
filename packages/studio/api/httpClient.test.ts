@@ -247,13 +247,6 @@ describe('a question', () => {
     [string, (client: StudioClient) => Promise<unknown>, object, unknown]
   >([
     ['GET /engine/output', c => c.readEngineOutput(), ['ready'], ['ready']],
-    ['GET /prompt-files', c => c.listPromptFiles(), [], []],
-    [
-      'GET /prompt-files/0%2Fnotes%2Flake.txt',
-      c => c.readPromptFile('0/notes/lake.txt'),
-      { text: '湖' },
-      '湖',
-    ],
     [
       'POST /prompts/preview',
       c =>

@@ -51,11 +51,6 @@ export interface PromptTemplate {
   text: string;
 }
 
-export interface PromptFile {
-  id: string;
-  name: string;
-}
-
 export type PromptPreview =
   | { kind: 'expanded'; texts: string[] }
   /** `position` is the UTF-16 index of the first wrong character, as `slice` takes it. */

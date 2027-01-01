@@ -3,7 +3,6 @@ import type {
   BatchSettings,
   Engine,
   LoraMenuContent,
-  PromptFile,
   PromptPreview,
   PromptTemplate,
   ReferenceImage,
@@ -38,11 +37,9 @@ export interface StudioClient {
   saveBatch: (batchId: string, content: BatchContent) => Promise<void>;
   submitBatch: (batchId: string, work: Work) => Promise<void>;
 
-  listPromptFiles: () => Promise<PromptFile[]>;
   previewPrompts: (
     settings: Pick<BatchSettings, 'dynamicSeed' | 'userPrompt'>
   ) => Promise<PromptPreview>;
-  readPromptFile: (fileId: string) => Promise<string>;
   /** Replaces the template that has the same kind and name. */
   saveTemplate: (template: Omit<PromptTemplate, 'id'>) => Promise<void>;
   referenceUrl: (referenceId: string) => string;

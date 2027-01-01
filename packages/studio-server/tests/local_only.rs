@@ -169,7 +169,6 @@ async fn ac_32_covers_every_kind_of_route() {
         "events",
         "images/some-id",
         "references/some-id",
-        "prompt-files",
         "engine/output",
     ] {
         let request_line = format!("GET /api/{path}");

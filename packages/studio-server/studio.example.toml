@@ -20,7 +20,6 @@ lora_dirs = ['X:\path\to\loras']
 lora_exclude_dirs = ['X:\path\to\loras\excluded-folder']
 
 wildcard_dirs = ['X:\path\to\wildcards']
-prompt_file_dirs = ['X:\path\to\prompt-files']
 
 # The names that the UI offers, as ComfyUI writes them.
 samplers = ['euler', 'euler_ancestral', 'heun', 'dpmpp_2m', 'res_multistep']

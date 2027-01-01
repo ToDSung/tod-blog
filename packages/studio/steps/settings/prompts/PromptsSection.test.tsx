@@ -29,10 +29,7 @@ const batchWith = (
   });
 
 /** Calls of one operation wait until the test settles them, in any order. */
-const hold = <
-  Name extends
-    'listPromptFiles' | 'previewPrompts' | 'readPromptFile' | 'uploadReference',
->(
+const hold = <Name extends 'previewPrompts' | 'uploadReference'>(
   client: StudioClient,
   name: Name
 ) => {
@@ -92,8 +89,6 @@ const answerWarning = (user: User, name: string) =>
     user,
     within(screen.getByRole('alertdialog')).getByRole('button', { name })
   );
-
-const openFiles = (user: User) => clickAndSettle(user, button('從文字檔載入'));
 
 const upload = async (user: User, file: File) => {
   await user.upload(screen.getByLabelText('上傳 PNG、JPEG 或 WebP'), file);
@@ -256,117 +251,6 @@ describe('templates', () => {
     expect(screen.getByRole('textbox', { name: '範本名稱' })).toHaveValue(
       '小屋'
     );
-  });
-});
-
-describe('text files', () => {
-  const LAKE = '清晨的湖泊，岸邊有倒木。';
-
-  it('loads a file, and asks first only when the text was typed', async () => {
-    const user = renderStudio('/', batchWith({ userPrompt: '自己寫的主題' }));
-
-    await openFiles(user);
-    await clickAndSettle(user, button('lake-notes.txt'));
-    await answerWarning(user, '返回');
-    expect(userPrompt()).toHaveValue('自己寫的主題');
-
-    await openFiles(user);
-    await clickAndSettle(user, button('lake-notes.txt'));
-    await answerWarning(user, '取代');
-    expect(userPrompt()).toHaveValue(LAKE);
-
-    await openFiles(user);
-    await clickAndSettle(user, button('valley-notes.txt'));
-    expect(userPrompt()).toHaveValue('寬闊的谷地，遠處有雪峰。');
-  });
-
-  it('places a syntax error correctly in a file with Windows line breaks', async () => {
-    const user = renderStudio('/', {
-      ...batchWith({ dynamicPrompts: true, userPrompt: '' }),
-      readPromptFile: async () => '第一行\r\n第二行\r第三行\r\n湖面 {初雪',
-    });
-
-    await openFiles(user);
-    await clickAndSettle(user, button('lake-notes.txt'));
-    await elapse(CHECK_MS);
-    await user.click(button('移到錯誤位置'));
-
-    const { selectionStart, value } = userPrompt();
-    expect(value[selectionStart]).toBe('{');
-    expect(document.querySelector('mark')?.previousSibling?.textContent).toBe(
-      value.slice(0, selectionStart)
-    );
-    expect(screen.getByRole('alert')).toHaveTextContent('第 16 個字');
-  });
-
-  it('shows the loading, failed and empty states of the list', async () => {
-    const { client, settle } = hold(
-      { ...batchWith({}), listPromptFiles: async () => [] },
-      'listPromptFiles'
-    );
-    const user = renderStudio('/', client);
-
-    await openFiles(user);
-    expect(screen.getByText('正在讀取檔案清單…')).toBeVisible();
-    await settle(0, new Error('資料夾不存在'));
-    expect(screen.getByRole('alert')).toHaveTextContent('資料夾不存在');
-
-    await user.click(button('再試一次'));
-    await settle(1);
-    expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.getByText('設定檔指定的資料夾裡沒有文字檔。')).toBeVisible();
-  });
-
-  it('blocks the submit button while a file loads, and shows why it failed', async () => {
-    const { client, settle } = hold(
-      batchWith({ userPrompt: '' }),
-      'readPromptFile'
-    );
-    const user = renderStudio('/', client);
-
-    await openFiles(user);
-    await clickAndSettle(user, button('lake-notes.txt'));
-    expect(screen.getByText('正在載入「lake-notes.txt」…')).toBeVisible();
-    expect(submitButton()).toBeDisabled();
-
-    await settle(0, new Error('檔案已經移走'));
-    expect(screen.getByRole('alert')).toHaveTextContent('檔案已經移走');
-    expect(userPrompt).toThrow();
-    await clickAndSettle(user, button('lake-notes.txt'));
-    await settle(1);
-    expect(userPrompt()).toHaveValue(LAKE);
-    expect(submitButton()).toBeEnabled();
-  });
-
-  it('drops the file when the user closes the dialog first', async () => {
-    const { client, settle } = hold(
-      batchWith({ userPrompt: '' }),
-      'readPromptFile'
-    );
-    const user = renderStudio('/', client);
-
-    await openFiles(user);
-    await clickAndSettle(user, button('lake-notes.txt'));
-    await user.click(button('返回'));
-    expect(submitButton()).toBeEnabled();
-    await settle(0);
-
-    expect(userPrompt()).toHaveValue('');
-  });
-
-  it('drops the file when the batch is locked meanwhile', async () => {
-    const fake = batchWith({ userPrompt: '' });
-    const { client, settle } = hold(withLateScreen(fake), 'readPromptFile');
-    const user = renderStudio('/', client);
-
-    await openFiles(user);
-    await clickAndSettle(user, button('lake-notes.txt'));
-    await act(() => fake.submitBatch('mine', 'prompts'));
-    await settle(0);
-    await elapse(1000);
-
-    expect(screen.queryByText(/還沒儲存的修改已捨棄/)).toBeNull();
-    expect(settingsOf(fake).userPrompt).toBe('');
   });
 });
 
