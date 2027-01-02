@@ -271,10 +271,12 @@ fn ac_60_leftover_marker_deletes_nothing_without_the_setting() {
 
 /// Each server gets its own free port.
 #[test]
-fn second_server_with_the_same_data_folder_is_refused() {
+fn ac_61_second_server_with_the_same_data_folder_is_refused() {
     let [first_folder, second_folder] = [(); 2].map(|()| tempfile::tempdir().unwrap());
     let data_dir = first_folder.path().join("data");
     let paths = write_private_files(&data_dir);
+    let read_files = || paths.iter().map(|path| fs::read(path).unwrap());
+    let contents: Vec<Vec<u8>> = read_files().collect();
     let settings = format!("data_dir = '{}'\nclear_on_exit = true", data_dir.display());
     let mut first = Server::start(&write_config(first_folder.path(), &settings));
     wait_for_record(&data_dir, 0);
@@ -298,7 +300,7 @@ fn second_server_with_the_same_data_folder_is_refused() {
         data_dir.display()
     );
     assert!(second.stderr().contains(&message), "{}", second.stderr());
-    assert!(paths.iter().all(|path| path.exists()));
+    assert!(read_files().eq(contents));
     assert!(first.process.try_wait().unwrap().is_none());
 
     // The lock ends with its server, also after a forced end.
