@@ -211,7 +211,7 @@ const PromptsSection = ({ batch }: PromptsSectionProps) => {
           </div>
           <Textarea
             aria-describedby={usesBuiltIn ? `${fieldId}-built-in` : undefined}
-            className='min-h-24 leading-relaxed'
+            className='max-h-40 min-h-24 resize-none leading-relaxed'
             disabled={!editable}
             id={`${fieldId}-systemPrompt`}
             value={systemPrompt}

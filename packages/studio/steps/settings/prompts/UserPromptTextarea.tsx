@@ -4,12 +4,13 @@ import Button from '@tod-workspace/ui/components/Button';
 import { FieldError } from '@tod-workspace/ui/components/Field';
 import Textarea from '@tod-workspace/ui/components/Textarea';
 import { cn } from 'cn';
-import { useId, useRef } from 'react';
+import { useId, useLayoutEffect, useRef } from 'react';
 
 import type { PromptCheck } from '@/steps/settings/prompts/usePromptCheck';
 
-/** The mark lies behind its character only if both layers wrap in the same way. */
-const TEXT_LAYOUT = 'leading-relaxed [text-autospace:normal]';
+/** The mark lies behind its character only if both layers wrap alike, so both keep a scrollbar gutter. */
+const TEXT_LAYOUT =
+  'leading-relaxed [text-autospace:normal] [scrollbar-gutter:stable]';
 
 export interface UserPromptTextareaProps {
   check: PromptCheck;
@@ -30,7 +31,17 @@ const UserPromptTextarea = ({
   const errorId = useId();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const markRef = useRef<HTMLElement>(null);
+  const layerRef = useRef<HTMLDivElement>(null);
   const error = current ? invalid : null;
+
+  const followScroll = () => {
+    if (layerRef.current && textareaRef.current) {
+      layerRef.current.scrollTop = textareaRef.current.scrollTop;
+    }
+  };
+
+  // The mark can appear, or the text change, while the field is already scrolled.
+  useLayoutEffect(followScroll);
 
   /** The button goes away when the error does. */
   const checkAgain = () => {
@@ -39,10 +50,14 @@ const UserPromptTextarea = ({
   };
 
   const goToError = () => {
-    if (!error) return;
-    markRef.current?.scrollIntoView({ block: 'center' });
-    textareaRef.current?.focus({ preventScroll: true });
-    textareaRef.current?.setSelectionRange(error.position, error.position + 1);
+    const textarea = textareaRef.current;
+    const mark = markRef.current;
+    if (!error || !textarea || !mark) return;
+    textarea.scrollIntoView({ block: 'nearest' });
+    textarea.focus({ preventScroll: true });
+    textarea.setSelectionRange(error.position, error.position + 1);
+    textarea.scrollTop = mark.offsetTop - textarea.clientHeight / 2;
+    followScroll();
   };
 
   return (
@@ -50,6 +65,7 @@ const UserPromptTextarea = ({
       <div className='relative'>
         {error && (
           <div
+            ref={layerRef}
             aria-hidden
             className={cn(
               'pointer-events-none absolute inset-0 overflow-hidden border border-transparent px-2.5 py-2 text-base wrap-break-word whitespace-pre-wrap text-transparent md:text-sm',
@@ -63,19 +79,20 @@ const UserPromptTextarea = ({
             >
               {value.slice(error.position, error.position + 1)}
             </mark>
-            {value.slice(error.position + 1)}
+            {/* The textarea has a line after a final line break, and this layer needs it too. */}
+            {`${value.slice(error.position + 1)} `}
           </div>
         )}
-        {/* A smaller box would scroll on its own and leave the mark behind. */}
         <Textarea
           ref={textareaRef}
           aria-describedby={invalid ? errorId : undefined}
           aria-invalid={invalid !== null}
-          className={cn('relative min-h-32 resize-none', TEXT_LAYOUT)}
+          className={cn('relative max-h-40 min-h-32 resize-none', TEXT_LAYOUT)}
           disabled={disabled}
           id={id}
           value={value}
           onChange={event => onValueChange(event.target.value)}
+          onScroll={followScroll}
         />
       </div>
       {invalid && (

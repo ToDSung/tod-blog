@@ -1,4 +1,4 @@
-import { act, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import type { StudioClient } from '@/api/client';
@@ -436,6 +436,24 @@ describe('dynamic prompts', () => {
     await elapse(CHECK_MS);
     expect(submitButton()).toBeEnabled();
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('scrolls the mark together with the field', async () => {
+    renderStudio(
+      '/',
+      batchWith({ dynamicPrompts: true, userPrompt: '湖面 {初雪' })
+    );
+    await elapse(CHECK_MS);
+    const layer = document.querySelector('mark')!.parentElement!;
+    // jsdom has no layout, so it ignores a new scroll position.
+    for (const element of [userPrompt(), layer]) {
+      Object.defineProperty(element, 'scrollTop', { value: 0, writable: true });
+    }
+
+    userPrompt().scrollTop = 48;
+    fireEvent.scroll(userPrompt());
+
+    expect(layer.scrollTop).toBe(48);
   });
 
   it('counts an emoji before the error as one character', async () => {
