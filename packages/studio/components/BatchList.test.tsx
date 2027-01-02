@@ -1,14 +1,30 @@
 import { act, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { createPendingClient, withSnapshot } from '@/test/clients';
+import {
+  createPendingClient,
+  loadedSnapshot,
+  withSnapshot,
+} from '@/test/clients';
 import { holdExitAnimations } from '@/test/exitAnimation';
 import { createFakeClient } from '@/test/fake/client';
 import { seedBatch } from '@/test/fake/seed';
-import { button, elapse, renderStudio } from '@/test/renderStudio';
+import { button, currentStep, elapse, renderStudio } from '@/test/renderStudio';
 
 const actionsOf = (name: string) =>
   screen.queryByRole('button', { name: `「${name}」的操作` });
+
+const selectedBatch = (name: RegExp) =>
+  screen.getByRole('button', { current: true, name });
+
+const copyBatch = async (
+  user: ReturnType<typeof renderStudio>,
+  name: string
+) => {
+  await user.click(button(`「${name}」的操作`));
+  await user.click(screen.getByRole('menuitem', { name: '複製' }));
+  await elapse(0);
+};
 
 describe('BatchList', () => {
   it('deletes a batch only after the user confirms', async () => {
@@ -176,5 +192,75 @@ describe('BatchList', () => {
     await elapse(500);
 
     expect(actionsOf('高山湖泊')).toHaveFocus();
+  });
+
+  it('opens the copy of a batch with prompts on the settings', async () => {
+    const user = renderStudio('/?batch=coast-dawn');
+    const prompts = () =>
+      screen
+        .getAllByRole<HTMLTextAreaElement>('textbox', { name: /^第 \d+ 則/ })
+        .map(({ value }) => value);
+    const original = prompts();
+
+    await copyBatch(user, '海岸晨光');
+
+    expect(selectedBatch(/^海岸晨光 複本/)).toBeVisible();
+    expect(currentStep()).toBe('設定');
+    await user.click(button('確認提示詞'));
+    expect(currentStep()).toBe('確認提示詞');
+    expect(original).toHaveLength(4);
+    expect(prompts()).toEqual(original);
+  });
+
+  it('copies a draft as a draft', async () => {
+    const user = renderStudio('/');
+
+    await copyBatch(user, '湖泊與山谷');
+
+    expect(selectedBatch(/^湖泊與山谷 複本/)).toBeVisible();
+    expect(currentStep()).toBe('設定');
+    expect(button('確認提示詞')).toBeDisabled();
+    expect(screen.queryByText(/已刪除的選單/)).toBeNull();
+  });
+
+  it('saves the latest edits before it copies', async () => {
+    const user = renderStudio('/?batch=lake-valley');
+    const width = () => screen.getByRole('spinbutton', { name: '寬' });
+    await user.tripleClick(width());
+    await user.keyboard('640');
+
+    await copyBatch(user, '湖泊與山谷');
+
+    expect(selectedBatch(/^湖泊與山谷 複本/)).toBeVisible();
+    expect(width()).toHaveValue(640);
+  });
+
+  it('makes no copy when the edits cannot be saved, and says why', async () => {
+    const client = createFakeClient();
+    const before = loadedSnapshot(client).batches.length;
+    const user = renderStudio('/?batch=lake-valley', {
+      ...client,
+      saveBatch: () => Promise.reject(new Error('磁碟已滿')),
+    });
+    await user.tripleClick(screen.getByRole('spinbutton', { name: '寬' }));
+    await user.keyboard('640');
+
+    await copyBatch(user, '湖泊與山谷');
+
+    expect(screen.getByText('磁碟已滿')).toBeVisible();
+    expect(loadedSnapshot(client).batches).toHaveLength(before);
+    expect(selectedBatch(/^湖泊與山谷\s*編輯中/)).toBeVisible();
+  });
+
+  it('names the deleted menus that the copy lacks', async () => {
+    const client = createFakeClient();
+    await client.deleteMenu('menu-weather');
+    const user = renderStudio('/', client);
+
+    await copyBatch(user, '沙丘與風');
+
+    expect(
+      screen.getByText('「沙丘與風」的複本少了已刪除的選單：「天氣隨機」')
+    ).toBeVisible();
   });
 });

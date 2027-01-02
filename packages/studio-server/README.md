@@ -16,14 +16,13 @@
 | LoRA 選單庫 | 多個選單，可以全部套用或隨機抽選，排除的資料夾不會出現 | `app/loras` | `lora` |
 | 確認提示詞 | 逐則修改、刪除、重新產生或新增，確認後才生圖 | `steps/confirm` | `batch/queue` |
 | 生圖與結果 | 進度、縮圖、紀錄、放大、和參考圖並排、下載、重畫、載回設定 | `steps/images` | `batch/queue`、`clients` |
-| 複製批次 | 複製任何狀態的批次，包含設定、參考圖與提示詞清單，不含圖片 | `components/BatchList.tsx` | `batch/queue` |
+| 複製批次 | 複製任何狀態的批次，包含設定、參考圖與提示詞清單，不含圖片。複製後開啟複本的設定步驟 | `components/BatchList.tsx` | `batch/queue` |
 | 刪除與清除 | 刪除圖片與批次；`clear_on_exit` 在正常關閉時清除全部批次與圖片 | `steps/images`、`components/BatchList.tsx` | `exit.rs`、`store/clearing.rs`、`batch/queue/deletion.rs` |
 
 參考圖只用來讓 Qwen4 描述畫面，不會送進生圖。這一點與 `lora_exclude_dirs` 是安全限制，不可以放寬，理由見 spec 的 D13 與 D14。
 
 還沒完成或沒有驗證的部分：
 
-- 複製批次只確認過可以編譯，沒有執行過。AC-62、AC-63 與介面的測試都還沒寫，既有的測試也沒有重跑。
 - spec 第 8 節的驗收標準，在加入刪除功能與合併步驟之後，沒有逐條重跑。
 - `.github/workflows/ci.yml` 的 Studio 檢查沒有在 GitHub 上執行過。
 - 登出或關機時應該保留資料，這個情況只有單元測試。

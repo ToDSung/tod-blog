@@ -3,6 +3,8 @@ use studio_server::batch::{BatchStatus, PromptMode, Seed};
 
 use crate::support::{DUSK, INK, MIST, Studio, menu_content};
 
+const PICTURE: &[u8] = b"\x89PNG\r\n\x1a\n a lake";
+
 /// Two stages with a menu for each, and two images.
 async fn drawn_batch(studio: &Studio) -> (String, [String; 2]) {
     let menus = [MIST, DUSK].map(|lora| studio.menu(&[(lora, 0.7)]));
@@ -97,6 +99,105 @@ async fn restored_settings_are_a_draft_as_fr_9_8_says() {
     let first = &studio.batch(&restored.batch_id).images[0].record;
     assert_eq!(first.sampling_seed, sampling);
     assert_eq!(first.first_stage.loras, record.first_stage.loras);
+}
+
+/// A finished batch with two prompts from Qwen4, a reference image, and a menu for each stage.
+async fn done_batch_with_prompts(studio: &Studio) -> (String, [String; 2]) {
+    let reference = studio.queue.save_reference("lake.png", PICTURE).unwrap();
+    let menus = [MIST, DUSK].map(|lora| studio.menu(&[(lora, 0.7)]));
+    let id = studio.review_batch(&["a lake at dawn", "a lake at dusk"]);
+    studio
+        .edit(&id, |settings| {
+            settings.reference = Some(reference);
+            settings.first_stage.menu_ids = vec![menus[0].clone()];
+            settings.second_stage.enabled = true;
+            settings.second_stage.stage.menu_ids = vec![menus[1].clone()];
+        })
+        .unwrap();
+    studio.submit_images(&id);
+    studio.wait_until_done(&id).await;
+    (id, menus)
+}
+
+#[tokio::test(start_paused = true)]
+async fn ac_62_copy_keeps_the_prompts_and_names_the_deleted_menu() {
+    let studio = Studio::new();
+    let (id, menus) = done_batch_with_prompts(&studio).await;
+    studio.queue.rename_batch(&id, "lakes").unwrap();
+    studio
+        .queue
+        .rename_menu(&menus[1], "evening light")
+        .unwrap();
+    studio.queue.delete_menu(&menus[1]).unwrap();
+    let original = studio.batch(&id);
+
+    let copied = studio.queue.duplicate_batch(&id).unwrap();
+
+    // The name from the copy in the batch, because the menu is gone.
+    assert_eq!(copied.deleted_menu_names, ["新選單"]);
+    let copy = studio.batch(&copied.batch_id);
+    assert_eq!(copy.name, "lakes 複本");
+    assert_eq!(copy.status, BatchStatus::Review);
+    assert_eq!(copy.prompts.len(), 2);
+    assert_eq!(copy.prompts, original.prompts);
+    assert!(copy.images.is_empty());
+    assert_eq!(copy.applied_menus, None);
+    let mut settings = original.settings.clone();
+    settings.second_stage.stage.menu_ids.clear();
+    assert_eq!(copy.settings, settings);
+    assert!(copy.settings.reference.is_some());
+    assert_eq!(copy.settings.first_stage.menu_ids, [menus[0].clone()]);
+
+    assert_eq!(studio.batch(&id), original);
+    assert_eq!(original.images.len(), 2);
+    for image in &original.images {
+        studio.queue.read_picture(&image.id).unwrap();
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn ac_63_copy_outlives_the_original_and_a_restart() {
+    let studio = Studio::new();
+    let (id, _) = done_batch_with_prompts(&studio).await;
+    let copy_id = studio.queue.duplicate_batch(&id).unwrap().batch_id;
+    let copy = studio.batch(&copy_id);
+
+    studio.queue.delete_batch(&id).unwrap();
+    let restarted = studio.restart();
+
+    assert_eq!(restarted.queue.snapshot().batches.len(), 1);
+    assert_eq!(restarted.batch(&copy_id), copy);
+    let reference = copy.settings.reference.unwrap();
+    let file = restarted.queue.read_reference(&reference.id).unwrap();
+    assert_eq!(file.bytes, PICTURE);
+}
+
+#[tokio::test(start_paused = true)]
+async fn copy_of_a_direct_batch_is_a_draft_without_the_old_prompts() {
+    let studio = Studio::new();
+    let id = studio.review_batch(&["a lake at dawn"]);
+    studio
+        .edit(&id, |settings| settings.prompt_mode = PromptMode::Direct)
+        .unwrap();
+    studio.submit_images(&id);
+    studio.wait_until_done(&id).await;
+
+    let copied = studio.queue.duplicate_batch(&id).unwrap();
+
+    let copy = studio.batch(&copied.batch_id);
+    assert_eq!(copy.status, BatchStatus::Draft);
+    assert!(copy.prompts.is_empty());
+    assert_eq!(copy.settings, studio.batch(&id).settings);
+}
+
+#[tokio::test(start_paused = true)]
+async fn batch_that_does_not_exist_cannot_be_copied() {
+    let studio = Studio::new();
+
+    let error = studio.queue.duplicate_batch("missing").unwrap_err();
+
+    assert_eq!(error.kind, ErrorKind::NotFound);
+    assert!(studio.queue.snapshot().batches.is_empty());
 }
 
 #[tokio::test(start_paused = true)]

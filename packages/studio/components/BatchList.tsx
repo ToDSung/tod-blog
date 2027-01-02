@@ -83,7 +83,7 @@ const BatchList = ({ selectedId }: BatchListProps) => {
     copy(async () => {
       const { batchId, deletedMenuNames } = await draftStore.duplicate(id);
       reportDeletedMenus(`「${name}」的複本`, deletedMenuNames);
-      select(batchId);
+      window.history.pushState(null, '', batchHref(batchId, 'settings'));
     });
 
   const rename = (event: FormEvent<HTMLFormElement>) => {
