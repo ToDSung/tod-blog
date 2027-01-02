@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import Toaster from '@tod-workspace/ui/components/Toaster';
 import { usePathname } from 'next/navigation';
@@ -41,6 +41,10 @@ export const elapse = (ms: number) =>
   });
 
 export const button = (name: string) => screen.getByRole('button', { name });
+
+/** Selects the picture and opens its record in the images step. */
+export const openDetails = (place = 1) =>
+  fireEvent.click(button(`第 ${place} 張的詳細資料`));
 
 export const currentStep = () =>
   screen

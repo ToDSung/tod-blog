@@ -18,7 +18,8 @@ const renderGrid = (aspectRatio: number, thumbnails: Thumbnail[]) =>
       aspectRatio={aspectRatio}
       label='圖片'
       thumbnails={thumbnails}
-      onSelect={() => {}}
+      onOpen={() => {}}
+      onShowDetails={() => {}}
     />
   );
 

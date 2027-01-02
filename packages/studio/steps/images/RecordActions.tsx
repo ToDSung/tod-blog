@@ -26,6 +26,10 @@ export interface RecordActionsProps {
   imageId: string;
   /** Counts from 1, as the label of the thumbnail does. */
   place: number;
+  /** Without it, the record has no picture to save. */
+  src?: string;
+  /** Hides what a redraw uses, where the height is for the picture. */
+  withoutNote?: boolean;
 }
 
 const RecordActions = ({
@@ -33,6 +37,8 @@ const RecordActions = ({
   deletable,
   imageId,
   place,
+  src,
+  withoutNote = false,
 }: RecordActionsProps) => {
   const { client } = useStudio();
   const { batches } = useSnapshot();
@@ -103,7 +109,7 @@ const RecordActions = ({
       <div
         className={
           failure || redrawnBatch
-            ? 'flex basis-full flex-wrap items-center gap-2.5 text-[0.8rem] leading-relaxed'
+            ? 'order-first flex basis-full flex-wrap items-center gap-2.5 text-[0.8rem] leading-relaxed'
             : 'sr-only'
         }
         role='status'
@@ -142,6 +148,13 @@ const RecordActions = ({
       >
         載回設定
       </Button>
+      {src && (
+        <Button asChild size='lg' variant='outline'>
+          <a download={`${batchName} 第 ${place} 張.png`} href={src}>
+            下載 PNG
+          </a>
+        </Button>
+      )}
       {deletable && (
         <Button
           aria-disabled={busy}
@@ -154,7 +167,11 @@ const RecordActions = ({
         </Button>
       )}
       <p
-        className='basis-full text-[0.8rem] text-pretty text-muted-foreground'
+        className={
+          withoutNote
+            ? 'sr-only'
+            : 'basis-full text-[0.8rem] text-pretty text-muted-foreground'
+        }
         id={noteId}
       >
         重畫使用這份紀錄的提示詞與 LoRA，不重新抽選。

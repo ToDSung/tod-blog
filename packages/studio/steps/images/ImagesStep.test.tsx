@@ -6,11 +6,17 @@ import type { Batch, BatchStatus, ImageRecord } from '@/api/types';
 import { loadedSnapshot } from '@/test/clients';
 import { createFakeClient } from '@/test/fake/client';
 import { seedBatch, seedBatches } from '@/test/fake/seed';
-import { button, currentStep, elapse, renderStudio } from '@/test/renderStudio';
+import {
+  button,
+  currentStep,
+  elapse,
+  openDetails,
+  renderStudio,
+} from '@/test/renderStudio';
 
 const CREATED_AT = '2026-12-31T00:00:00Z';
 
-const pane = () => screen.getByRole('region', { name: '圖片與紀錄' });
+const pane = () => screen.getByRole('region', { name: '詳細資料' });
 
 const batchCount = () =>
   within(
@@ -43,6 +49,7 @@ const clientWithRecord = (changes: Partial<ImageRecord>) =>
 
 it('shows landscape pictures in their ratio', () => {
   renderStudio('/?batch=autumn-road');
+  openDetails();
 
   for (const picture of [button('第 1 張'), button('放大第 1 張圖片')]) {
     expect(Number.parseFloat(picture.style.aspectRatio)).toBeCloseTo(
@@ -74,6 +81,7 @@ it('shows the whole record', () => {
       dynamicSeed: 333,
     })
   );
+  openDetails();
 
   expect(within(pane()).getByText('晨霧裡的湖')).toBeVisible();
   expect(
@@ -103,6 +111,7 @@ it('says that no LoRA was applied, and leaves out a template that equals the pro
     '/',
     clientWithRecord({ loras: [], prompt: '湖', template: '湖' })
   );
+  openDetails();
 
   expect(valueOf('實際套用的 LoRA')).toHaveTextContent('沒有套用 LoRA');
   expect(screen.queryByText('範本原文')).toBeNull();
@@ -118,6 +127,7 @@ it('shows values that are zero or not used', () => {
       template: '',
     })
   );
+  openDetails();
 
   expect(within(pane()).getByRole('listitem')).toHaveTextContent('ink-wash 0');
   expect(valueOf('範本原文')).toHaveTextContent('無');
@@ -145,10 +155,11 @@ it('starts at the first picture of another batch', async () => {
   const user = renderStudio('/?batch=autumn-road');
   const srcOf = (name: string) =>
     button(name).querySelector('img')!.getAttribute('src');
-  await user.click(button('第 3 張'));
+  openDetails(3);
   expect(srcOf('放大第 3 張圖片')).toBe(srcOf('第 3 張'));
 
   await user.click(screen.getByRole('button', { name: /^沙丘與風/ }));
+  openDetails();
 
   expect(button('第 1 張')).toHaveAttribute('aria-pressed', 'true');
   expect(srcOf('放大第 1 張圖片')).toBe(srcOf('第 1 張'));
@@ -210,6 +221,7 @@ it('opens a redraw that still waits, with the focus on its heading', async () =>
   const client = createFakeClient();
   await client.submitBatch('coast-dawn', 'images');
   const user = renderStudio('/?batch=autumn-road', client);
+  openDetails();
 
   await user.click(button('重畫'));
   await elapse(0);
@@ -245,9 +257,9 @@ it('redraws the picture that was chosen when the button was pressed', async () =
     },
   });
 
-  await user.click(button('第 3 張'));
+  openDetails(3);
   await user.click(button('重畫'));
-  await user.click(button('第 5 張'));
+  openDetails(5);
   await act(async () => resolve());
   await elapse(1000);
 
@@ -255,14 +267,16 @@ it('redraws the picture that was chosen when the button was pressed', async () =
   expect(screen.getByText(/^第 3 張已送出重畫/)).toBeVisible();
   await user.click(screen.getByRole('link', { name: '查看新批次' }));
   await elapse(0);
+  openDetails();
   expect(valueOf('取樣的 seed')).toHaveTextContent('482915');
 });
 
 it('draws the record again in a new batch, and stays on the picture', async () => {
   const client = createFakeClient();
   const user = renderStudio('/?batch=autumn-road', client);
+  openDetails();
   const region = within(pane()).getByRole('status');
-  await user.click(button('第 3 張'));
+  openDetails(3);
   await act(() =>
     client.saveMenu('menu-base', {
       draw: { count: 0, minMultiplier: 1, maxMultiplier: 1, scope: 'own' },
@@ -290,14 +304,19 @@ it('draws the record again in a new batch, and stays on the picture', async () =
   expect(screen.getByRole('heading', { level: 2 })).toHaveFocus();
 
   expect(screen.getByText('共 1 張圖片。')).toBeVisible();
+  openDetails();
   expect(within(pane()).getByRole('list')).toHaveTextContent(record!);
   expect(valueOf('取樣的 seed')).toHaveTextContent('482915');
 });
 
 it('loads the settings into a new batch', async () => {
-  const user = renderStudio('/?batch=dune-wind');
-  const prompt = screen.getByRole('heading', { level: 3 }).nextSibling;
-  const text = prompt!.textContent;
+  const client = createFakeClient();
+  const user = renderStudio('/?batch=dune-wind', client);
+  openDetails();
+  const batch = loadedSnapshot(client).batches.find(
+    ({ id }) => id === 'dune-wind'
+  );
+  const text = batch!.images[0].record.prompt;
   const before = batchCount();
 
   // The settings have controls where the second click lands.
@@ -331,12 +350,15 @@ it('names the deleted menus until the user has read it', async () => {
   await client.deleteMenu('menu-weather');
   const user = renderStudio('/?batch=dune-wind', client);
 
+  openDetails();
   await user.click(button('載回設定'));
   await elapse(60_000);
   await user.click(screen.getByRole('button', { name: /^秋日林道/ }));
+  openDetails();
   await user.click(button('載回設定'));
   await elapse(60_000);
   await user.click(screen.getByRole('button', { name: /^空的批次/ }));
+  openDetails();
   await user.click(button('載回設定'));
   await elapse(1000);
 
@@ -358,6 +380,7 @@ it('says why a redraw is refused, and changes nothing', async () => {
       loras: [{ lora: 'lost-river', weight: 1, drawn: false }],
     })
   );
+  openDetails();
   const region = within(pane()).getByRole('status');
 
   await user.click(button('重畫'));
@@ -381,6 +404,7 @@ it('says why the settings were not loaded, until the next try', async () => {
       return client.restoreSettings(imageId);
     },
   });
+  openDetails();
   const before = batchCount();
 
   await user.click(button('載回設定'));
@@ -415,6 +439,7 @@ it('takes one request at a time, and does not pull back a user who left', async 
       return client.restoreSettings(imageId);
     },
   });
+  openDetails();
 
   await user.click(button('載回設定'));
   await elapse(1000);

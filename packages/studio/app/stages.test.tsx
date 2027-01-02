@@ -12,7 +12,7 @@ import type {
 import { loadedSnapshot } from '@/test/clients';
 import { createFakeClient } from '@/test/fake/client';
 import { MODEL_SETS, defaultSettings, seedBatch } from '@/test/fake/seed';
-import { button, elapse, renderStudio } from '@/test/renderStudio';
+import { button, elapse, openDetails, renderStudio } from '@/test/renderStudio';
 
 type User = ReturnType<typeof renderStudio>;
 
@@ -569,6 +569,7 @@ describe('sets that stopped fitting', () => {
       })
     );
 
+    openDetails();
     await user.click(button('載回設定'));
     await elapse(1000);
 
@@ -597,6 +598,7 @@ describe('sets that stopped fitting', () => {
         createFakeClient({ batches: [batch], modelSets: [PLAIN] })
       );
 
+      if (name === '重畫') openDetails();
       await user.click(button(name));
       await elapse(10_000);
 
@@ -789,6 +791,7 @@ describe('a record with two stages', () => {
 
   it('shows what each stage used', () => {
     renderStudio(LOCKED_DRAWN);
+    openDetails();
 
     for (const [stage, term, value] of [
       ['第一段', '模型組合', PLAIN.name],
@@ -854,6 +857,7 @@ describe('a record with two stages', () => {
     });
     const user = renderStudio('/', client);
 
+    openDetails();
     await user.click(button('載回設定'));
     await elapse(1000);
 
@@ -877,6 +881,7 @@ describe('a record with two stages', () => {
     await client.deleteMenu('menu-night');
     const user = renderStudio('/', client);
 
+    openDetails();
     await user.click(button('載回設定'));
     await elapse(1000);
 
@@ -910,6 +915,7 @@ describe('a record with two stages', () => {
     const user = renderStudio('/?batch=autumn-road');
     expect(screen.queryByRole('group', { name: '第一段' })).toBeNull();
 
+    openDetails();
     await user.click(button('載回設定'));
     await elapse(1000);
 

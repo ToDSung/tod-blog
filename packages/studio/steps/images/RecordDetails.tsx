@@ -87,20 +87,15 @@ const recordGroups = (
 };
 
 export interface RecordDetailsProps {
-  /** Counts from 1, as the label of the thumbnail does. */
-  place: number;
   record: ImageRecord;
 }
 
-const RecordDetails = ({ place, record }: RecordDetailsProps) => {
+const RecordDetails = ({ record }: RecordDetailsProps) => {
   return (
     <>
-      <div className='flex flex-col gap-1.5'>
-        <h3 className='text-sm font-semibold'>第 {place} 張的紀錄</h3>
-        <p className='text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap'>
-          {record.prompt}
-        </p>
-      </div>
+      <p className='text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap'>
+        {record.prompt}
+      </p>
       {recordGroups(record).map(({ rows, title }) => (
         <div
           key={title}

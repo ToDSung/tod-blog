@@ -96,9 +96,9 @@ it.each(['confirm', 'images'])(
     await user.click(button('生圖與結果'));
 
     expect(currentStep()).toBe('生圖與結果');
-    expect(screen.getAllByRole('button', { name: /^第 \d+ 張/ })).toHaveLength(
-      5
-    );
+    expect(
+      screen.getAllByRole('button', { name: /^第 \d+ 張(?!的)/ })
+    ).toHaveLength(5);
   }
 );
 

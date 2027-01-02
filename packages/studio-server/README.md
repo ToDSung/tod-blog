@@ -15,7 +15,7 @@
 | 設定 | 提示詞與範本、參考圖、動態提示詞、兩段採樣各自的 LoRA 與參數 | `steps/settings` | `template`、`batch` |
 | LoRA 選單庫 | 多個選單，可以全部套用或隨機抽選，排除的資料夾不會出現 | `app/loras` | `lora` |
 | 確認提示詞 | 逐則修改、刪除、重新產生或新增，確認後才生圖 | `steps/confirm` | `batch/queue` |
-| 生圖與結果 | 進度、縮圖、紀錄、放大、和參考圖並排、下載、重畫、載回設定 | `steps/images` | `batch/queue`、`clients` |
+| 生圖與結果 | 進度、縮圖、放大、以左右鍵切換、詳細資料、和參考圖並排、下載、重畫、載回設定 | `steps/images` | `batch/queue`、`clients` |
 | 複製批次 | 複製任何狀態的批次，包含設定、參考圖與提示詞清單，不含圖片。複製後開啟複本的設定步驟 | `components/BatchList.tsx` | `batch/queue` |
 | 刪除與清除 | 刪除圖片與批次；`clear_on_exit` 在正常關閉時清除全部批次與圖片 | `steps/images`、`components/BatchList.tsx` | `exit.rs`、`store/clearing.rs`、`batch/queue/deletion.rs` |
 

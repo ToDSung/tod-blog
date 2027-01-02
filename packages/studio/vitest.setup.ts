@@ -7,6 +7,9 @@ import { afterEach, beforeEach, vi } from 'vitest';
 vi.mock('next/navigation', () => import('./test/navigation'));
 vi.mock('next/link', () => import('./test/link'));
 
+// jsdom has no layout, so it has no scrolling either.
+Element.prototype.scrollIntoView = () => {};
+
 // Testing Library only advances fake timers that it recognizes as Jest's.
 vi.stubGlobal('jest', { advanceTimersByTime: vi.advanceTimersByTime });
 

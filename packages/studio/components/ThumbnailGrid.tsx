@@ -1,4 +1,8 @@
+import IconButton from '@tod-workspace/ui/components/IconButton';
 import { cn } from 'cn';
+import { SearchIcon } from 'lucide-react';
+
+import type { Ref } from 'react';
 
 export type Thumbnail =
   | { kind: 'image'; id: string; label: string; src: string }
@@ -10,9 +14,11 @@ export interface ThumbnailGridProps {
   /** Width divided by height. */
   aspectRatio: number;
   label: string;
+  ref?: Ref<HTMLUListElement>;
   selectedId?: string;
   thumbnails: Thumbnail[];
-  onSelect: (id: string) => void;
+  onOpen: (id: string) => void;
+  onShowDetails: (id: string) => void;
 }
 
 // A 9rem wide thumbnail at 4:5. Every ratio gets a column of this area.
@@ -21,21 +27,24 @@ const AREA_REM = 101.25;
 const ThumbnailGrid = ({
   aspectRatio,
   label,
+  ref,
   selectedId,
   thumbnails,
-  onSelect,
+  onOpen,
+  onShowDetails,
 }: ThumbnailGridProps) => {
   const columnRem = Math.sqrt(AREA_REM * aspectRatio).toFixed(2);
 
   return (
     <ul
+      ref={ref}
       aria-label={label}
       className='grid gap-2.5'
       style={{
         gridTemplateColumns: `repeat(auto-fill, minmax(min(${columnRem}rem, 100%), 1fr))`,
       }}
     >
-      {thumbnails.map(thumbnail => {
+      {thumbnails.map((thumbnail, index) => {
         const { id, kind } = thumbnail;
         const frame = 'block w-full rounded-lg';
 
@@ -58,19 +67,22 @@ const ThumbnailGrid = ({
         }
 
         return (
-          <li key={id}>
+          <li key={id} className='relative scroll-m-4'>
             <button
               aria-label={thumbnail.label}
               aria-pressed={id === selectedId}
               className={cn(
                 frame,
-                'cursor-pointer bg-muted outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-card',
+                kind === 'image' ? 'cursor-zoom-in' : 'cursor-pointer',
+                'bg-muted outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-card',
                 id === selectedId &&
                   'ring-2 ring-ring ring-offset-2 ring-offset-card'
               )}
               style={{ aspectRatio }}
               type='button'
-              onClick={() => onSelect(id)}
+              onClick={() =>
+                kind === 'image' ? onOpen(id) : onShowDetails(id)
+              }
             >
               {kind === 'image' ? (
                 <img
@@ -84,6 +96,15 @@ const ThumbnailGrid = ({
                 </span>
               )}
             </button>
+            <IconButton
+              aria-label={`第 ${index + 1} 張的詳細資料`}
+              className='absolute top-1.5 right-1.5 border-foreground/25'
+              size='sm'
+              variant='secondary'
+              onClick={() => onShowDetails(id)}
+            >
+              <SearchIcon />
+            </IconButton>
           </li>
         );
       })}

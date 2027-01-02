@@ -8,7 +8,13 @@ import { loadedSnapshot } from '@/test/clients';
 import { holdExitAnimations } from '@/test/exitAnimation';
 import { createFakeClient } from '@/test/fake/client';
 import { seedBatch } from '@/test/fake/seed';
-import { button, currentStep, elapse, renderStudio } from '@/test/renderStudio';
+import {
+  button,
+  currentStep,
+  elapse,
+  openDetails,
+  renderStudio,
+} from '@/test/renderStudio';
 
 const CREATED_AT = '2026-12-31T00:00:00Z';
 const INTERRUPTED: BatchStatus = {
@@ -33,11 +39,11 @@ const clientWith = (
     ],
   });
 
-const pane = () => screen.getByRole('region', { name: '圖片與紀錄' });
+const pane = () => screen.getByRole('region', { name: '詳細資料' });
 const shownPicture = () =>
   within(pane()).getByRole('button', { name: /^放大第/ });
 const thumbnails = () =>
-  screen.queryAllByRole('button', { name: /^第 \d+ 張/ });
+  screen.queryAllByRole('button', { name: /^第 \d+ 張(?!的)/ });
 const dialog = () => screen.getByRole('dialog');
 const progressBar = () =>
   screen.queryByRole('progressbar', { name: '批次進度' });
@@ -58,21 +64,30 @@ const answerDeletion = async (
   await elapse(500);
 };
 
+const selectedPlace = () =>
+  thumbnails()
+    .find(element => element.getAttribute('aria-pressed') === 'true')
+    ?.getAttribute('aria-label');
+const moveButton = (name: '上一張' | '下一張') =>
+  within(dialog()).getByRole('button', { name });
+const largePicture = () =>
+  within(dialog()).getByRole('img', { name: /^第 \d+ 張圖片$/ });
+
 describe('while the batch draws', () => {
-  it('shows the newest picture until the user selects one', async () => {
+  it('selects the newest picture until the user selects one', async () => {
     const client = clientWith(INTERRUPTED, 1, { imagesPerPrompt: 6 });
-    const user = renderStudio('/', client);
-    expect(shownPicture()).toHaveAccessibleName('放大第 1 張圖片');
+    renderStudio('/', client);
+    expect(selectedPlace()).toBe('第 1 張');
 
     await act(() => client.resumeBatch('mine'));
     await elapse(700);
     expect(thumbnails()).toHaveLength(2);
-    expect(shownPicture()).toHaveAccessibleName('放大第 2 張圖片');
-    expect(button('第 2 張')).toHaveAttribute('aria-pressed', 'true');
+    expect(selectedPlace()).toBe('第 2 張');
 
-    await user.click(button('第 1 張'));
+    openDetails(1);
     await elapse(700);
     expect(thumbnails().length).toBeGreaterThan(2);
+    expect(selectedPlace()).toBe('第 1 張');
     expect(shownPicture()).toHaveAccessibleName('放大第 1 張圖片');
   });
 
@@ -81,14 +96,26 @@ describe('while the batch draws', () => {
     const user = renderStudio('/', client);
     await act(() => client.resumeBatch('mine'));
 
-    await user.click(shownPicture());
+    await user.click(button('第 1 張'));
     await elapse(5000);
 
     expect(loadedSnapshot(client).batches[0].images).toHaveLength(4);
-    expect(dialog()).toHaveAccessibleName('第 1 張圖片');
+    expect(dialog()).toHaveAccessibleName('第 1 張，共 4 張');
   });
 
-  it('stays in the step and on the picture when the batch is done', async () => {
+  it('keeps the picture that the user moved to with a key', async () => {
+    const client = clientWith(INTERRUPTED, 2, { imagesPerPrompt: 6 });
+    const user = renderStudio('/', client);
+    await act(() => client.resumeBatch('mine'));
+
+    await user.keyboard('{ArrowLeft}');
+    await elapse(700);
+
+    expect(thumbnails().length).toBeGreaterThan(2);
+    expect(selectedPlace()).toBe('第 1 張');
+  });
+
+  it('stays in the step and on the newest picture when the batch is done', async () => {
     const client = clientWith(INTERRUPTED, 2);
     renderStudio('/', client);
     const heading = screen.getByRole('heading', { name: '我的批次' });
@@ -104,74 +131,296 @@ describe('while the batch draws', () => {
     expect(loadedSnapshot(client).batches[0].status.kind).toBe('done');
     expect(currentStep()).toBe('生圖與結果');
     expect(heading).toBeVisible();
-    expect(shownPicture()).toHaveAccessibleName('放大第 4 張圖片');
+    expect(selectedPlace()).toBe('第 4 張');
     expect(progressBar()).toBeNull();
     expect(screen.queryByText(/^取消後/)).toBeNull();
   });
+});
 
-  it('says where the pictures will be', () => {
-    renderStudio('/', clientWith({ kind: 'queued', work: 'images' }, 0));
+describe('the details', () => {
+  it('open with the magnifier and follow the selection until they are closed', async () => {
+    const user = renderStudio('/', clientWith({ kind: 'done' }, 4));
+    expect(screen.queryByRole('region', { name: '詳細資料' })).toBeNull();
 
-    expect(within(pane()).getByText('圖片完成後會顯示在這裡。')).toBeVisible();
-    expect(within(pane()).queryByRole('button')).toBeNull();
+    await user.click(button('第 3 張的詳細資料'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(
+      within(pane()).getByRole('heading', { name: '第 3 張的詳細資料' })
+    ).toBeVisible();
+
+    await user.click(button('第 2 張'));
+    await user.keyboard('{Escape}');
+    await elapse(500);
+    expect(shownPicture()).toHaveAccessibleName('放大第 2 張圖片');
+
+    await user.click(button('關閉詳細資料'));
+    expect(screen.queryByRole('region', { name: '詳細資料' })).toBeNull();
+    expect(button('第 2 張')).toHaveFocus();
+  });
+
+  it('open for a record without a picture, which cannot be enlarged', async () => {
+    const user = renderStudio('/?batch=cliff-rain&step=images');
+
+    await user.click(button('第 5 張，未完成'));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(
+      within(pane()).getByText('這張圖未完成，只有紀錄，沒有圖片。')
+    ).toBeVisible();
+    expect(screen.queryByRole('link', { name: '下載 PNG' })).toBeNull();
+  });
+
+  it('save the original', () => {
+    const client = clientWith({ kind: 'done' }, 4);
+    renderStudio('/', client);
+    openDetails(2);
+
+    const download = within(pane()).getByRole('link', { name: '下載 PNG' });
+    expect(download).toHaveAttribute('href', client.imageUrl('mine-image-2'));
+    expect(download).toHaveAttribute('download', '我的批次 第 2 張.png');
+  });
+});
+
+describe('the arrow keys in the grid', () => {
+  it('select the neighbour, and stop at both ends', async () => {
+    const user = renderStudio('/', clientWith({ kind: 'done' }, 3));
+
+    await user.keyboard('{ArrowLeft}');
+    expect(selectedPlace()).toBe('第 1 張');
+    await user.keyboard('{ArrowRight}');
+    expect(selectedPlace()).toBe('第 2 張');
+    await user.keyboard('{ArrowRight}{ArrowRight}');
+    expect(selectedPlace()).toBe('第 3 張');
+    await user.keyboard('{ArrowLeft}');
+    expect(selectedPlace()).toBe('第 2 張');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('include a record without a picture', async () => {
+    const user = renderStudio('/?batch=cliff-rain&step=images');
+    openDetails(4);
+
+    await user.keyboard('{ArrowRight}');
+
+    expect(selectedPlace()).toBe('第 5 張，未完成');
+  });
+
+  it('take the focus along only from a thumbnail', async () => {
+    const user = renderStudio('/', clientWith({ kind: 'done' }, 3));
+    button('第 1 張').focus();
+    await user.keyboard('{ArrowRight}');
+    expect(button('第 2 張')).toHaveFocus();
+
+    const settings = button('設定');
+    settings.focus();
+    await user.keyboard('{ArrowRight}');
+    expect(selectedPlace()).toBe('第 3 張');
+    expect(settings).toHaveFocus();
+  });
+
+  it.each(['Shift', 'Control', 'Alt', 'Meta'])(
+    'do nothing together with %s',
+    async modifier => {
+      const user = renderStudio('/', clientWith({ kind: 'done' }, 3));
+
+      await user.keyboard(`{${modifier}>}{ArrowRight}{/${modifier}}`);
+
+      expect(selectedPlace()).toBe('第 1 張');
+    }
+  );
+
+  it('do nothing in a text field', async () => {
+    const user = renderStudio(
+      '/',
+      clientWith({ kind: 'done' }, 3),
+      <input aria-label='筆記' />
+    );
+
+    await user.click(screen.getByRole('textbox', { name: '筆記' }));
+    await user.keyboard('{ArrowRight}');
+
+    expect(selectedPlace()).toBe('第 1 張');
+  });
+
+  it('do nothing while a menu or another dialog is open', async () => {
+    const user = renderStudio('/', clientWith({ kind: 'done' }, 3));
+
+    await user.click(button('「我的批次」的操作'));
+    await user.keyboard('{ArrowRight}');
+    await user.click(screen.getByRole('menuitem', { name: '改名' }));
+    button('返回').focus();
+    await user.keyboard('{ArrowRight}');
+    await user.click(button('返回'));
+    await elapse(500);
+    expect(selectedPlace()).toBe('第 1 張');
+
+    await user.keyboard('{ArrowRight}');
+    expect(selectedPlace()).toBe('第 2 張');
   });
 });
 
 describe('the large view', () => {
-  it('shows and saves the original, and gives the focus back', async () => {
+  it('shows and saves the original', async () => {
     const client = clientWith({ kind: 'done' }, 4);
     const user = renderStudio('/', client);
-    await user.click(button('第 2 張'));
     const src = client.imageUrl('mine-image-2');
 
-    await user.click(shownPicture());
+    await user.click(button('第 2 張'));
 
-    expect(
-      within(dialog()).getByRole('img', { name: '第 2 張圖片' })
-    ).toHaveAttribute('src', src);
+    expect(dialog()).toHaveAccessibleName('第 2 張，共 4 張');
+    expect(largePicture()).toHaveAttribute('src', src);
     const download = within(dialog()).getByRole('link', { name: '下載 PNG' });
     expect(download).toHaveAttribute('href', src);
     expect(download).toHaveAttribute('download', '我的批次 第 2 張.png');
-    await user.click(button('關閉'));
-    await elapse(500);
-    expect(shownPicture()).toHaveFocus();
   });
 
-  it('closes when its picture is deleted elsewhere', async () => {
-    const client = clientWith({ kind: 'done' }, 4);
-    const user = renderStudio('/', client);
-    await user.click(shownPicture());
+  it('moves with the keys and the buttons, and stops at both ends', async () => {
+    const user = renderStudio('/', clientWith({ kind: 'done' }, 3));
+    await user.click(button('第 2 張'));
 
-    await act(() => client.deleteImage('mine-image-1'));
+    await user.keyboard('{ArrowLeft}{ArrowLeft}');
+    expect(dialog()).toHaveAccessibleName('第 1 張，共 3 張');
+    expect(moveButton('上一張')).toHaveAttribute('aria-disabled', 'true');
+    await user.click(moveButton('上一張'));
+    expect(dialog()).toHaveAccessibleName('第 1 張，共 3 張');
+
+    await user.click(moveButton('下一張'));
+    await user.click(moveButton('下一張'));
+    expect(dialog()).toHaveAccessibleName('第 3 張，共 3 張');
+    expect(moveButton('下一張')).toHaveAttribute('aria-disabled', 'true');
+    expect(moveButton('下一張')).toHaveFocus();
+    await user.keyboard('{ArrowRight}');
+    expect(dialog()).toHaveAccessibleName('第 3 張，共 3 張');
+  });
+
+  it('skips a record without a picture', async () => {
+    const batch = seedBatch('mine', '我的批次', CREATED_AT, INTERRUPTED, {
+      images: 3,
+      prompts: 1,
+    });
+    batch.images[1] = { ...batch.images[1], state: 'incomplete' };
+    const user = renderStudio('/', createFakeClient({ batches: [batch] }));
+    await user.click(button('第 1 張'));
+
+    await user.keyboard('{ArrowRight}');
+    expect(largePicture()).toHaveAccessibleName('第 3 張圖片');
+    await user.keyboard('{ArrowLeft}');
+    expect(largePicture()).toHaveAccessibleName('第 1 張圖片');
+  });
+
+  it('gives the focus to the thumbnail of the picture that it showed last', async () => {
+    const user = renderStudio('/', clientWith({ kind: 'done' }, 4));
+    await user.click(button('第 2 張'));
+    await user.keyboard('{ArrowRight}');
+
+    await user.click(button('關閉'));
     await elapse(500);
 
     expect(screen.queryByRole('dialog')).toBeNull();
+    expect(button('第 3 張')).toHaveFocus();
+  });
+
+  it('gives the focus back to the details that opened it', async () => {
+    const user = renderStudio('/', clientWith({ kind: 'done' }, 4));
+    openDetails(2);
+    await user.click(shownPicture());
+    await user.keyboard('{ArrowRight}{Escape}');
+    await elapse(500);
+
+    expect(shownPicture()).toHaveAccessibleName('放大第 3 張圖片');
     expect(shownPicture()).toHaveFocus();
+  });
+
+  it('shows the neighbour of a deleted picture, and closes after the last one', async () => {
+    const client = clientWith({ kind: 'done' }, 3);
+    const user = renderStudio('/', client);
+    await user.click(button('第 2 張'));
+
+    await answerDeletion(user, '刪除');
+    expect(largePicture()).toHaveAttribute(
+      'src',
+      client.imageUrl('mine-image-3')
+    );
+    await answerDeletion(user, '刪除');
+    expect(largePicture()).toHaveAttribute(
+      'src',
+      client.imageUrl('mine-image-1')
+    );
+    expect(dialog()).toHaveAccessibleName('第 1 張，共 1 張');
+    await answerDeletion(user, '刪除');
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText('沒有圖片。')).toBeVisible();
+    expect(screen.getByRole('heading', { name: '我的批次' })).toHaveFocus();
+  });
+
+  it('closes when only a record without a picture is left', async () => {
+    const batch = seedBatch(
+      'mine',
+      '我的批次',
+      CREATED_AT,
+      { kind: 'cancelled' },
+      { images: 2, prompts: 1 }
+    );
+    batch.images[1] = { ...batch.images[1], state: 'incomplete' };
+    const user = renderStudio('/', createFakeClient({ batches: [batch] }));
+    await user.click(button('第 1 張'));
+
+    await answerDeletion(user, '刪除');
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(button('第 1 張，未完成')).toHaveFocus();
+  });
+
+  it('keeps the picture while it asks about a deletion', async () => {
+    const user = renderStudio('/', clientWith({ kind: 'done' }, 3));
+    await user.click(button('第 1 張'));
+    await user.click(button('刪除圖片'));
+
+    await user.keyboard('{ArrowRight}');
+    expect(screen.getByRole('alertdialog')).toHaveAccessibleName(
+      '刪除第 1 張圖片？'
+    );
+    await user.click(button('返回'));
+    await elapse(500);
+    expect(dialog()).toHaveAccessibleName('第 1 張，共 3 張');
+
+    await user.keyboard('{ArrowRight}');
+    expect(dialog()).toHaveAccessibleName('第 2 張，共 3 張');
+  });
+
+  it('says what a redraw did', async () => {
+    const user = renderStudio('/', clientWith({ kind: 'done' }, 3));
+    await user.click(button('第 2 張'));
+
+    await user.click(button('重畫'));
+    await elapse(0);
+
+    expect(within(dialog()).getByText(/^第 2 張已送出重畫/)).toBeVisible();
   });
 
   it('offers no comparison without a reference image', async () => {
     const user = renderStudio('/', clientWith({ kind: 'done' }, 4));
     expect(screen.queryByText('參考圖')).toBeNull();
 
-    await user.click(shownPicture());
+    await user.click(button('第 1 張'));
 
     expect(comparison()).toBeNull();
   });
 
-  it('puts the reference image next to the picture', async () => {
+  it('keeps the reference image next to the picture after a move', async () => {
     const client = clientWith({ kind: 'done' }, 4, { reference: REFERENCE });
     const user = renderStudio('/', client);
-    await user.click(shownPicture());
+    await user.click(button('第 1 張'));
     expect(within(dialog()).getAllByRole('img')).toHaveLength(1);
 
     await user.click(comparison()!);
+    await user.keyboard('{ArrowRight}');
 
     expect(
       within(dialog()).getByRole('img', { name: '參考圖' })
     ).toHaveAttribute('src', client.referenceUrl('reference-1'));
-    expect(
-      within(dialog()).getByRole('img', { name: '第 1 張圖片' })
-    ).toBeVisible();
+    expect(largePicture()).toHaveAccessibleName('第 2 張圖片');
   });
 
   it('opens the reference image alone', async () => {
@@ -181,7 +430,7 @@ describe('the large view', () => {
         reference: REFERENCE,
       })
     );
-    expect(within(pane()).getByText('lake.png')).toBeVisible();
+    expect(screen.getByText('lake.png')).toBeVisible();
 
     await user.click(button('放大參考圖'));
 
@@ -197,6 +446,7 @@ describe('deleting a picture', () => {
   it('asks first, and keeps the picture when the user goes back', async () => {
     const client = clientWith({ kind: 'done' }, 4);
     const user = renderStudio('/', client);
+    openDetails();
 
     await user.click(button('刪除圖片'));
     expect(screen.getByRole('alertdialog')).toHaveAccessibleDescription(
@@ -214,7 +464,7 @@ describe('deleting a picture', () => {
     const user = renderStudio('/', client);
     const shownUrl = () =>
       shownPicture().querySelector('img')!.getAttribute('src');
-    await user.click(button('第 3 張'));
+    openDetails(3);
 
     await answerDeletion(user, '刪除');
     expect(shownUrl()).toBe(client.imageUrl('mine-image-4'));
@@ -230,6 +480,7 @@ describe('deleting a picture', () => {
   it('leaves a batch that still opens after the last one', async () => {
     const client = clientWith({ kind: 'cancelled' }, 1);
     const user = renderStudio('/', client);
+    openDetails();
 
     await answerDeletion(user, '刪除');
 
@@ -245,6 +496,7 @@ describe('deleting a picture', () => {
   it('deletes one picture when the user clicks twice', async () => {
     const client = clientWith({ kind: 'done' }, 4);
     const user = renderStudio('/', client);
+    openDetails();
     holdExitAnimations();
     await user.click(button('刪除圖片'));
     const confirm = button('刪除');
@@ -264,6 +516,7 @@ describe('deleting a picture', () => {
   it('closes the question when the picture is deleted elsewhere', async () => {
     const client = clientWith({ kind: 'done' }, 4);
     const user = renderStudio('/', client);
+    openDetails();
     holdExitAnimations();
     await user.click(button('刪除圖片'));
     const question = screen.getByRole('alertdialog');
@@ -280,7 +533,7 @@ describe('deleting a picture', () => {
   it('keeps asking about the same picture when its place changes', async () => {
     const client = clientWith({ kind: 'done' }, 4);
     const user = renderStudio('/', client);
-    await user.click(button('第 3 張'));
+    openDetails(3);
     await user.click(button('刪除圖片'));
 
     await act(() => client.deleteImage('mine-image-1'));
@@ -293,6 +546,7 @@ describe('deleting a picture', () => {
   it('clears what the last redraw said', async () => {
     const client = clientWith({ kind: 'done' }, 4);
     const user = renderStudio('/', client);
+    openDetails();
     await user.click(button('重畫'));
     await elapse(0);
     expect(screen.getByText(/^第 1 張已送出重畫/)).toBeVisible();
@@ -310,6 +564,7 @@ describe('deleting a picture', () => {
         throw new Error('引擎忙碌');
       },
     });
+    openDetails();
     await user.click(button('重畫'));
     await elapse(0);
     expect(screen.getByText(/引擎忙碌/)).toBeVisible();
@@ -333,7 +588,7 @@ describe('deleting a picture', () => {
         },
       });
       const shownMessage = () => screen.queryByText(new RegExp(`^${message}`));
-      await user.click(button('第 3 張'));
+      openDetails(3);
       await user.click(button(name));
       await elapse(1000);
       await act(() => client.deleteImage('mine-image-4'));
@@ -347,6 +602,7 @@ describe('deleting a picture', () => {
 
   it('is not offered while the batch can still go on', () => {
     renderStudio('/', clientWith(INTERRUPTED, 2));
+    openDetails();
 
     expect(button('重畫')).toBeVisible();
     expect(screen.queryByRole('button', { name: '刪除圖片' })).toBeNull();
@@ -360,6 +616,7 @@ describe('deleting a picture', () => {
         throw new Error('檔案正在使用');
       },
     });
+    openDetails();
 
     await answerDeletion(user, '刪除');
 
