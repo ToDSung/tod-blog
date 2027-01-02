@@ -62,6 +62,8 @@ packages/mui-with-linaria/dist/*
 packages/tod-blog/.next/*
 packages/tod-blog/out/*
 packages/tod-blog/next-env.d.ts
+packages/studio/out/*
+packages/studio/next-env.d.ts
 
 # Next.js
 .next
@@ -83,3 +85,10 @@ storybook-static/
 # generated from .agents/skills by scripts/sync-skills.mjs
 .claude/skills/
 .claude/settings.local.json
+
+# studio-server
+packages/studio-server/target/
+packages/studio-server/studio.toml
+packages/studio-server/studio.fake.toml
+packages/studio-server/data/*
+!packages/studio-server/data/README.md

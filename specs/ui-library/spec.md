@@ -106,7 +106,7 @@ Token 層結構（D9/D10，全部集中在 `globals.css`，單一來源）：
 
 ### Tier 1 — shadcn primitives（CLI 直接加，低難度）
 
-表單類：`button` `input` `label` `textarea` `checkbox` `radio-group` `select` `switch` `slider` `field` `input-group`
+表單類：`button` `input` `label` `textarea` `checkbox` `radio-group` `select` `switch` `slider` `field` `input-group` `toggle-group`
 Overlay 類：`dialog` `sheet` `popover` `tooltip` `dropdown-menu` `alert-dialog`
 展示類：`card` `badge` `avatar` `alert` `separator` `skeleton` `table` `accordion` `tabs` `progress` `scroll-area`
 回饋/導航：`sonner`（toast）`breadcrumb` `pagination` `command` `spinner`
@@ -141,6 +141,13 @@ Overlay 類：`dialog` `sheet` `popover` `tooltip` `dropdown-menu` `alert-dialog
 
 `tabs` 收上游全部子元件。`orientation` 交給 Radix 處理，`Tabs` 不自己設 `data-orientation`。`TabsTrigger` 的 focus 樣式比照 `Button`，用 `outline-none`，不加上游的 `focus-visible:outline-1`。`TabsList` 的 `p-[3px]` 與 `TabsTrigger` 選中態的 `shadow-sm` 維持上游，這組數值構成分段控制項的外觀，不對齊選單或按鈕。上游靠 `data-icon` 縮小圖示側內距的 class 不收：本 repo 的元件都不標 `data-icon`。
 
+`toggle-group` 收 `ToggleGroup` 與 `ToggleGroupItem`，不收上游的 `spacing`、直向樣式與獨立的 `Toggle`。`variant` 與 `size` 只設在 `ToggleGroup`，以 `group/toggle-group` 加 data 屬性傳給項目，單一項目不能覆寫。`ToggleGroupProps` 用 `type` 宣告，理由同 `accordion`。
+
+- `default` 是分段控制項，用在兩三個短選項選一個。軌道與選中態的數值同 `TabsList` 與 `TabsTrigger`，三種尺寸的軌道圓角都是 `rounded-lg`，讓外圓角大於項目的 `rounded-md`。
+- `outline` 是各自分開、可以換行的標籤，用在多個獨立的開關。未選時同 `Button` 的 `outline`，選中時以 `bg-primary` 填滿，間距 `gap-2`。上游的選中態是 `bg-muted`，和 hover 同色，看不出是否選中。
+- 不加 `aria-invalid` 樣式，因為目前沒有需要驗證的用法。
+- 單選模式再按一次已選的項目會清空，`onValueChange` 收到空字串，這是 Radix 的行為。必選的欄位由呼叫端忽略空字串。
+
 `scroll-area` 收 `ScrollArea` 與 `ScrollBar`；`ScrollArea` 內建一條垂直捲軸，要水平捲動時在 children 裡另放 `<ScrollBar orientation='horizontal' />`。viewport 沒有邊框，focus 只畫 `ring-2`，不搭 `focus-visible:border-ring`。
 
 `progress` 收上游，軌道比照 Slider 用 `overflow-hidden`。`skeleton` 收上游，圓角 `rounded-md`。
@@ -170,6 +177,8 @@ Overlay 類：`dialog` `sheet` `popover` `tooltip` `dropdown-menu` `alert-dialog
 | `MarkdownRenderer` | `Markdown` + remark-gfm + rehype-slug/autolink + `typeset` 樣式 + 元件映射（code→CodeBlock、GitHub alert→Callout） | **高（本專案核心）** |
 | `ThemeProvider` | next-themes 薄包裝（attribute=`data-theme` + class=`.dark` 雙軌設定收斂於此） | 中 |
 | `ThemeToggle` | DropdownMenu 裡兩組 RadioItem：切 theme 與 light/dark/system | 中 |
+| `Stepper` | 原生 `nav`、`ol`、`button`，編號用 CSS counter | 低 |
+| `FileUpload` | Button 外觀的 `label` 蓋一個透明的原生檔案欄位 + IconButton | 中 |
 
 `CopyButton` 的內容由 `value` 傳入。寫入剪貼簿成功後，圖示換成勾號、可及名稱換成 `Copied`，2 秒後還原；期間再按一次會重新計時。寫入失敗或頁面沒有剪貼簿權限時維持原樣，避免看起來像成功。
 
@@ -180,6 +189,17 @@ Overlay 類：`dialog` `sheet` `popover` `tooltip` `dropdown-menu` `alert-dialog
 `MarkdownRenderer` 的 `children` 是 Markdown 字串。Markdown 裡的 HTML 標籤一律略過：行內標籤之間的文字保留；獨立成塊的 HTML 連同內容都不顯示，但區塊裡用空行隔開的段落仍是 Markdown，會照常顯示。`> [!NOTE]`、`> [!TIP]`、`> [!IMPORTANT]`、`> [!WARNING]`、`> [!CAUTION]` 轉成 `Callout`，其中 `IMPORTANT` 用 `info`，`CAUTION` 用 `danger`。標題後面有一個 `#` 錨點，滑鼠移上去或鍵盤聚焦時才出現，自動產生的註腳標題沒有錨點。程式碼區塊的語言取 `=` 之前的部分，因為 HackMD 用 `js=` 表示要顯示行號。表格放在可水平捲動的外框裡，內文儲存格最寬 `20em`，超過就換行，表頭不換行。帶 `data-slot` 的元件只從 `typeset` 得到上方間距，其餘樣式不受影響。取代原生元素的三個子元件是 `MarkdownBlockquote`、`MarkdownPre`、`MarkdownTable`，各自一個資料夾，只給內部用，不從 `index.ts` 轉出。除了 `Default`，另有 `Article` 與 `Tables` 兩個 story，因為 `children` 是它唯一的輸入，實際文章與長表格要靠內容才看得到。
 
 呼叫端要先拿掉 front matter，否則它會被當成內文顯示。同一頁只放一個 `MarkdownRenderer`：標題與註腳的 `id` 只在單一份 Markdown 裡不重複。
+
+`Stepper` 是可以點的步驟列，由 `Stepper`（`aria-label` 必填）與 `StepperItem` 組成。目前是哪一步由呼叫端決定，在該項目設 `current`；還不能去的步驟設 `disabled`。編號自動產生，也會讀進按鈕名稱：Chromium 不會把單純的 CSS counter 算進名稱，所以同一個 counter 也寫成替代文字。目前步驟是整塊 `bg-muted` 底色加 `bg-primary` 編號，其他步驟 hover 時只加深文字，同 `TabsTrigger`。高度、圓角與 focus 樣式同 `Button` 的 `md`。放不下時換行。完成狀態、連接線、直向排列、尺寸與圖示尺寸的樣式，在出現使用情境前不收。
+
+`FileUpload` 一次選一個檔案，由呼叫端控制：`onFileSelect` 交出檔案，呼叫端把檔名傳回 `fileName` 後，畫面換成檔名與移除鈕。元件只需要檔名，因為重新整理頁面後，呼叫端手上只剩檔名。
+
+- 透明的原生檔案欄位蓋滿整個控制項，所以點選、鍵盤與拖放都由瀏覽器處理。
+- Chromium 不會拿 `accept` 檢查拖進來的檔案，所以元件自己比對，不符合的檔案直接忽略，不顯示訊息。伺服器仍要驗證檔案內容。
+- 選檔後焦點移到移除鈕，移除後回到檔案欄位。只有焦點因為畫面切換而消失時才移動，避免搶走使用者已移到別處的焦點。
+- 移除鈕用 `InputGroupIconButton`，名稱由 `removeLabel` 傳入。它的說明文字是呼叫端的 `aria-describedby` 加上檔名。呼叫端的 `id` 不會移到移除鈕，否則點標籤就會移除檔案。
+- 檔名太長時從尾端省略。
+- 預覽、上傳進度、錯誤狀態、多檔與尺寸，在出現使用情境前不收。
 
 （Auth 相關元件 — PasswordInput / LoginForm / RegisterForm / OtpForm / AuthCard — 依 D8 取消，見 §9。）
 

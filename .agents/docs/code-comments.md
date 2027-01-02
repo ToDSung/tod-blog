@@ -29,6 +29,6 @@ Keep only the comments that the exception list in the global `~/.claude/agents/c
 
 ## 4. Enforcement
 
-The root [eslint.config.mjs](../../eslint.config.mjs) checks suppressions, `TODO` comments, and, for `packages/ui/src/**` only, JSDoc. In Claude Code, the [lint-edited-file.mjs](../../.claude/hooks/lint-edited-file.mjs) hook runs that config after each edit. Other agents get the same errors from lint-staged at commit time, except for `.mjs` files, which only CI checks.
+The root [eslint.config.mjs](../../eslint.config.mjs) checks suppressions, `TODO` comments, and, for `packages/ui/src/**` and `packages/studio/**` only, JSDoc. In Claude Code, the [lint-edited-file.mjs](../../.claude/hooks/lint-edited-file.mjs) hook runs that config after each edit. Other agents get the same errors from lint-staged at commit time, except for `.mjs` files, which only CI checks.
 
 No lint rule can tell whether a free-text comment is needed. A reviewer checks every comment in the diff against sections 1 to 3.

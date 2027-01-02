@@ -1,6 +1,10 @@
 # Backend Adoption Readiness Plan (backend-roadmap)
 
-Status: not started. The user has flagged that a backend may be adopted in the future. This document gives a future session a starting point so the first step doesn't pick the wrong architecture. Before starting work, the three "needs user confirmation" questions must be answered.
+Status: no backend for the blog exists. This document covers only a backend for `packages/tod-blog`, and gives a session that adds one a starting point so the first step doesn't pick the wrong architecture.
+
+`packages/studio-server` is a separate case: a Rust server for image generation that runs only on the user's own computer, listens only on 127.0.0.1, and is never deployed. The blog does not use it, and it is no base for a blog API. See [its README](../../packages/studio-server/README.md).
+
+Before starting work, the three "needs user confirmation" questions must be answered.
 
 ## Key premise (the fact that determines everything)
 

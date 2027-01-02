@@ -6,6 +6,7 @@ This repo holds only project facts and project rules. How to delegate, choose a 
 
 - Put a project fact or a rule learned from a mistake in this file or the matching `.agents/docs/` file, not only in one agent's private memory.
 - Write this file, `.agents/docs/`, `.agents/skills/`, and `specs/README.md` in English, without bold text.
+- Write the documents of the code in English, such as the `README.md` and `API.md` of a package. Text that the UI shows stays in Chinese, and a quote of it in a document does too.
 - Put one-off research and review reports in `.agents/research/`, outside the routing table below.
 - Ask the user before changing `.agents/skills/`, `skills-lock.json`, or a husky hook.
 
@@ -19,7 +20,8 @@ Load these ONLY when the trigger applies. Do not preload them all.
 | Change how a page or component in `packages/tod-blog` looks (layout, spacing, type size, line breaks) | [.agents/docs/typography.md](.agents/docs/typography.md) |
 | Write or modify source code in any package (comments, JSDoc, `eslint-disable`, `@ts-expect-error`) | [.agents/docs/code-comments.md](.agents/docs/code-comments.md) |
 | Add or edit an article under `packages/tod-blog/content/` (including filling in `related`) | [.agents/docs/writing-articles.md](.agents/docs/writing-articles.md) |
-| Add a backend / API / server to this repo | [.agents/docs/backend-roadmap.md](.agents/docs/backend-roadmap.md) |
+| Add a backend / API / server for the blog | [.agents/docs/backend-roadmap.md](.agents/docs/backend-roadmap.md) |
+| Run, configure, or change Studio (`packages/studio`, `packages/studio-server`) | [packages/studio-server/README.md](packages/studio-server/README.md), then [specs/studio/spec.md](specs/studio/spec.md) |
 | Write or revise a spec or plan under `specs/` | [specs/README.md](specs/README.md) |
 | Install, update, or edit a skill (`.agents/skills/`, `skills-lock.json`); never edit `.claude/skills/` — it is generated | [.agents/docs/skills.md](.agents/docs/skills.md) |
 
@@ -40,6 +42,8 @@ Before reporting a change as done, run the checks for what it touched, from the 
 - JS/TS: `pnpm exec eslint .` is clean. ESLint loads only the config of the directory it runs in, so a rule that must gate commits or CI goes in a `files` block of the root `eslint.config.mjs`; a rule in `packages/*/eslint.config.mjs` does not fire from the root. Run `--fix` from the root too.
 - `packages/leetcode`: the related tests pass (`pnpm -F leetcode test <path>`), or the whole suite when a file outside `src/` changed.
 - `packages/tod-blog` pages: `pnpm -F tod-blog build` succeeds. The static export rejects server-only APIs, and only the build catches them.
+- `packages/studio`: `pnpm -F studio typecheck`, `pnpm -F studio test` and `pnpm -F studio build` succeed. Never run a bare `next build` there: the build script also renames exported files, and without that the link to `/loras` opens an empty page on Windows.
+- `packages/studio-server`: `cargo fmt --check`, `cargo clippy --all-targets --locked -- -D warnings` and `cargo test --locked` succeed, run from that folder. In Git Bash, `cargo` needs `export PATH="$HOME/.cargo/bin:$PATH"`. A changed endpoint also changes `API.md`, whose JSON examples the tests parse, and `packages/studio/api/types.ts`. `scripts/smoke.ps1` uses the GPU and real engines: run it only after the user has closed games and ComfyUI.
 - `packages/tod-blog` articles, Markdown under `content/` included: `pnpm -F tod-blog build` succeeds, then `node packages/tod-blog/scripts/check-articles.mjs` exits 0. The build catches invalid frontmatter and articles missing from `articles-index.json`; the script catches broken in-page links, missing images, and text that MarkdownRenderer drops. Neither checks links from one article to another, so check those targets by hand.
 
 ## Windows environment gotchas

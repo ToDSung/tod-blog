@@ -16,6 +16,7 @@
   },
   "references": [
     { "path": "packages/leetcode" },
+    { "path": "packages/studio" },
     { "path": "packages/tod-blog" },
     { "path": "packages/ui" }
   ]

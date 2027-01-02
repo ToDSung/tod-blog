@@ -137,9 +137,14 @@ export default tseslint.config(
     ...tseslint.configs.disableTypeChecked,
   },
   {
-    // Rules gating packages/ui live here, not in its package config: flat
+    // Rules gating these packages live here, not in a package config: flat
     // config only loads the cwd's file (ui-conventions.md §4).
-    files: ['packages/ui/src/**/*.ts', 'packages/ui/src/**/*.tsx'],
+    files: [
+      'packages/studio/**/*.ts',
+      'packages/studio/**/*.tsx',
+      'packages/ui/src/**/*.ts',
+      'packages/ui/src/**/*.tsx',
+    ],
     plugins: {
       jsdoc,
       react: reactPlugin,

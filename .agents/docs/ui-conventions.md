@@ -79,7 +79,7 @@ Assertions live only in vitest files. Storybook only displays components (spec D
 
 1. Put component tests in `<PascalCase>.test.tsx` in the component's folder. They run in jsdom with React Testing Library. Query by role and accessible name (`getByRole`), and add no test id. For a layout slot with no role, such as a Header or Footer `div`, query its existing `data-slot`. Test sub-components in the main component's test file, rendered in a real composition.
 2. If a test needs real CSS, such as computed styles or token values, name it `<name>.browser.test.tsx`. It runs in the browser project through Playwright. Name a test of pure logic `<name>.test.ts`. It runs in node. The three patterns match the three projects in `vitest.config.ts`, and `pnpm -F @tod-workspace/ui test` runs them all.
-3. Put stories in `<PascalCase>.stories.tsx` in the component's folder, with at least a `Default`. The main component's file covers its sub-components.
+3. Put stories in `<PascalCase>.stories.tsx` in the component's folder, with at least a `Default`. The main component's file covers its sub-components. Use general English sample text (`Email`, `Preview`, `Cart`) in stories and tests, never terms of the app or feature that uses the component.
    - Write no play function and no assertion.
    - Show only this component's own props, with one story per variant and one per state. A component with no variants has only `Default`.
    - Give `size` no story of its own. In the meta, set its `argTypes` to a `select` control whose `options` list every size, and set `args` to `md`. If `size` belongs to a sub-component such as `SelectTrigger`, declare an `interface` for the meta type that adds the sub-component's `size`, and pass it on in `render`.
