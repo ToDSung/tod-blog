@@ -18,7 +18,7 @@ describe('the URL', () => {
   it.each([
     ['autumn-road', 'generate', '生圖與結果', 'images'],
     ['alpine-lake', 'result', '生圖與結果', 'images'],
-    ['coast-dawn', 'result', '確認提示詞', 'confirm'],
+    ['coast-dawn', 'result', '提示詞與設定', 'confirm'],
   ])(
     'opens the step that fits %s when it names the old step %s',
     (batchId, old, label, step) => {
@@ -32,7 +32,7 @@ describe('the URL', () => {
   it('is corrected when it names a disabled step', () => {
     renderStudio('/?batch=coast-dawn&step=images');
 
-    expect(currentStep()).toBe('確認提示詞');
+    expect(currentStep()).toBe('提示詞與設定');
     expect(url()).toBe('/?batch=coast-dawn&step=confirm');
   });
 
@@ -55,7 +55,7 @@ describe('the URL', () => {
       await user.click(screen.getByRole('button', { name: /^夜色/ }));
       await user.click(link(name));
 
-      expect(currentStep()).toBe('設定');
+      expect(currentStep()).toBe('基座');
     }
   );
 

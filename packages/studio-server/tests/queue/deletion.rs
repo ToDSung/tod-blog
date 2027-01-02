@@ -119,7 +119,7 @@ async fn ac_55_batch_that_writes_prompts_is_kept() {
         settings.prompt_mode = PromptMode::Generate;
         settings.reference = Some(reference);
     });
-    studio.queue.submit_batch(&id, Work::Prompts).unwrap();
+    studio.queue.submit_batch(&id, Work::Prompts, None).unwrap();
     studio.wait_for_prompts(1).await;
 
     assert!(matches!(studio.status(&id), BatchStatus::Prompting { .. }));

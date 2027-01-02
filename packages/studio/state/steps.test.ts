@@ -153,6 +153,14 @@ describe('followStep', () => {
     ['settings that unlock', 'settings', prompting, review, 'settings'],
     ['reading the settings', 'settings', generating, done, 'settings'],
     ['reading the prompts', 'confirm', generating, done, 'confirm'],
+    ['drawing again from the prompts', 'confirm', done, queued, 'images'],
+    [
+      'the base of a batch that draws again',
+      'settings',
+      done,
+      queued,
+      'settings',
+    ],
     ['on a step that closes', 'confirm', review, direct, 'settings'],
     ['switching the prompt mode', 'settings', direct, review, 'settings'],
   ])('%s', (_, step, before, after, expected) => {

@@ -10,9 +10,9 @@ describe('batch flow', () => {
     const user = renderStudio();
 
     await user.click(button('新批次'));
-    expect(currentStep()).toBe('設定');
+    expect(currentStep()).toBe('基座');
     await user.click(button('產生提示詞'));
-    expect(currentStep()).toBe('確認提示詞');
+    expect(currentStep()).toBe('提示詞與設定');
     await elapse(5000);
     await user.click(button('確認並開始生圖'));
     await elapse(0);
@@ -32,7 +32,7 @@ describe('batch flow', () => {
     await elapse(0);
 
     expect(currentStep()).toBe('生圖與結果');
-    expect(button('確認提示詞')).toBeDisabled();
+    expect(button('提示詞與設定')).toBeDisabled();
   });
 
   it('names the batch that a new one will wait for', async () => {
@@ -46,8 +46,8 @@ describe('batch flow', () => {
 
   it.each([
     ['alpine-lake', '生圖與結果', '取消'],
-    ['moor-night', '確認提示詞', '待確認'],
-    ['bamboo-path', '設定', '編輯中'],
+    ['moor-night', '提示詞與設定', '待確認'],
+    ['bamboo-path', '基座', '編輯中'],
   ])('cancels %s and shows %s', async (batchId, step, status) => {
     const user = renderStudio(`/?batch=${batchId}`);
 
@@ -131,10 +131,10 @@ describe('the focus after a step change', () => {
   it('goes to the current step when the user returns to the settings', async () => {
     const user = renderStudio('/?batch=coast-dawn');
 
-    await user.click(button('回到設定'));
+    await user.click(button('回到基座'));
 
-    expect(currentStep()).toBe('設定');
-    expect(button('設定')).toHaveFocus();
+    expect(currentStep()).toBe('基座');
+    expect(button('基座')).toHaveFocus();
   });
 
   it('goes to the heading when the cancel button goes away', async () => {
@@ -157,7 +157,7 @@ describe('the focus after a step change', () => {
     );
     await elapse(500);
 
-    expect(screen.getByRole('heading', { name: '確認提示詞' })).toHaveFocus();
+    expect(screen.getByRole('heading', { name: '提示詞' })).toHaveFocus();
   });
 
   it('is left alone when the page opens', () => {
@@ -171,7 +171,7 @@ describe('the focus after a step change', () => {
 
     await user.click(screen.getByRole('button', { name: /^湖泊與山谷/ }));
 
-    expect(currentStep()).toBe('設定');
+    expect(currentStep()).toBe('基座');
     expect(screen.getByRole('button', { name: /^湖泊與山谷/ })).toHaveFocus();
   });
 });

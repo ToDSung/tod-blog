@@ -2,10 +2,13 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { StudioClient } from '@/api/client';
 
+import { imageSettingsOf } from '@/lib/imageSettings';
 import { createDraftStore } from '@/state/draftStore';
 import { createMenuStore } from '@/state/menuStore';
 import { loadedSnapshot } from '@/test/clients';
 import { createFakeClient } from '@/test/fake/client';
+
+const IMAGES = { work: 'images', promptIds: null } as const;
 
 const createStore = (changes: Partial<StudioClient> = {}) => {
   const client = { ...createFakeClient(), ...changes };
@@ -19,21 +22,18 @@ const createStore = (changes: Partial<StudioClient> = {}) => {
 };
 
 describe('draftStore', () => {
-  it.each([
-    ['submit', 'images'],
-    ['regenerate', 'mine'],
-  ] as const)(
+  it.each(['submit', 'regenerate'] as const)(
     'saves the prompts before it can %s',
-    async (method, argument) => {
+    async method => {
       const { batch, store } = createStore();
-      const prompts = [{ id: 'mine', text: '自己寫的一則' }];
+      const prompts = [{ id: 'mine', settings: null, text: '自己寫的一則' }];
 
       store.change('coast-dawn', { prompts });
       store.change('coast-dawn', { settings: { steps: 9 } });
       const sent =
         method === 'submit'
-          ? store.submit('coast-dawn', argument)
-          : store.regenerate('coast-dawn', argument);
+          ? store.submit('coast-dawn', IMAGES)
+          : store.regenerate('coast-dawn', 'mine');
 
       expect(await sent).toBe(true);
       expect(batch().status.kind).not.toBe('review');
@@ -60,8 +60,8 @@ describe('draftStore', () => {
     const { store } = createStore({ submitBatch });
 
     const results = await Promise.all([
-      store.submit('coast-dawn', 'images'),
-      store.submit('coast-dawn', 'images'),
+      store.submit('coast-dawn', IMAGES),
+      store.submit('coast-dawn', IMAGES),
     ]);
 
     expect(results).toEqual([true, false]);
@@ -73,24 +73,44 @@ describe('draftStore', () => {
     const REASON =
       '最後的尺寸是 2080 × 2560，超過上限（寬乘高 5,242,880 像素，相當於 2048 × 2560）。請降低放大倍率、寬或高。';
 
-    it.each(['prompts', 'images'] as const)(
-      'neither saves nor sends the %s, until the settings change',
-      async work => {
+    it.each([{ work: 'prompts' } as const, IMAGES])(
+      'neither saves nor sends the $work, until the settings change',
+      async submission => {
         const saveBatch = vi.fn(() => Promise.resolve());
         const submitBatch = vi.fn(() => Promise.resolve());
         const { store } = createStore({ saveBatch, submitBatch });
         store.change('coast-dawn', { settings: OVERSIZE });
 
-        expect(await store.submit('coast-dawn', work)).toBe(false);
+        expect(await store.submit('coast-dawn', submission)).toBe(false);
         expect(store.getSubmission('coast-dawn').error).toBe(REASON);
         expect(saveBatch).not.toHaveBeenCalled();
         expect(submitBatch).not.toHaveBeenCalled();
 
         store.change('coast-dawn', { settings: { width: 1024 } });
         expect(store.getSubmission('coast-dawn').error).toBeNull();
-        expect(await store.submit('coast-dawn', work)).toBe(true);
+        expect(await store.submit('coast-dawn', submission)).toBe(true);
       }
     );
+
+    it('of one prompt is refused with its place, unless it is not drawn', async () => {
+      const { batch, store } = createStore();
+      const [first, second, ...rest] = batch().prompts;
+      const own = { ...imageSettingsOf(batch().settings), ...OVERSIZE };
+      store.change('coast-dawn', {
+        prompts: [first, { ...second, settings: own }, ...rest],
+      });
+
+      expect(await store.submit('coast-dawn', IMAGES)).toBe(false);
+      expect(store.getSubmission('coast-dawn').error).toBe(
+        `第 2 則：${REASON}`
+      );
+      expect(
+        await store.submit('coast-dawn', {
+          work: 'images',
+          promptIds: [first.id],
+        })
+      ).toBe(true);
+    });
 
     it('still regenerates a prompt', async () => {
       const { store } = createStore();
@@ -107,7 +127,7 @@ describe('draftStore', () => {
         reason: '寬不對。',
       });
 
-      await store.submit('coast-dawn', 'images');
+      await store.submit('coast-dawn', IMAGES);
 
       expect(store.getSubmission('coast-dawn').error).toBe('寬不對。');
     });

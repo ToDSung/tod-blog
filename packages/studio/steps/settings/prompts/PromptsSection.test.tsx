@@ -380,7 +380,7 @@ describe('reference image', () => {
     const user = renderStudio('/', client);
 
     await upload(user, png());
-    await act(() => fake.submitBatch('mine', 'prompts'));
+    await act(() => fake.submitBatch('mine', { work: 'prompts' }));
     await settle(0);
     await elapse(1000);
 
@@ -405,7 +405,7 @@ describe('dynamic prompts', () => {
     await user.click(submitButton());
 
     expect(calls).toHaveLength(0);
-    expect(currentStep()).toBe('確認提示詞');
+    expect(currentStep()).toBe('提示詞與設定');
     expect(loadedSnapshot(client).batches[0].settings.userPrompt).toBe(
       '湖面 {沒有收尾 __'
     );
@@ -624,7 +624,7 @@ describe('submitting', () => {
     const promptCount = () => loadedSnapshot(client).batches[0].prompts.length;
 
     await user.click(screen.getByRole('radio', { name: '直接使用' }));
-    expect(button('確認提示詞')).toBeDisabled();
+    expect(button('提示詞與設定')).toBeDisabled();
     await user.click(button('開始生圖'));
     await answerWarning(user, '返回');
     expect(statusOf(client)).toBe('review');

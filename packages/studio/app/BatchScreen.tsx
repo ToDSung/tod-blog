@@ -11,15 +11,15 @@ import SaveStatus from '@/components/SaveStatus';
 import { STEPS, canOpenStep } from '@/state/steps';
 import { useBatchDraft } from '@/state/useBatchDraft';
 import { useFittingSecondStage } from '@/state/useFittingSecondStage';
-import { batchHref, useRequestedStage } from '@/state/useSelectedBatch';
+import { batchHref, useRequestedView } from '@/state/useSelectedBatch';
 import { useStep } from '@/state/useStep';
 import ConfirmStep from '@/steps/confirm/ConfirmStep';
 import ImagesStep from '@/steps/images/ImagesStep';
 import SettingsStep from '@/steps/settings/SettingsStep';
 
 const STEP_LABEL: Record<Step, string> = {
-  settings: '設定',
-  confirm: '確認提示詞',
+  settings: '基座',
+  confirm: '提示詞與設定',
   images: '生圖與結果',
 };
 
@@ -30,7 +30,7 @@ export interface BatchScreenProps {
 const BatchScreen = ({ batch }: BatchScreenProps) => {
   const draft = useBatchDraft(batch);
   const { step, view } = useStep(batch, draft.settings.promptMode);
-  const stage = useRequestedStage(batch);
+  const requested = useRequestedView(batch);
   useFittingSecondStage(batch, draft);
 
   const stepperRef = useRef<HTMLDivElement>(null);
@@ -48,7 +48,11 @@ const BatchScreen = ({ batch }: BatchScreenProps) => {
   }, [batch.id, step]);
 
   const openStep = (next: Step) => {
-    window.history.pushState(null, '', batchHref(batch.id, next, stage));
+    window.history.pushState(
+      null,
+      '',
+      batchHref(batch.id, { ...requested, step: next })
+    );
   };
 
   const content: Record<Step, () => ReactNode> = {
@@ -57,7 +61,7 @@ const BatchScreen = ({ batch }: BatchScreenProps) => {
       <ConfirmStep
         key={batch.id}
         batch={batch}
-        onBackToSettings={() => openStep('settings')}
+        onBackToBase={() => openStep('settings')}
       />
     ),
     images: () => <ImagesStep key={batch.id} batch={batch} />,

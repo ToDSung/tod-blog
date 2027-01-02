@@ -1,7 +1,9 @@
 //! Whether a batch may enter the queue. The errors are texts for the user.
 
+use super::QueueError;
+use super::groups::{StageMenus, name_prompt};
 use crate::batch::{
-    AppliedMenus, BatchSettings, ImageRecord, ImageSettings, StageSettings, Upscale, limits,
+    BatchSettings, ImageRecord, ImageSettings, Prompt, StageSettings, Upscale, limits,
 };
 use crate::config::{Config, ModelSet};
 use crate::lora::{LoraFolderError, LoraFolders, LoraMenu, MissingLoras, check_ranges};
@@ -12,6 +14,17 @@ const SECOND_STAGE: &str = "第二段的 ";
 pub fn check_numbers(settings: &BatchSettings) -> Result<(), String> {
     check_prompt_count(settings)?;
     check_image_numbers(&settings.image)
+}
+
+/// Of the prompts that have their own settings.
+pub fn check_prompt_numbers(prompts: &[Prompt]) -> Result<(), QueueError> {
+    for (number, prompt) in (1..).zip(prompts) {
+        if let Some(settings) = &prompt.settings {
+            check_image_numbers(settings)
+                .map_err(|problem| name_prompt(number, QueueError::invalid(problem)))?;
+        }
+    }
+    Ok(())
 }
 
 fn check_prompt_count(settings: &BatchSettings) -> Result<(), String> {
@@ -63,13 +76,13 @@ fn check_stage_numbers(stage: &StageSettings, prefix: &str) -> Result<(), String
     Ok(())
 }
 
-/// Everything that decides whether these settings can be drawn, except the LoRAs.
-/// The config file can change, so a batch that passed once can fail later.
 pub fn check_settings(settings: &BatchSettings, config: &Config) -> Result<(), String> {
     check_prompt_count(settings)?;
     check_image_settings(&settings.image, config)
 }
 
+/// Everything that decides whether these settings can be drawn, except the LoRAs.
+/// The config file can change, so a batch that passed once can fail later.
 pub fn check_image_settings(settings: &ImageSettings, config: &Config) -> Result<(), String> {
     check_image_numbers(settings)?;
     let second = &settings.second_stage;
@@ -132,7 +145,7 @@ pub fn prepare_prompt(
 }
 
 /// The LoRAs that are applied for sure, for each stage.
-pub fn enabled_loras(menus: &AppliedMenus) -> [Vec<&str>; 2] {
+pub fn enabled_loras(menus: &StageMenus) -> [Vec<&str>; 2] {
     [names_in(&menus.first), names_in(&menus.second)]
 }
 
@@ -160,7 +173,7 @@ pub fn recorded_loras(record: &ImageRecord) -> [Vec<&str>; 2] {
 
 /// Refuses a LoRA outside of the allowed folders in any item, also in one that is off, because a
 /// draw can choose it. One without a file is never drawn.
-pub fn check_all_items(menus: &AppliedMenus, folders: &LoraFolders) -> Result<(), String> {
+pub fn check_all_items(menus: &StageMenus, folders: &LoraFolders) -> Result<(), String> {
     let items = menus.first.iter().chain(&menus.second);
     for item in items.flat_map(|menu| &menu.items) {
         if let Err(
@@ -176,7 +189,7 @@ pub fn check_all_items(menus: &AppliedMenus, folders: &LoraFolders) -> Result<()
 }
 
 /// A menu file that is older than the ranges, or that was edited by hand, can have any number.
-pub fn check_menu_numbers(menus: &AppliedMenus) -> Result<(), String> {
+pub fn check_menu_numbers(menus: &StageMenus) -> Result<(), String> {
     for menu in menus.first.iter().chain(&menus.second) {
         check_ranges(&menu.draw, &menu.items)
             .map_err(|problem| format!("無法套用選單「{}」：{problem}", menu.name))?;

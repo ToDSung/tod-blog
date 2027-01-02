@@ -16,8 +16,11 @@ pub struct NewName {
 }
 
 #[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Submission {
     work: Work,
+    /// Only for images. `None` or a missing key draws every prompt.
+    prompt_ids: Option<Vec<String>>,
 }
 
 pub fn routes() -> Router<BatchQueue> {
@@ -79,9 +82,11 @@ async fn save_as_defaults(State(queue): State<BatchQueue>, Path(batch_id): Path<
 async fn submit(
     State(queue): State<BatchQueue>,
     Path(batch_id): Path<String>,
-    Json(Submission { work }): Json<Submission>,
+    Json(Submission { work, prompt_ids }): Json<Submission>,
 ) -> Done {
-    done(queue, move |queue| queue.submit_batch(&batch_id, work)).await
+    let submit =
+        move |queue: &BatchQueue| queue.submit_batch(&batch_id, work, prompt_ids.as_deref());
+    done(queue, submit).await
 }
 
 async fn cancel(State(queue): State<BatchQueue>, Path(batch_id): Path<String>) -> Done {

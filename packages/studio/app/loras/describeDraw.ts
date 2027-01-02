@@ -6,6 +6,8 @@ export interface DrawContext {
   /** Null when no batch decides which menus apply together. */
   appliedIds: string[] | null;
   batchName?: string;
+  /** The place of the prompt that applies `appliedIds`, counted from 1. */
+  group?: number;
   /** One of `menus`. */
   menuId: string;
   /** In the order in which they apply. */
@@ -18,6 +20,7 @@ export interface DrawContext {
 export const describeDraw = ({
   appliedIds,
   batchName,
+  group,
   menuId,
   menus,
   stage,
@@ -83,7 +86,7 @@ export const describeDraw = ({
   const scopeNote = () => {
     if (!usesPrevious) return '';
     return isApplied
-      ? `前面的選單只計算「${batchName}」${stage ? STAGE_LABEL[stage] : ''}套用的。`
+      ? `前面的選單只計算「${batchName}」${group ? `第 ${group} 組` : ''}${stage ? STAGE_LABEL[stage] : ''}套用的。`
       : '這裡計算前面的全部選單，生圖時只計算批次套用的。';
   };
   if (candidates === 0) {

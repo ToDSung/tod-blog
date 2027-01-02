@@ -51,6 +51,10 @@ pub struct SecondStageRecord {
 #[serde(rename_all = "camelCase")]
 pub struct BatchImage {
     pub id: String,
+    /// The prompt can be changed or deleted by now. `None` in the direct mode.
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub prompt_id: Option<String>,
+    pub round: u32,
     pub record: ImageRecord,
     pub state: ImageState,
 }

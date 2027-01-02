@@ -27,6 +27,11 @@ pub(super) struct LoadedItems<T> {
     pub unreadable: Vec<UnreadableFile>,
 }
 
+/// Reads the content of a file of this version. `None` when the version is not supported.
+pub(super) trait ReadVersion<T>: Fn(u32, &[u8]) -> Option<serde_json::Result<T>> {}
+
+impl<T, F: Fn(u32, &[u8]) -> Option<serde_json::Result<T>>> ReadVersion<T> for F {}
+
 #[derive(Serialize, Deserialize)]
 struct VersionedFile<T> {
     version: u32,
@@ -46,6 +51,18 @@ impl JsonFolder {
         name: &str,
         version: u32,
     ) -> io::Result<(Self, LoadedItems<T>)> {
+        Self::open_with(data_dir, name, version, |found, json| {
+            (found == version).then(|| read_content(json))
+        })
+    }
+
+    /// For a folder that can also have files of older versions.
+    pub fn open_with<T>(
+        data_dir: &Path,
+        name: &str,
+        version: u32,
+        read: impl ReadVersion<T>,
+    ) -> io::Result<(Self, LoadedItems<T>)> {
         let dir = data_dir.join(name);
         fs::create_dir_all(&dir).map_err(|error| with_path("cannot create", &dir, error))?;
 
@@ -62,7 +79,7 @@ impl JsonFolder {
             if !is_json {
                 continue;
             }
-            match read_item(&path, version) {
+            match read_item(&path, &read) {
                 Ok(item) => loaded.items.push(item),
                 Err(reason) => {
                     let file_name = path.file_name().unwrap_or_default().to_string_lossy();
@@ -112,17 +129,27 @@ pub(super) fn write_versioned(
 }
 
 /// Fails with a reason that the UI can show.
-fn read_item<T: DeserializeOwned>(path: &Path, version: u32) -> Result<(String, T), String> {
+fn read_item<T>(path: &Path, read: impl ReadVersion<T>) -> Result<(String, T), String> {
     let id = path
         .file_stem()
         .and_then(|stem| stem.to_str())
         .filter(|stem| is_id(stem))
         .ok_or("檔名不是 server 產生的編號")?;
-    Ok((id.to_string(), read_versioned(path, version)?))
+    Ok((id.to_string(), read_with(path, read)?))
 }
 
 /// Fails with a reason that the UI can show.
 pub(super) fn read_versioned<T: DeserializeOwned>(path: &Path, version: u32) -> Result<T, String> {
+    read_with(path, |found, json: &[u8]| {
+        (found == version).then(|| read_content(json))
+    })
+}
+
+pub(super) fn read_content<T: DeserializeOwned>(json: &[u8]) -> serde_json::Result<T> {
+    serde_json::from_slice::<VersionedFile<T>>(json).map(|file| file.content)
+}
+
+fn read_with<T>(path: &Path, read: impl ReadVersion<T>) -> Result<T, String> {
     let json = fs::read(path).map_err(|error| {
         tracing::error!("cannot read {}: {error}", path.display());
         "檔案無法讀取"
@@ -136,9 +163,8 @@ pub(super) fn read_versioned<T: DeserializeOwned>(path: &Path, version: u32) -> 
         }
     };
     let found: FileVersion = serde_json::from_slice(&json).map_err(invalid)?;
-    if found.version != version {
-        return Err(format!("不支援版本 {}", found.version));
+    match read(found.version, &json) {
+        Some(content) => content.map_err(invalid),
+        None => Err(format!("不支援版本 {}", found.version)),
     }
-    let file: VersionedFile<T> = serde_json::from_slice(&json).map_err(invalid)?;
-    Ok(file.content)
 }

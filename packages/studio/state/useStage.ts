@@ -1,18 +1,19 @@
 'use client';
 
-import type { Batch, BatchSettings, Stage } from '@/api/types';
+import type { Batch, ImageSettings, Stage } from '@/api/types';
 
-import { useRequestedStage } from '@/state/useSelectedBatch';
+import { useRequestedView } from '@/state/useSelectedBatch';
 
 /** The stage that the user looks at. It is in the URL, so every screen shows the same. */
 export const useStage = (
   batch: Batch,
-  { secondStage }: Pick<BatchSettings, 'secondStage'>
+  { secondStage }: Pick<ImageSettings, 'secondStage'>
 ) => {
-  const requested = useRequestedStage(batch);
+  const { stage: requested = 'first' } = useRequestedView(batch);
+  const stage: Stage = secondStage.enabled ? requested : 'first';
 
   return {
-    stage: secondStage.enabled ? requested : 'first',
+    stage,
     chooseStage: (next: Stage) => {
       const params = new URLSearchParams(window.location.search);
       params.set('batch', batch.id);

@@ -1,5 +1,6 @@
 import type {
   BatchSettings,
+  ImageSettings,
   LoraMenu,
   LoraMenuContent,
   Prompt,
@@ -85,18 +86,12 @@ const STAGE_FIELDS: Fields<StageSettings> = {
   steps: isNumber,
 };
 
-const SETTINGS_FIELDS: Fields<BatchSettings> = {
+const IMAGE_FIELDS: Fields<ImageSettings> = {
   ...STAGE_FIELDS,
-  dynamicPrompts: isBoolean,
-  dynamicSeed: isSeed,
   height: isNumber,
   imagesPerPrompt: isNumber,
   loraSeed: isSeed,
   negativePrompt: isString,
-  promptCount: isNumber,
-  promptMode: isOneOf('generate', 'direct'),
-  reference: (value): value is ReferenceImage | null =>
-    value === null || isReference(value),
   samplingSeed: isSeed,
   secondStage: hasFields<SecondStageSettings>({
     ...STAGE_FIELDS,
@@ -104,13 +99,33 @@ const SETTINGS_FIELDS: Fields<BatchSettings> = {
     enabled: isBoolean,
     upscale: isOneOf(1, 1.5, 2),
   }),
-  systemPrompt: isString,
-  userPrompt: isString,
   width: isNumber,
 };
 
+const SETTINGS_FIELDS: Fields<BatchSettings> = {
+  ...IMAGE_FIELDS,
+  drawAfterPrompts: isBoolean,
+  dynamicPrompts: isBoolean,
+  dynamicSeed: isSeed,
+  promptCount: isNumber,
+  promptMode: isOneOf('generate', 'direct'),
+  reference: (value): value is ReferenceImage | null =>
+    value === null || isReference(value),
+  systemPrompt: isString,
+  userPrompt: isString,
+};
+
+const isImageSettings = hasFields(IMAGE_FIELDS);
+
 export const isBatchEdits: Check<BatchEdits> = hasSomeFields<BatchEdits>({
-  prompts: isListOf(hasFields<Prompt>({ id: isString, text: isString })),
+  prompts: isListOf(
+    hasFields<Prompt>({
+      id: isString,
+      settings: (value): value is ImageSettings | null =>
+        value === null || isImageSettings(value),
+      text: isString,
+    })
+  ),
   settings: hasSomeFields(SETTINGS_FIELDS),
 });
 

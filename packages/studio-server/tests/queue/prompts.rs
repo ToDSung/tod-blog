@@ -23,7 +23,7 @@ async fn ac_35_batch_that_writes_prompts_is_interrupted_after_a_restart() {
     let studio = Studio::new();
     studio.clients.hold();
     let id = generate_draft(&studio, 3);
-    studio.queue.submit_batch(&id, Work::Prompts).unwrap();
+    studio.queue.submit_batch(&id, Work::Prompts, None).unwrap();
     studio.clients.release(1);
     studio.wait_for_prompts(2).await;
 
@@ -44,12 +44,12 @@ async fn ac_45_cancel_of_the_prompts_keeps_those_that_are_written() {
     studio.clients.hold();
     let id = generate_draft(&studio, 3);
     let settings = studio.batch(&id).settings;
-    studio.queue.submit_batch(&id, Work::Prompts).unwrap();
+    studio.queue.submit_batch(&id, Work::Prompts, None).unwrap();
     studio.wait_for_prompts(1).await;
     studio.queue.cancel_batch(&id).unwrap();
     assert_eq!(studio.status(&id), BatchStatus::Draft);
 
-    studio.queue.submit_batch(&id, Work::Prompts).unwrap();
+    studio.queue.submit_batch(&id, Work::Prompts, None).unwrap();
     studio.wait_for_prompts(2).await;
     studio.clients.release(1);
     studio.wait_for_prompts(3).await;
@@ -115,14 +115,14 @@ async fn dynamic_prompt_is_expanded_for_every_written_prompt() {
         })
     };
     change_seed(fixed(3)).unwrap();
-    studio.queue.submit_batch(&id, Work::Prompts).unwrap();
+    studio.queue.submit_batch(&id, Work::Prompts, None).unwrap();
     studio.wait_until_review(&id).await;
     let sent = studio.clients.prompts();
     assert_eq!(sent.len(), 30);
     assert!(sent.iter().all(|prompt| *prompt == sent[0]));
 
     change_seed(studio_server::batch::Seed::Random).unwrap();
-    studio.queue.submit_batch(&id, Work::Prompts).unwrap();
+    studio.queue.submit_batch(&id, Work::Prompts, None).unwrap();
     studio.wait_until_review(&id).await;
 
     let sent = &studio.clients.prompts()[30..];
@@ -151,7 +151,7 @@ async fn submissions_that_make_no_sense_are_refused() {
         (&broken, Work::Prompts, "使用者提示詞第 8 個字"),
     ];
     for (id, work, message) in cases {
-        let error = studio.queue.submit_batch(id, work).unwrap_err();
+        let error = studio.queue.submit_batch(id, work, None).unwrap_err();
         assert_eq!(error.kind, ErrorKind::Invalid);
         assert!(error.message.contains(message), "{error}");
         assert_eq!(studio.status(id), BatchStatus::Draft);
@@ -168,7 +168,7 @@ async fn refused_prompt_interrupts_with_the_text_of_the_client() {
     studio.clients.fail_with(Some(JobError::CutOffPrompt));
     let id = generate_draft(&studio, 2);
 
-    studio.queue.submit_batch(&id, Work::Prompts).unwrap();
+    studio.queue.submit_batch(&id, Work::Prompts, None).unwrap();
 
     let reason = studio.wait_until_interrupted(&id).await;
     assert_eq!(reason, JobError::CutOffPrompt.to_string());
@@ -187,7 +187,7 @@ async fn reference_image_is_sent_with_every_prompt() {
         .edit(&id, |settings| settings.reference = Some(reference))
         .unwrap();
 
-    studio.queue.submit_batch(&id, Work::Prompts).unwrap();
+    studio.queue.submit_batch(&id, Work::Prompts, None).unwrap();
     studio.wait_until_review(&id).await;
 
     let expected = Some(picture.to_vec());

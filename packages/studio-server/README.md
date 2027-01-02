@@ -12,11 +12,11 @@
 | --- | --- | --- | --- |
 | 引擎 | basalt 與 ComfyUI 不同時執行，依批次自動切換，也可以手動啟動與停止 | `components` | `engine`、`process` |
 | 資源保護 | 記憶體低於警戒值時暫停批次，低於危急值時結束引擎，並記錄到磁碟 | `components` | `monitor` |
-| 設定 | 提示詞與範本、參考圖、動態提示詞、兩段採樣各自的 LoRA 與參數 | `steps/settings` | `template`、`batch` |
+| 基座 | 提示詞與範本、參考圖、動態提示詞、兩段採樣各自的 LoRA 與參數，以及產生後自動開始生圖的開關 | `steps/settings` | `template`、`batch` |
 | LoRA 選單庫 | 多個選單，可以全部套用或隨機抽選，排除的資料夾不會出現 | `app/loras` | `lora` |
-| 確認提示詞 | 逐則修改、刪除、重新產生或新增，確認後才生圖 | `steps/confirm` | `batch/queue` |
+| 提示詞與設定 | 逐則修改、刪除、重新產生或新增，每一組可以跟隨基座或有獨立的生圖設定，確認後才生圖。畫完後可以調整設定，在同一個批次再畫 | `steps/confirm` | `batch/queue` |
 | 生圖與結果 | 進度、縮圖、放大、以左右鍵切換、詳細資料、和參考圖並排、下載、重畫、載回設定 | `steps/images` | `batch/queue`、`clients` |
-| 複製批次 | 複製任何狀態的批次，包含設定、參考圖與提示詞清單，不含圖片。複製後開啟複本的設定步驟 | `components/BatchList.tsx` | `batch/queue` |
+| 複製批次 | 複製任何狀態的批次，包含設定、參考圖、提示詞清單與各組的設定，不含圖片。複製後開啟複本的基座步驟 | `components/BatchList.tsx` | `batch/queue` |
 | 新批次的預設值 | 把批次的生圖設定與套用的選單存成預設值，之後新增的批次都使用它 | `steps/settings` | `batch/queue`、`store` |
 | 刪除與清除 | 刪除圖片與批次；`clear_on_exit` 在正常關閉時清除全部批次與圖片 | `steps/images`、`components/BatchList.tsx` | `exit.rs`、`store/clearing.rs`、`batch/queue/deletion.rs` |
 

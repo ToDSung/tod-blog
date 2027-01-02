@@ -15,8 +15,8 @@ const EMPTY_DRAFT = { edits: null, error: null };
 export interface AutosaveOptions<Edits> {
   /** Names the copy of the edits that survives a reload of the tab. */
   storageKey: string;
-  /** Whether the item still exists and can be edited. Otherwise its draft is dropped. */
-  acceptsEdits: (id: string, snapshot: LoadedSnapshot) => boolean;
+  /** Whether the item still exists and can take the edits. Otherwise they are dropped. */
+  acceptsEdits: (id: string, edits: Edits, snapshot: LoadedSnapshot) => boolean;
   /** Checks an edit of the stored copy, which can be anything. */
   isEdits: (value: unknown) => value is Edits;
   merge: (edits: Edits | null, changes: Edits) => Edits;
@@ -127,8 +127,8 @@ export const createAutosave = <Edits>(
       connection !== 'connected' && snapshot.connection === 'connected';
     connection = snapshot.connection;
     if (snapshot.connection === 'connecting') return;
-    for (const id of drafts.keys()) {
-      if (!acceptsEdits(id, snapshot)) {
+    for (const [id, { edits }] of drafts) {
+      if (edits && !acceptsEdits(id, edits, snapshot)) {
         setDraft(id, EMPTY_DRAFT);
         onDrop?.(id, snapshot);
       } else if (connected) {

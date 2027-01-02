@@ -71,7 +71,10 @@ fn stop_directly_before_the_start_for_a_batch_starts_no_engine() {
 
         // The worker takes this batch only after it has finished the one before.
         let next = studio.direct_draft(|settings| settings.prompt_mode = PromptMode::Generate);
-        studio.queue.submit_batch(&next, Work::Prompts).unwrap();
+        studio
+            .queue
+            .submit_batch(&next, Work::Prompts, None)
+            .unwrap();
         studio.wait_until_review(&next).await;
         assert_eq!(studio.started_engines(), [Engine::Basalt]);
     });

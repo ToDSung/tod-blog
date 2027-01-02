@@ -3,8 +3,9 @@ use std::io;
 use std::path::Path;
 
 use super::QueueError;
+use super::groups::{DrawnGroup, uses_menu};
 use crate::batch::{
-    AppliedMenus, Batch, BatchStatus, ImageSettings, ImageState, PendingWork, Stage,
+    Batch, BatchStatus, ImagePosition, ImageSettings, ImageState, PendingWork, Stage,
 };
 use crate::clients::Progress;
 use crate::engine::Engine;
@@ -43,8 +44,8 @@ impl Data {
     /// Interrupts the batches that the last run of the server did not finish.
     pub fn open(data_dir: &Path, loras: BTreeSet<String>) -> io::Result<Self> {
         let mut batches = BatchStore::open(data_dir)?;
+        let images = ImageStore::open(data_dir, batches.batches())?;
         batches.interrupt_after_restart();
-        let images = ImageStore::open(data_dir)?;
         let mut uncertain_batches = HashSet::new();
         if !images.unreadable_files().is_empty() {
             let drawing = batches
@@ -102,6 +103,30 @@ impl Data {
         }
     }
 
+    /// Saves the batch after its last piece of work. It keeps its place in the queue when it goes
+    /// on with the images, and the worker then takes a new turn for the other engine.
+    pub fn finish_work(&mut self, mut batch: Batch) -> Result<(), QueueError> {
+        let batch_id = batch.id.clone();
+        batch.status = match batch.status.pending_work() {
+            Some(pending) if draws_after(&batch, &pending) => {
+                batch.start_round(None);
+                BatchStatus::Queued {
+                    pending: PendingWork::Images,
+                }
+            }
+            Some(PendingWork::Prompts { .. }) => BatchStatus::Review,
+            _ => BatchStatus::Done,
+        };
+        let goes_on = batch.status.pending_work().is_some();
+        self.batches.save(batch)?;
+        if goes_on {
+            self.turn = None;
+        } else {
+            self.leave_queue(&batch_id);
+        }
+        Ok(())
+    }
+
     pub fn interrupt(&mut self, batch_id: &str, reason: &str) {
         self.batches.interrupt(batch_id, reason);
         self.leave_queue(batch_id);
@@ -113,13 +138,20 @@ impl Data {
         }
     }
 
-    /// Positions of the finished images, as (prompt, image).
-    pub fn complete_images(&self, batch_id: &str) -> HashSet<(u32, u32)> {
-        let images = self.images.images_of(batch_id).into_iter();
+    /// The finished images of the current round.
+    pub fn complete_images(&self, batch: &Batch) -> HashSet<ImagePosition> {
+        let round = batch.round.as_ref().map(|round| round.number);
+        let images = self.images.images_of(&batch.id).into_iter();
         images
-            .filter(|image| image.state == ImageState::Complete)
-            .map(|image| (image.file.prompt_index, image.file.image_index))
+            .filter(|image| image.state == ImageState::Complete && Some(image.file.round) == round)
+            .map(|image| image.file.position)
             .collect()
+    }
+
+    /// Of any round.
+    pub fn has_complete_image(&self, batch_id: &str) -> bool {
+        let mut images = self.images.images_of(batch_id).into_iter();
+        images.any(|image| image.state == ImageState::Complete)
     }
 
     /// The unreadable image record that could belong to this batch.
@@ -145,28 +177,31 @@ impl Data {
     }
 
     /// The menus of the stages in use, as they are now.
-    pub fn copy_menus(&self, settings: &ImageSettings) -> Result<AppliedMenus, QueueError> {
-        let second = &settings.second_stage;
-        Ok(AppliedMenus {
-            first: self.menus_with(&settings.first_stage.menu_ids)?,
-            second: if second.enabled {
-                self.menus_with(&second.stage.menu_ids)?
-            } else {
-                Vec::new()
-            },
-        })
-    }
-
-    fn menus_with(&self, ids: &[String]) -> Result<Vec<LoraMenu>, QueueError> {
-        let mut unreadable = self.menus.unreadable_menus();
-        if let Some(menu) = unreadable.find(|menu| ids.contains(&menu.id)) {
-            return Err(QueueError::conflict(format!(
-                "套用的選單檔 lora-menus/{}.json 無法使用：{}。修好檔案並重新啟動 server 後再送出。",
-                menu.id, menu.reason
-            )));
+    pub fn copy_menus(&self, groups: &[DrawnGroup<'_>]) -> Result<Vec<LoraMenu>, QueueError> {
+        for group in groups {
+            let mut unreadable = self.menus.unreadable_menus();
+            if let Some(menu) = unreadable.find(|menu| uses_menu(group.settings, &menu.id)) {
+                return Err(group.name_in(QueueError::conflict(format!(
+                    "套用的選單檔 lora-menus/{}.json 無法使用：{}。修好檔案並重新啟動 server 後再送出。",
+                    menu.id, menu.reason
+                ))));
+            }
         }
-        let menus = self.menus.menus().filter(|menu| ids.contains(&menu.id));
-        Ok(menus.cloned().collect())
+        let is_used = |menu: &&LoraMenu| {
+            let mut groups = groups.iter();
+            groups.any(|group| uses_menu(group.settings, &menu.id))
+        };
+        Ok(self.menus.menus().filter(is_used).cloned().collect())
+    }
+}
+
+/// Whether the batch draws by itself after this work (FR-11.7).
+pub fn draws_after(batch: &Batch, pending: &PendingWork) -> bool {
+    match pending {
+        PendingWork::Prompts { regenerating_id } => {
+            regenerating_id.is_none() && batch.settings.draw_after_prompts
+        }
+        PendingWork::Images => false,
     }
 }
 

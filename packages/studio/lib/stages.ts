@@ -1,4 +1,9 @@
-import type { Batch, ImageSettings, Stage, StageSettings } from '@/api/types';
+import type {
+  BatchStatus,
+  ImageSettings,
+  Stage,
+  StageSettings,
+} from '@/api/types';
 
 export const UPSCALES = [1, 1.5, 2] as const;
 
@@ -20,10 +25,10 @@ export const changeStage = (
   stage === 'first' ? changes : { secondStage: { ...secondStage, ...changes } };
 
 /** From 0 to 1, over the steps of every stage of the current image. */
-export const sampledFraction = ({
-  settings,
-  status,
-}: Pick<Batch, 'settings' | 'status'>) => {
+export const sampledFraction = (
+  status: BatchStatus,
+  settings: ImageSettings
+) => {
   if (status.kind !== 'generating') return 0;
   const stages = stagesInUse(settings);
   const countSteps = (counted: Stage[]) =>

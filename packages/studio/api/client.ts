@@ -7,7 +7,7 @@ import type {
   PromptTemplate,
   ReferenceImage,
   StudioSnapshot,
-  Work,
+  Submission,
 } from '@/api/types';
 
 /** A new batch with the settings of an earlier one. */
@@ -45,7 +45,7 @@ export interface StudioClient {
   /** New batches then start with the image settings of this one. */
   saveAsDefaults: (batchId: string) => Promise<void>;
   saveBatch: (batchId: string, content: BatchContent) => Promise<void>;
-  submitBatch: (batchId: string, work: Work) => Promise<void>;
+  submitBatch: (batchId: string, submission: Submission) => Promise<void>;
 
   previewPrompts: (
     settings: Pick<BatchSettings, 'dynamicSeed' | 'userPrompt'>

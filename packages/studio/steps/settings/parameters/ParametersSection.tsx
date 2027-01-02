@@ -13,7 +13,8 @@ import Select, {
 import Textarea from '@tod-workspace/ui/components/Textarea';
 import { useId, useState } from 'react';
 
-import type { Batch, BatchSettings, Stage } from '@/api/types';
+import type { ImageSettings, Stage } from '@/api/types';
+import type { ImageSettingsSource } from '@/state/useImageSettings';
 
 import NumberField from '@/components/NumberField';
 import SeedField from '@/components/SeedField';
@@ -34,9 +35,8 @@ import {
   stagesInUse,
 } from '@/lib/stages';
 import { useSnapshot } from '@/state/StudioProvider';
-import { useBatchDraft } from '@/state/useBatchDraft';
 
-const describeNegativePrompt = (settings: BatchSettings) => {
+const describeNegativePrompt = (settings: ImageSettings) => {
   const stages = stagesInUse(settings);
   const effective = stages.filter(
     stage => stageSettings(settings, stage).cfg !== 1
@@ -51,20 +51,20 @@ const describeNegativePrompt = (settings: BatchSettings) => {
 };
 
 export interface ParametersSectionProps {
-  batch: Batch;
   note: string;
+  source: ImageSettingsSource;
   stage: Stage;
   onNoteChange: (note: string) => void;
 }
 
 const ParametersSection = ({
-  batch,
   note,
+  source,
   stage,
   onNoteChange,
 }: ParametersSectionProps) => {
   const { modelSets, samplers, schedulers } = useSnapshot();
-  const { change, editable, settings } = useBatchDraft(batch);
+  const { change, editable, settings } = source;
   const [switchCounts, setSwitchCounts] = useState({ first: 0, second: 0 });
   const fieldId = useId();
   const { secondStage } = settings;

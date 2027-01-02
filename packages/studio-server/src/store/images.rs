@@ -6,10 +6,12 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use super::json_folder::{JsonFolder, UnreadableFile, new_id};
+use super::upgrade::{self, AnyImageFile};
 use super::{delete_file, with_path};
-use crate::batch::{BatchImage, ImageRecord, ImageState};
+use crate::batch::{Batch, BatchImage, ImagePosition, ImageRecord, ImageSettings, ImageState};
+use crate::lora::LoraMenu;
 
-const FILE_VERSION: u32 = 1;
+const FILE_VERSION: u32 = 2;
 
 /// The UI shows these texts, so the cause and the full path of a failure go only to the log.
 #[derive(Debug, PartialEq)]
@@ -43,10 +45,17 @@ impl std::error::Error for ImageError {}
 #[serde(rename_all = "camelCase")]
 pub struct ImageFile {
     pub batch_id: String,
-    /// Position in the prompts of the batch, from 0. Always 0 in the direct mode.
-    pub prompt_index: u32,
-    /// Position among the images of the same prompt, from 0.
-    pub image_index: u32,
+    /// See `Round::number`.
+    pub round: u32,
+    /// `None` in the direct mode.
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub prompt_id: Option<String>,
+    #[serde(flatten)]
+    pub position: ImagePosition,
+    /// The settings that the image was drawn with, because those of the batch can change.
+    pub settings: ImageSettings,
+    /// The menus that `settings` names, as they were then.
+    pub applied_menus: Vec<LoraMenu>,
     pub record: ImageRecord,
 }
 
@@ -61,6 +70,8 @@ impl StoredImage {
     pub fn view(&self) -> BatchImage {
         BatchImage {
             id: self.id.clone(),
+            prompt_id: self.file.prompt_id.clone(),
+            round: self.file.round,
             record: self.file.record.clone(),
             state: self.state,
         }
@@ -75,11 +86,27 @@ pub struct ImageStore {
 }
 
 impl ImageStore {
-    /// Fails only when the folder itself is unusable.
-    pub fn open(data_dir: &Path) -> io::Result<Self> {
-        let (folder, loaded) = JsonFolder::open::<ImageFile>(data_dir, "images", FILE_VERSION)?;
+    /// Fails only when the folder itself is unusable. `batches` complete the images of the
+    /// previous version, which are then written again, because a batch can change later.
+    pub fn open(data_dir: &Path, batches: &[Batch]) -> io::Result<Self> {
+        let (folder, loaded) =
+            JsonFolder::open_with(data_dir, "images", FILE_VERSION, upgrade::read_image)?;
         let mut images = Vec::new();
         for (id, file) in loaded.items {
+            let file = match file {
+                AnyImageFile::Current(file) => *file,
+                AnyImageFile::V1(old) => {
+                    let Some(batch) = batches.iter().find(|batch| batch.id == old.batch_id) else {
+                        tracing::warn!("images/{id}.json belongs to no readable batch");
+                        continue;
+                    };
+                    let file = old.upgrade(batch);
+                    if let Err(error) = folder.write(&id, &file) {
+                        tracing::error!("{error}");
+                    }
+                    file
+                }
+            };
             let state = picture_state(&folder.path(&id, "png"));
             images.push(StoredImage { id, file, state });
         }
@@ -103,14 +130,14 @@ impl ImageStore {
             .ok_or(ImageError::NotFound)
     }
 
-    /// In the order of the prompts. Check `unreadable_files` too, because those are left out.
+    /// In the order in which they were planned. Check `unreadable_files` too, because those are left out.
     pub fn images_of(&self, batch_id: &str) -> Vec<&StoredImage> {
         let mut images: Vec<&StoredImage> = self
             .images
             .iter()
             .filter(|image| image.file.batch_id == batch_id)
             .collect();
-        images.sort_by_key(|image| (image.file.prompt_index, image.file.image_index));
+        images.sort_by_key(|image| (image.file.round, image.file.position));
         images
     }
 
@@ -147,19 +174,24 @@ impl ImageStore {
         Ok(id)
     }
 
-    /// Deletes the records without a picture, so that a resumed batch can draw them again.
-    /// An image whose picture is there by now becomes complete instead.
-    pub fn delete_incomplete(&mut self, batch_id: &str) -> Result<(), ImageError> {
+    /// Deletes the records of this round without a picture, so that a resumed batch can draw them
+    /// again. An image whose picture is there by now becomes complete instead.
+    pub fn delete_incomplete(&mut self, batch_id: &str, round: u32) -> Result<(), ImageError> {
+        let is_incomplete = |image: &StoredImage| {
+            let file = &image.file;
+            let is_drawn_here = file.batch_id == batch_id && file.round == round;
+            is_drawn_here && image.state == ImageState::Incomplete
+        };
         for image in &mut self.images {
-            if image.file.batch_id == batch_id && image.state == ImageState::Incomplete {
+            if is_incomplete(image) {
                 image.state = picture_state(&self.folder.path(&image.id, "png"));
             }
         }
 
         let incomplete: Vec<String> = self
-            .images_of(batch_id)
-            .into_iter()
-            .filter(|image| image.state == ImageState::Incomplete)
+            .images
+            .iter()
+            .filter(|image| is_incomplete(image))
             .map(|image| image.id.clone())
             .collect();
         for id in incomplete {

@@ -208,7 +208,7 @@ it('counts the records without a picture', () => {
 
 it('names the batch that a resumed one waits for', async () => {
   const client = createFakeClient();
-  await client.submitBatch('coast-dawn', 'images');
+  await client.submitBatch('coast-dawn', { work: 'images', promptIds: null });
   await client.resumeBatch('cliff-rain');
   renderStudio('/?batch=cliff-rain&step=images', client);
 
@@ -219,7 +219,7 @@ it('names the batch that a resumed one waits for', async () => {
 
 it('opens a redraw that still waits, with the focus on its heading', async () => {
   const client = createFakeClient();
-  await client.submitBatch('coast-dawn', 'images');
+  await client.submitBatch('coast-dawn', { work: 'images', promptIds: null });
   const user = renderStudio('/?batch=autumn-road', client);
   openDetails();
 
@@ -326,8 +326,8 @@ it('loads the settings into a new batch', async () => {
   await elapse(50);
 
   expect(batchCount()).toBe(before + 1);
-  expect(currentStep()).toBe('設定');
-  expect(button('設定')).toHaveFocus();
+  expect(currentStep()).toBe('基座');
+  expect(button('基座')).toHaveFocus();
   expect(screen.getByRole('radio', { name: '直接使用' })).toBeChecked();
   expect(screen.getByRole('textbox', { name: '使用者提示詞' })).toHaveValue(
     text
@@ -452,7 +452,7 @@ it('takes one request at a time, and does not pull back a user who left', async 
   await act(async () => resolve());
   await elapse(100);
 
-  expect(currentStep()).toBe('確認提示詞');
+  expect(currentStep()).toBe('提示詞與設定');
   expect(
     loadedSnapshot(client).batches.filter(({ id }) => id.startsWith('batch-'))
   ).toHaveLength(1);

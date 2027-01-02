@@ -10,6 +10,7 @@ const LANDSCAPES = [
 
 export const landscapePrompt = (index: number): Prompt => ({
   id: `prompt-${index + 1}`,
+  settings: null,
   text: LANDSCAPES[index % LANDSCAPES.length],
 });
 

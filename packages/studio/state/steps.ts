@@ -1,6 +1,6 @@
 import type { BatchSettings, BatchStatus } from '@/api/types';
 
-import { acceptsEdits, hasEnded, statusWork } from '@/lib/batch';
+import { editScope, hasEnded, statusWork } from '@/lib/batch';
 
 export const STEPS = ['settings', 'confirm', 'images'] as const;
 
@@ -63,10 +63,15 @@ export const followStep = (
     before.status.kind === after.status.kind &&
     statusWork(before.status) === statusWork(after.status);
   const wasWatching = step === homeStep(before);
+  const scopeBefore = editScope(before.status, before);
+  const scopeAfter = editScope(after.status, after);
   const lostItsFields =
-    step === 'settings' &&
-    acceptsEdits(before.status) &&
-    !acceptsEdits(after.status);
+    (step === 'settings' &&
+      scopeBefore === 'everything' &&
+      scopeAfter !== 'everything') ||
+    (step === 'confirm' &&
+      scopeBefore !== 'nothing' &&
+      scopeAfter === 'nothing');
   return (!sameStatus && wasWatching) || lostItsFields
     ? homeStep(after)
     : resolveStep(step, after);

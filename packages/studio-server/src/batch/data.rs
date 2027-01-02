@@ -1,10 +1,12 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::iter;
 
 use serde::{Deserialize, Serialize};
 
 use super::record::{BatchImage, ImageRecord};
+use super::round::{Round, RoundGroup};
 use super::seed::SeedValue;
-use super::settings::BatchSettings;
+use super::settings::{BatchSettings, ImageSettings, PromptMode};
 use super::status::BatchStatus;
 use crate::lora::{LoraMenu, MarkedLoraMenu};
 
@@ -24,9 +26,13 @@ pub struct Batch {
     /// deletes its prompt, because the UI can bring a deleted prompt back. Generating one prompt
     /// again replaces its entry, and generating the whole list again replaces all of them.
     pub prompt_origins: BTreeMap<String, PromptOrigin>,
-    /// `None` until image generation is requested.
+    /// The menus of every group as they were when image generation was requested, in the order of
+    /// the library. Each stage uses those that its settings name. `None` until the request.
     #[serde(deserialize_with = "Option::deserialize")]
-    pub applied_menus: Option<AppliedMenus>,
+    pub applied_menus: Option<Vec<LoraMenu>>,
+    /// The last one. `None` until the batch draws.
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub round: Option<Round>,
     /// Only in a batch that draws an earlier image again. Its LoRAs are used instead of the menus.
     #[serde(deserialize_with = "Option::deserialize")]
     pub redrawn_record: Option<ImageRecord>,
@@ -43,21 +49,15 @@ pub struct PromptOrigin {
     pub template: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Prompt {
     /// The UI makes the id of a prompt that it adds.
     pub id: String,
     pub text: String,
-}
-
-/// The menus as they were when image generation was requested, in order.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AppliedMenus {
-    pub first: Vec<LoraMenu>,
-    /// Empty when the second stage is off.
-    pub second: Vec<LoraMenu>,
+    /// `None` follows the settings of the batch.
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub settings: Option<ImageSettings>,
 }
 
 /// What the user edits in a batch.
@@ -78,15 +78,9 @@ pub struct BatchView {
     pub status: BatchStatus,
     pub settings: BatchSettings,
     pub prompts: Vec<Prompt>,
-    pub applied_menus: Option<MarkedAppliedMenus>,
+    pub applied_menus: Option<Vec<MarkedLoraMenu>>,
+    pub round: Option<Round>,
     pub images: Vec<BatchImage>,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct MarkedAppliedMenus {
-    pub first: Vec<MarkedLoraMenu>,
-    pub second: Vec<MarkedLoraMenu>,
 }
 
 impl Batch {
@@ -94,6 +88,47 @@ impl Batch {
     pub fn set_content(&mut self, content: BatchContent) {
         self.prompts = content.prompts;
         self.settings = content.settings;
+    }
+
+    pub fn prompt(&self, id: &str) -> Option<&Prompt> {
+        self.prompts.iter().find(|prompt| prompt.id == id)
+    }
+
+    /// Without a prompt, or for one that has no own settings, those of the batch.
+    pub fn image_settings<'a>(&'a self, prompt: Option<&'a Prompt>) -> &'a ImageSettings {
+        let own = prompt.and_then(|prompt| prompt.settings.as_ref());
+        own.unwrap_or(&self.settings.image)
+    }
+
+    /// Those of the batch and of every prompt that has its own.
+    pub fn all_image_settings(&self) -> impl Iterator<Item = &ImageSettings> {
+        let own = self.prompts.iter().filter_map(|p| p.settings.as_ref());
+        iter::once(&self.settings.image).chain(own)
+    }
+
+    pub fn all_image_settings_mut(&mut self) -> impl Iterator<Item = &mut ImageSettings> {
+        let own = self.prompts.iter_mut().filter_map(|p| p.settings.as_mut());
+        iter::once(&mut self.settings.image).chain(own)
+    }
+
+    /// Plans the images of these prompts, or of all of them.
+    pub fn start_round(&mut self, prompt_ids: Option<&[String]>) {
+        let group = |prompt: Option<&Prompt>| RoundGroup {
+            prompt_id: prompt.map(|prompt| prompt.id.clone()),
+            image_count: self.image_settings(prompt).images_per_prompt,
+        };
+        let is_drawn = |prompt: &&Prompt| prompt_ids.is_none_or(|ids| ids.contains(&prompt.id));
+        let groups = match self.settings.prompt_mode {
+            PromptMode::Direct => vec![group(None)],
+            PromptMode::Generate => {
+                let prompts = self.prompts.iter().filter(is_drawn);
+                prompts.map(|prompt| group(Some(prompt))).collect()
+            }
+        };
+        self.round = Some(Round {
+            number: self.round.as_ref().map_or(0, |round| round.number) + 1,
+            groups,
+        });
     }
 
     /// A prompt that the user added is its own template.
@@ -108,12 +143,7 @@ impl Batch {
     }
 
     pub fn view(&self, images: Vec<BatchImage>, existing_loras: &BTreeSet<String>) -> BatchView {
-        let mark = |menus: &[LoraMenu]| {
-            menus
-                .iter()
-                .map(|menu| menu.mark_missing(existing_loras))
-                .collect()
-        };
+        let mark = |menu: &LoraMenu| menu.mark_missing(existing_loras);
         BatchView {
             id: self.id.clone(),
             name: self.name.clone(),
@@ -121,10 +151,11 @@ impl Batch {
             status: self.status.clone(),
             settings: self.settings.clone(),
             prompts: self.prompts.clone(),
-            applied_menus: self.applied_menus.as_ref().map(|menus| MarkedAppliedMenus {
-                first: mark(&menus.first),
-                second: mark(&menus.second),
-            }),
+            applied_menus: self
+                .applied_menus
+                .as_ref()
+                .map(|menus| menus.iter().map(mark).collect()),
+            round: self.round.clone(),
             images,
         }
     }

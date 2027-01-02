@@ -15,6 +15,8 @@ mod prompts;
 mod races;
 mod real;
 mod refusals;
+mod rounds;
 mod stop_race;
 mod support;
+mod upgrade;
 mod warnings;

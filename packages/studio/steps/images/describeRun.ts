@@ -1,6 +1,6 @@
 import type { Batch, LoadedSnapshot } from '@/api/types';
 
-import { batchAhead } from '@/lib/batch';
+import { batchAhead, roundImages } from '@/lib/batch';
 import { isLow } from '@/lib/resources';
 
 const describeShortage = ({ commit, ram }: LoadedSnapshot['resources']) => {
@@ -12,11 +12,9 @@ const describeShortage = ({ commit, ram }: LoadedSnapshot['resources']) => {
 };
 
 /** What image generation is doing, or why it does not go on. Empty once it ended. */
-export const describeRun = (
-  { id, images, status }: Batch,
-  snapshot: LoadedSnapshot
-) => {
-  const next = `第 ${images.length + 1} 張`;
+export const describeRun = (batch: Batch, snapshot: LoadedSnapshot) => {
+  const { id, status } = batch;
+  const next = `第 ${roundImages(batch).length + 1} 張`;
   switch (status.kind) {
     case 'queued': {
       const ahead = batchAhead(snapshot, id);

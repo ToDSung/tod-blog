@@ -38,9 +38,9 @@ const createStores = (changes: Partial<StudioClient> = {}) => {
       calls.push(`save ${menuId}`);
       return target.saveMenu(menuId, content);
     },
-    submitBatch: (batchId, work) => {
-      calls.push(`submit ${work}`);
-      return target.submitBatch(batchId, work);
+    submitBatch: (batchId, submission) => {
+      calls.push(`submit ${submission.work}`);
+      return target.submitBatch(batchId, submission);
     },
   };
   const menuStore = createMenuStore(client);
@@ -48,6 +48,8 @@ const createStores = (changes: Partial<StudioClient> = {}) => {
   const menuIds = loadedSnapshot(client).menus.map(({ id }) => id);
   return { calls, client, draftStore, menuIds, menuStore };
 };
+
+const IMAGES = { work: 'images', promptIds: null } as const;
 
 const fail = () => Promise.reject(new Error('磁碟已滿'));
 
@@ -158,18 +160,18 @@ describe('submitting images', () => {
 
     draftStore.change(BATCH, { settings: { steps: 9 } });
     menuStore.change('menu-base', { draw: DRAW });
-    expect(await draftStore.submit(BATCH, 'images')).toBe(true);
+    expect(await draftStore.submit(BATCH, IMAGES)).toBe(true);
 
     expect(calls).toEqual(['save menu-base', 'save batch', 'submit images']);
     const batch = loadedSnapshot(client).batches.find(({ id }) => id === BATCH);
-    expect(batch?.appliedMenus?.first[0].draw).toEqual(DRAW);
+    expect(batch?.appliedMenus?.[0].draw).toEqual(DRAW);
   });
 
   it('is blocked by a failed save, and names the menu', async () => {
     const { calls, draftStore, menuStore } = createStores({ saveMenu: fail });
 
     menuStore.change('menu-base', { draw: DRAW });
-    expect(await draftStore.submit(BATCH, 'images')).toBe(false);
+    expect(await draftStore.submit(BATCH, IMAGES)).toBe(false);
 
     expect(calls).toEqual(['save menu-base']);
     expect(draftStore.getSubmission(BATCH).error).toBe(
@@ -184,7 +186,7 @@ describe('submitting images', () => {
     menuStore.change('menu-night', { draw: DRAW });
     draftStore.change(BATCH, { settings: { menuIds: ['menu-night'] } });
 
-    expect(await draftStore.submit(BATCH, 'images')).toBe(false);
+    expect(await draftStore.submit(BATCH, IMAGES)).toBe(false);
   });
 
   it.each([
@@ -206,7 +208,7 @@ describe('submitting images', () => {
       draftStore.change(BATCH, { settings: { secondStage } });
       menuStore.change('menu-base', { draw: DRAW });
       menuStore.change('menu-night', { draw: DRAW });
-      expect(await draftStore.submit(BATCH, 'images')).toBe(true);
+      expect(await draftStore.submit(BATCH, IMAGES)).toBe(true);
 
       expect(calls).toEqual([...saves, 'submit images']);
     }
@@ -221,7 +223,7 @@ describe('submitting images', () => {
     menuStore.change('menu-night', { draw: DRAW });
     const rename = menuStore.rename('menu-night', '深夜').catch(() => 'failed');
 
-    expect(await draftStore.submit(BATCH, 'images')).toBe(true);
+    expect(await draftStore.submit(BATCH, IMAGES)).toBe(true);
     expect(await rename).toBe('failed');
   });
 
@@ -233,7 +235,7 @@ describe('submitting images', () => {
 
     const reorder = menuStore.reorder(menuIds.toReversed());
     menuStore.change('menu-base', { draw: DRAW });
-    const submit = draftStore.submit(BATCH, 'images');
+    const submit = draftStore.submit(BATCH, IMAGES);
     await vi.advanceTimersByTimeAsync(100);
     expect(calls).toEqual(['reorder']);
 
@@ -256,7 +258,7 @@ describe('submitting images', () => {
           ? menuStore.reorder(menuIds)
           : menuStore.rename('menu-base', '底色');
       const settled = running.catch(() => {});
-      expect(await draftStore.submit(BATCH, 'images')).toBe(false);
+      expect(await draftStore.submit(BATCH, IMAGES)).toBe(false);
       await settled;
 
       expect(draftStore.getSubmission(BATCH).error).toBe(reason);
@@ -272,7 +274,7 @@ describe('submitting images', () => {
       menuStore.change('menu-base', { draw: DRAW });
       const sent =
         method === 'submit'
-          ? draftStore.submit(BATCH, 'prompts')
+          ? draftStore.submit(BATCH, { work: 'prompts' })
           : draftStore.regenerate(BATCH, 'prompt-1');
 
       expect(await sent).toBe(true);

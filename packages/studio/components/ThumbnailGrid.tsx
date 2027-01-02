@@ -4,15 +4,17 @@ import { SearchIcon } from 'lucide-react';
 
 import type { Ref } from 'react';
 
-export type Thumbnail =
-  | { kind: 'image'; id: string; label: string; src: string }
-  | { kind: 'incomplete'; id: string; label: string }
-  | { kind: 'current'; id: string; label: string }
-  | { kind: 'pending'; id: string; label: string };
-
-export interface ThumbnailGridProps {
+export type Thumbnail = {
   /** Width divided by height. */
   aspectRatio: number;
+  id: string;
+  label: string;
+} & (
+  | { kind: 'image'; src: string }
+  | { kind: 'current' | 'incomplete' | 'pending' }
+);
+
+export interface ThumbnailGridProps {
   label: string;
   ref?: Ref<HTMLUListElement>;
   selectedId?: string;
@@ -24,8 +26,14 @@ export interface ThumbnailGridProps {
 // A 9rem wide thumbnail at 4:5. Every ratio gets a column of this area.
 const AREA_REM = 101.25;
 
+/** Between the narrowest and the widest picture, so that neither gets tiny or huge. */
+const columnWidth = (thumbnails: Thumbnail[]) => {
+  const ratios = thumbnails.map(({ aspectRatio }) => aspectRatio);
+  const middle = Math.sqrt(Math.min(...ratios) * Math.max(...ratios));
+  return Math.sqrt(AREA_REM * middle).toFixed(2);
+};
+
 const ThumbnailGrid = ({
-  aspectRatio,
   label,
   ref,
   selectedId,
@@ -33,19 +41,17 @@ const ThumbnailGrid = ({
   onOpen,
   onShowDetails,
 }: ThumbnailGridProps) => {
-  const columnRem = Math.sqrt(AREA_REM * aspectRatio).toFixed(2);
-
   return (
     <ul
       ref={ref}
       aria-label={label}
-      className='grid gap-2.5'
+      className='grid items-start gap-2.5'
       style={{
-        gridTemplateColumns: `repeat(auto-fill, minmax(min(${columnRem}rem, 100%), 1fr))`,
+        gridTemplateColumns: `repeat(auto-fill, minmax(min(${columnWidth(thumbnails)}rem, 100%), 1fr))`,
       }}
     >
       {thumbnails.map((thumbnail, index) => {
-        const { id, kind } = thumbnail;
+        const { aspectRatio, id, kind } = thumbnail;
         const frame = 'block w-full rounded-lg';
 
         if (kind === 'pending' || kind === 'current') {

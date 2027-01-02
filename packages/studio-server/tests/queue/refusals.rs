@@ -11,7 +11,7 @@ impl Prepared {
     fn submit_redraw_and_resume(&self) -> [Result<(), QueueError>; 3] {
         let queue = &self.studio.queue;
         [
-            queue.submit_batch(&self.draft, Work::Images),
+            queue.submit_batch(&self.draft, Work::Images, None),
             queue.redraw_image(&self.image).map(|_| ()),
             queue.resume_batch(&self.interrupted),
         ]
@@ -42,7 +42,7 @@ async fn ac_29_excluded_lora_refuses_redraw_restore_and_resume() {
     let restored = studio.queue.restore_settings(&prepared.image).unwrap();
     let error = studio
         .queue
-        .submit_batch(&restored.batch_id, Work::Images)
+        .submit_batch(&restored.batch_id, Work::Images, None)
         .unwrap_err();
     assert_eq!(error.kind, ErrorKind::Invalid);
     assert!(error.message.contains("light"), "{error}");
@@ -63,7 +63,7 @@ async fn stored_weight_out_of_range_stays_but_cannot_be_drawn() {
     assert_eq!(before.menus[0].items[0].item.weight, 1e300);
 
     for result in [
-        queue.submit_batch(&prepared.draft, Work::Images),
+        queue.submit_batch(&prepared.draft, Work::Images, None),
         queue.resume_batch(&prepared.interrupted),
     ] {
         let error = result.unwrap_err();
@@ -157,7 +157,7 @@ async fn ac_29_and_ac_50_excluded_item_that_is_off_refuses_submit_and_resume() {
         let studio = studio.restart_with(exclude_light);
 
         for result in [
-            studio.queue.submit_batch(&draft, Work::Images),
+            studio.queue.submit_batch(&draft, Work::Images, None),
             studio.queue.resume_batch(&interrupted),
         ] {
             let error = result.unwrap_err();
@@ -171,7 +171,7 @@ async fn ac_29_and_ac_50_excluded_item_that_is_off_refuses_submit_and_resume() {
                 settings.image.second_stage.enabled = false
             })
             .unwrap();
-        let result = studio.queue.submit_batch(&draft, Work::Images);
+        let result = studio.queue.submit_batch(&draft, Work::Images, None);
         assert_eq!(result.is_ok(), is_second);
     }
 }
@@ -228,7 +228,10 @@ async fn ac_50_excluded_lora_in_the_second_stage_is_refused() {
         settings.image.second_stage.stage.menu_ids = vec![menu];
     });
 
-    let error = studio.queue.submit_batch(&id, Work::Images).unwrap_err();
+    let error = studio
+        .queue
+        .submit_batch(&id, Work::Images, None)
+        .unwrap_err();
 
     assert_eq!(error.kind, ErrorKind::Invalid);
     assert!(error.message.contains("lora_exclude_dirs"), "{error}");
@@ -304,7 +307,7 @@ async fn missing_loras_are_listed_for_each_stage() {
     let error = prepared
         .studio
         .queue
-        .submit_batch(&prepared.draft, Work::Images)
+        .submit_batch(&prepared.draft, Work::Images, None)
         .unwrap_err();
 
     assert_eq!(error.kind, ErrorKind::Invalid);

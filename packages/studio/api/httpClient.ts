@@ -191,8 +191,8 @@ export const createHttpClient = (): StudioClient => {
     saveAsDefaults: batchId =>
       write('POST', `${batchPath(batchId)}/save-as-defaults`),
     saveBatch: (batchId, content) => write('PUT', batchPath(batchId), content),
-    submitBatch: (batchId, work) =>
-      write('POST', `${batchPath(batchId)}/submit`, { work }),
+    submitBatch: (batchId, submission) =>
+      write('POST', `${batchPath(batchId)}/submit`, submission),
 
     previewPrompts: ({ dynamicSeed, userPrompt }) =>
       ask<PromptPreview>('POST', '/prompts/preview', {

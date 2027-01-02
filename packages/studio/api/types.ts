@@ -92,7 +92,8 @@ export interface SecondStageSettings extends StageSettings {
 }
 
 /**
- * How the images are drawn. The defaults for new batches have the same content.
+ * How the images are drawn. The defaults for new batches and the settings of one
+ * prompt have the same content.
  * The first stage is always used, so its values stand next to the shared ones.
  */
 export interface ImageSettings extends StageSettings {
@@ -106,6 +107,8 @@ export interface ImageSettings extends StageSettings {
 }
 
 export interface BatchSettings extends ImageSettings {
+  /** Not used in the direct mode, which has no prompts to write. */
+  drawAfterPrompts: boolean;
   dynamicPrompts: boolean;
   dynamicSeed: Seed;
   promptCount: number;
@@ -136,7 +139,21 @@ export type BatchStatus =
 export interface Prompt {
   /** The UI makes the id of a prompt that it adds. */
   id: string;
+  /** Null follows the settings of the batch. */
+  settings: ImageSettings | null;
   text: string;
+}
+
+/** What one submission of image generation draws. Later edits do not change it. */
+export interface Round {
+  /** In the order in which they are drawn. */
+  groups: {
+    imageCount: number;
+    /** Null in the direct mode. */
+    promptId: string | null;
+  }[];
+  /** Counts from 1 in each batch. */
+  number: number;
 }
 
 export interface StageRecord {
@@ -166,7 +183,11 @@ export interface ImageRecord extends StageRecord {
 
 export interface BatchImage {
   id: string;
+  /** The prompt can be changed or deleted by now. Null in the direct mode. */
+  promptId: string | null;
   record: ImageRecord;
+  /** The `number` of the round that drew it. */
+  round: number;
   /** `incomplete` means the record was written but the picture was not. */
   state: 'complete' | 'incomplete';
 }
@@ -174,17 +195,23 @@ export interface BatchImage {
 export interface Batch {
   id: string;
   /**
-   * The menus as they were when image generation was requested, in order.
-   * The second stage has none when it is off.
+   * The menus of every group as they were when image generation was requested, in
+   * the order of the library. Each stage uses those that its `menuIds` name.
    */
-  appliedMenus: Record<Stage, LoraMenu[]> | null;
+  appliedMenus: LoraMenu[] | null;
   createdAt: string;
   images: BatchImage[];
   name: string;
   prompts: Prompt[];
+  /** The last one. Null until the batch draws. */
+  round: Round | null;
   settings: BatchSettings;
   status: BatchStatus;
 }
+
+/** What a submission of `images` draws. `promptIds` null means every prompt. */
+export type Submission =
+  { work: 'prompts' } | { work: 'images'; promptIds: string[] | null };
 
 /** What the user edits in a batch. */
 export type BatchContent = Pick<Batch, 'prompts' | 'settings'>;

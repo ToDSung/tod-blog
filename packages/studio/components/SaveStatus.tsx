@@ -45,17 +45,17 @@ const SaveLine = ({
 const BatchSaveStatus = ({ batch }: { batch: Batch }) => {
   const draft = useBatchDraft(batch);
   const menus = useMenus();
-  const { editable, saveError, submitError } = draft;
+  const { promptsEditable, saveError, submitError } = draft;
 
   const error = () => {
-    if (editable && submitError) return `沒有送出：${submitError}`;
+    if (promptsEditable && submitError) return `沒有送出：${submitError}`;
     if (saveError) return `沒有儲存：${saveError}`;
     return menus.saveError;
   };
 
   return (
     <SaveLine
-      canEdit={editable}
+      canEdit={promptsEditable}
       error={error()}
       hasUnsavedEdits={draft.hasUnsavedEdits || menus.hasUnsavedEdits}
       onRetry={draft.retrySave}

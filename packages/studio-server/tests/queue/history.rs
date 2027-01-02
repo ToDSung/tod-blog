@@ -1,5 +1,5 @@
 use studio_server::batch::queue::ErrorKind;
-use studio_server::batch::{BatchStatus, PromptMode, Seed};
+use studio_server::batch::{BatchContent, BatchStatus, PromptMode, Seed};
 
 use crate::support::{DUSK, INK, MIST, Studio, menu_content};
 
@@ -127,6 +127,14 @@ async fn ac_62_copy_keeps_the_prompts_and_names_the_deleted_menu() {
     let studio = Studio::new();
     let (id, menus) = done_batch_with_prompts(&studio).await;
     studio.queue.rename_batch(&id, "lakes").unwrap();
+    let mut content = BatchContent {
+        prompts: studio.batch(&id).prompts,
+        settings: studio.batch(&id).settings,
+    };
+    let mut own = content.settings.image.clone();
+    own.width = 512;
+    content.prompts[1].settings = Some(own.clone());
+    studio.queue.save_batch(&id, content).unwrap();
     studio
         .queue
         .rename_menu(&menus[1], "evening light")
@@ -141,8 +149,12 @@ async fn ac_62_copy_keeps_the_prompts_and_names_the_deleted_menu() {
     let copy = studio.batch(&copied.batch_id);
     assert_eq!(copy.name, "lakes 複本");
     assert_eq!(copy.status, BatchStatus::Review);
+    own.second_stage.stage.menu_ids.clear();
+    let mut prompts = original.prompts.clone();
+    prompts[1].settings = Some(own);
     assert_eq!(copy.prompts.len(), 2);
-    assert_eq!(copy.prompts, original.prompts);
+    assert_eq!(copy.prompts, prompts);
+    assert_eq!(copy.round, None);
     assert!(copy.images.is_empty());
     assert_eq!(copy.applied_menus, None);
     let mut settings = original.settings.clone();

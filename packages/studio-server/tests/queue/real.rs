@@ -155,10 +155,10 @@ async fn four_prompts_are_written_and_drawn_with_one_start_of_each_engine() {
     let studio = RealStudio::new();
     let id = studio.draft(|settings| settings.prompt_count = 4);
 
-    studio.queue.submit_batch(&id, Work::Prompts).unwrap();
+    studio.queue.submit_batch(&id, Work::Prompts, None).unwrap();
     studio.wait_for_status(&id, BatchStatus::Review).await;
     assert_eq!(studio.batch(&id).prompts.len(), 4);
-    studio.queue.submit_batch(&id, Work::Images).unwrap();
+    studio.queue.submit_batch(&id, Work::Images, None).unwrap();
     studio.wait_for_status(&id, BatchStatus::Done).await;
 
     assert_eq!(studio.started_engines(), [Engine::Basalt, Engine::ComfyUi]);
@@ -189,7 +189,7 @@ async fn ac_48_and_ac_49_workflow_has_the_stages_that_are_in_use() {
             settings.image.second_stage.stage.menu_ids = vec![second_menu.clone()];
             settings.image.second_stage.enabled = is_enabled;
         });
-        studio.queue.submit_batch(&id, Work::Images).unwrap();
+        studio.queue.submit_batch(&id, Work::Images, None).unwrap();
         studio.wait_for_status(&id, BatchStatus::Done).await;
     }
 
@@ -228,7 +228,7 @@ async fn switch_over_http_is_refused_during_an_image_and_cancel_ends_the_job() {
         settings.image.first_stage.steps = 100;
     });
     studio.queue.rename_batch(&id, "quiet lakes").unwrap();
-    studio.queue.submit_batch(&id, Work::Images).unwrap();
+    studio.queue.submit_batch(&id, Work::Images, None).unwrap();
     let is_sampling = |batch: &BatchView| matches!(batch.status, BatchStatus::Generating { sampling_step, .. } if sampling_step > 0);
     studio.wait_for(&id, is_sampling).await;
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
@@ -252,7 +252,10 @@ async fn switch_over_http_is_refused_during_an_image_and_cancel_ends_the_job() {
 
     studio.queue.cancel_batch(&id).unwrap();
     let short = studio.draft(|settings| settings.prompt_mode = PromptMode::Direct);
-    studio.queue.submit_batch(&short, Work::Images).unwrap();
+    studio
+        .queue
+        .submit_batch(&short, Work::Images, None)
+        .unwrap();
     studio.wait_for_status(&short, BatchStatus::Done).await;
     assert_eq!(studio.started_engines(), [Engine::ComfyUi]);
     studio.manager.shutdown().await;

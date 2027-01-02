@@ -14,11 +14,14 @@ pub struct BatchSettings {
     pub prompt_count: u32,
     pub dynamic_prompts: bool,
     pub dynamic_seed: Seed,
+    /// Not used in the direct mode, which has no prompts to write.
+    pub draw_after_prompts: bool,
     #[serde(flatten)]
     pub image: ImageSettings,
 }
 
-/// How the images are drawn. The defaults for new batches have the same content.
+/// How the images are drawn. The defaults for new batches and the settings of one prompt have the
+/// same content.
 /// The first stage is always used, so its values stand next to the shared ones in the JSON.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

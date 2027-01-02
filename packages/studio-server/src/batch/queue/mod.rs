@@ -2,6 +2,7 @@
 //!
 //! - `edit`, `menus` and `prompts`: what the user changes.
 //! - `deletion`: what the user deletes for good.
+//! - `groups`: which settings a round draws with.
 //! - `submit` and `history`: how a batch gets into the queue and out of it.
 //! - `worker`: takes the first batch in the queue and does one piece of work at a time.
 
@@ -13,6 +14,7 @@ mod deletion;
 mod edit;
 mod engines;
 mod error;
+mod groups;
 mod history;
 mod menus;
 mod plan;

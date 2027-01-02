@@ -51,7 +51,7 @@ const answerDialog = async (user: User, name: string) => {
 
 const confirmButton = () => button('確認並開始生圖');
 
-const heading = () => screen.getByRole('heading', { name: '確認提示詞' });
+const heading = () => screen.getByRole('heading', { name: '提示詞' });
 
 describe('the list of prompts', () => {
   it('is sent as it is on screen, also right after the last change', async () => {
@@ -171,12 +171,12 @@ describe('the list of prompts', () => {
     await answerDialog(user, '刪除');
     expect(screen.getByText('3 則 × 每則 3 張，共 9 張')).toBeVisible();
 
-    await user.click(button('回到設定'));
+    await user.click(button('回到基座'));
     await user.tripleClick(
       screen.getByRole('spinbutton', { name: '每則張數' })
     );
     await user.keyboard('5');
-    await user.click(button('確認提示詞'));
+    await user.click(button('提示詞與設定'));
     expect(screen.getByText('3 則 × 每則 5 張，共 15 張')).toBeVisible();
   });
 
@@ -253,11 +253,11 @@ describe('regenerating one prompt', () => {
     const user = renderStudio('/', clientWith(4));
 
     await user.click(button('重新產生第 3 則'));
-    await user.click(button('確認提示詞'));
+    await user.click(button('提示詞與設定'));
     await elapse(5000);
 
     expect(screen.getByText('已重新產生')).toBeVisible();
-    expect(button('確認提示詞')).toHaveFocus();
+    expect(button('提示詞與設定')).toHaveFocus();
   });
 
   it('marks nothing after it was cancelled', async () => {
@@ -327,8 +327,8 @@ it('has the focus after the settings sent the batch', async () => {
 });
 
 it.each([
-  [0, '取消後回到「編輯中」，設定會保留。', '設定'],
-  [2, '取消後回到「待確認」，2 則提示詞會保留。', '確認提示詞'],
+  [0, '取消後回到「編輯中」，設定會保留。', '基座'],
+  [2, '取消後回到「待確認」，2 則提示詞會保留。', '提示詞與設定'],
 ])(
   'says where a cancelled batch with %i prompts goes',
   async (prompts, text, step) => {

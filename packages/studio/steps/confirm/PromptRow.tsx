@@ -15,7 +15,9 @@ export interface PromptRowProps {
   text: string;
   onChange: (text: string) => void;
   onDelete: () => void;
-  onRegenerate: () => void;
+  onFocus: () => void;
+  /** Without it, the prompt cannot be written again. */
+  onRegenerate?: () => void;
 }
 
 const PromptRow = ({
@@ -28,6 +30,7 @@ const PromptRow = ({
   text,
   onChange,
   onDelete,
+  onFocus,
   onRegenerate,
 }: PromptRowProps) => {
   const markId = `${fieldId}-regenerated`;
@@ -43,6 +46,7 @@ const PromptRow = ({
           id={fieldId}
           value={text}
           onChange={event => onChange(event.target.value)}
+          onFocus={onFocus}
         />
         {regenerated && (
           <p className='text-[0.8rem] text-info' id={markId}>
@@ -51,16 +55,18 @@ const PromptRow = ({
         )}
       </div>
       <div className='flex flex-col'>
-        <IconButton
-          aria-disabled={!editable}
-          aria-label={`重新產生第 ${place} 則`}
-          className='aria-disabled:opacity-50'
-          size='sm'
-          variant='ghost'
-          onClick={onRegenerate}
-        >
-          <RefreshCwIcon />
-        </IconButton>
+        {onRegenerate && (
+          <IconButton
+            aria-disabled={!editable}
+            aria-label={`重新產生第 ${place} 則`}
+            className='aria-disabled:opacity-50'
+            size='sm'
+            variant='ghost'
+            onClick={onRegenerate}
+          >
+            <RefreshCwIcon />
+          </IconButton>
+        )}
         <IconButton
           aria-describedby={deleteRefusalId}
           aria-disabled={deleteRefusalId !== undefined}

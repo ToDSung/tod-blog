@@ -61,7 +61,7 @@ describe('an edit right before a reload', () => {
     await editAndLeave(url, '寬', '640');
 
     const { client, setConnection } = reopen(url);
-    await act(() => client.submitBatch('lake-valley', 'prompts'));
+    await act(() => client.submitBatch('lake-valley', { work: 'prompts' }));
     await setConnection('connected');
     await elapse(100);
 

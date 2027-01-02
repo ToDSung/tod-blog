@@ -4,6 +4,7 @@ import type { Seed } from '@/api/types';
 import type { BatchEdits } from '@/state/draftStore';
 import type { MenuEdits } from '@/state/menuStore';
 
+import { imageSettingsOf } from '@/lib/imageSettings';
 import { UPSCALES } from '@/lib/stages';
 import { isBatchEdits, isMenuEdits } from '@/state/storedEdits';
 import { loadedSnapshot } from '@/test/clients';
@@ -18,7 +19,13 @@ const allSeeds = (seed: Seed): BatchEdits => ({
 const asStored = (edits: unknown): unknown => JSON.parse(JSON.stringify(edits));
 
 it.each<[string, BatchEdits]>([
-  ['prompts', { prompts: [{ id: 'mine', text: '' }] }],
+  ['prompts', { prompts: [{ id: 'mine', settings: null, text: '' }] }],
+  [
+    'a prompt with its own settings',
+    {
+      prompts: [{ id: 'mine', settings: imageSettingsOf(settings), text: '' }],
+    },
+  ],
   ['every setting', { settings }],
   ['random seeds', allSeeds({ mode: 'random' })],
   ['fixed seeds', allSeeds({ mode: 'fixed', value: 0 })],
@@ -33,6 +40,10 @@ it.each<[string, BatchEdits]>([
   ]),
 ])('accepts the stored edit of a batch with %s', (_, edits) => {
   expect(isBatchEdits(asStored(edits))).toBe(true);
+});
+
+it('rejects prompts that were stored before they had settings', () => {
+  expect(isBatchEdits({ prompts: [{ id: 'mine', text: '湖' }] })).toBe(false);
 });
 
 const draw = { count: 1, maxMultiplier: 1.2, minMultiplier: -0.5 };

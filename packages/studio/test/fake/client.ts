@@ -6,11 +6,13 @@ import type {
   Engine,
   EngineState,
   ImageRecord,
+  ImageSettings,
   LoadedSnapshot,
   LoraMenu,
   LoraMenuContent,
   ModelSet,
   PendingWork,
+  Prompt,
   PromptTemplate,
   Resources,
   Stage,
@@ -18,16 +20,21 @@ import type {
 
 import {
   ENGINE_FOR_WORK,
-  acceptsEdits,
   canBeDeleted,
   completedImages,
+  completedInRound,
+  currentSettings,
+  editScope,
   formatTime,
   hasEnded,
   heldEngine,
   pendingWork,
-  plannedImages,
+  roundImages,
+  roundTotal,
+  settingsOfPrompt,
   statusWork,
 } from '@/lib/batch';
+import { drawSame } from '@/lib/imageSettings';
 import { ENGINE_LABEL, STAGE_LABEL, STATUS_LABEL } from '@/lib/labels';
 import { fittingSets } from '@/lib/modelSets';
 import { NUMBER_SETTINGS, describeProblem } from '@/lib/numbers';
@@ -42,10 +49,12 @@ import {
   SCHEDULERS,
   defaultSettings,
   fakeImage,
+  menusInUse,
   seedBatches,
   seedMenus,
   seedTemplates,
   settingsOfRecord,
+  startRound,
 } from '@/test/fake/seed';
 
 const TICK_MS = 80;
@@ -114,6 +123,11 @@ export const createFakeClient = ({
   let createdCount = 0;
   let savedDefaults: BatchSettings | null = null;
   const redrawnRecords = new Map<string, ImageRecord>();
+  /** By the id of the image, because the batch can change after it was drawn. */
+  const drawnWith = new Map<
+    string,
+    { menus: LoraMenu[]; settings: ImageSettings }
+  >();
 
   const createId = (kind: string) => {
     createdCount += 1;
@@ -144,7 +158,14 @@ export const createFakeClient = ({
   const findImage = (imageId: string) => {
     for (const batch of snapshot.batches) {
       const image = batch.images.find(({ id }) => id === imageId);
-      if (image) return { batch, record: image.record };
+      if (!image) continue;
+      const settings = settingsOfPrompt(batch, image.promptId);
+      const menus = menusInUse(batch.appliedMenus ?? [], [settings]);
+      return {
+        batch,
+        drawn: drawnWith.get(imageId) ?? { menus, settings },
+        record: image.record,
+      };
     }
     throw new Error('找不到這張圖的紀錄。');
   };
@@ -158,10 +179,10 @@ export const createFakeClient = ({
     });
   };
 
-  const filterMenuIds = (
-    settings: BatchSettings,
+  const filterMenuIds = <Settings extends ImageSettings>(
+    settings: Settings,
     keeps: (menuId: string) => boolean
-  ): BatchSettings => ({
+  ): Settings => ({
     ...settings,
     menuIds: settings.menuIds.filter(keeps),
     secondStage: {
@@ -170,20 +191,23 @@ export const createFakeClient = ({
     },
   });
 
-  const withoutDeletedMenus = (settings: BatchSettings) =>
+  const withoutDeletedMenus = <Settings extends ImageSettings>(
+    settings: Settings
+  ) =>
     filterMenuIds(settings, menuId =>
       snapshot.menus.some(({ id }) => id === menuId)
     );
 
-  const deletedMenuNames = ({ appliedMenus }: Batch) => {
-    const { first = [], second = [] } = appliedMenus ?? {};
-    const names = new Map(
-      [...first, ...second]
-        .filter(({ id }) => !snapshot.menus.some(menu => menu.id === id))
-        .map(({ id, name }) => [id, name])
-    );
-    return [...names.values()];
-  };
+  const withUsableMenus = (prompts: Prompt[]) =>
+    prompts.map(prompt => ({
+      ...prompt,
+      settings: prompt.settings && withoutDeletedMenus(prompt.settings),
+    }));
+
+  const deletedMenuNames = (menus: LoraMenu[]) =>
+    menus
+      .filter(({ id }) => !snapshot.menus.some(menu => menu.id === id))
+      .map(({ name }) => name);
 
   const addBatch = (changes: Partial<Batch> = {}) => {
     const createdAt = new Date().toISOString();
@@ -194,6 +218,7 @@ export const createFakeClient = ({
       settings: defaultSettings(modelSets),
       appliedMenus: null,
       prompts: [],
+      round: null,
       images: [],
       status: { kind: 'draft' },
       ...changes,
@@ -227,7 +252,7 @@ export const createFakeClient = ({
   };
 
   const work = (batch: Batch) => {
-    const { id, images, prompts, settings, status } = batch;
+    const { id, images, prompts, status } = batch;
     if (status.kind === 'queued') {
       promptTicks = 0;
       changeBatch(id, {
@@ -251,7 +276,20 @@ export const createFakeClient = ({
           )
         : [...prompts, landscapePrompt(prompts.length)];
       const finished =
-        regeneratingId !== null || nextPrompts.length >= settings.promptCount;
+        regeneratingId !== null ||
+        nextPrompts.length >= batch.settings.promptCount;
+      if (
+        finished &&
+        regeneratingId === null &&
+        batch.settings.drawAfterPrompts
+      ) {
+        changeBatch(id, {
+          prompts: nextPrompts,
+          round: startRound({ ...batch, prompts: nextPrompts }),
+          status: { kind: 'queued', work: 'images' },
+        });
+        return;
+      }
       changeBatch(
         id,
         {
@@ -263,6 +301,7 @@ export const createFakeClient = ({
       return;
     }
     if (status.kind !== 'generating') return;
+    const settings = currentSettings(batch);
     if (status.samplingStep < stageSettings(settings, status.stage).steps) {
       changeBatch(id, {
         status: { ...status, samplingStep: status.samplingStep + 1 },
@@ -275,12 +314,17 @@ export const createFakeClient = ({
       });
       return;
     }
-    const image = fakeImage(batch, images.length, modelSets);
+    const image = fakeImage(batch, roundImages(batch).length, modelSets);
     const nextImages = [
       ...images,
       { ...image, record: redrawnRecords.get(id) ?? image.record },
     ];
-    const finished = nextImages.length >= plannedImages(batch);
+    drawnWith.set(image.id, {
+      menus: menusInUse(batch.appliedMenus ?? [], [settings]),
+      settings,
+    });
+    const finished =
+      completedInRound({ ...batch, images: nextImages }) >= roundTotal(batch);
     changeBatch(
       id,
       {
@@ -386,13 +430,13 @@ export const createFakeClient = ({
     }
   };
 
-  const setsInUse = (settings: BatchSettings) =>
+  const setsInUse = (settings: ImageSettings) =>
     stagesInUse(settings).map(stage => {
       const { modelSetId } = stageSettings(settings, stage);
       return modelSets.find(({ id }) => id === modelSetId) ?? modelSetId;
     });
 
-  const rejectOversize = (settings: BatchSettings) => {
+  const rejectOversize = (settings: ImageSettings) => {
     const problem = describeOversize(settings);
     if (problem) throw new Error(problem);
   };
@@ -425,11 +469,41 @@ export const createFakeClient = ({
     }
   };
 
-  const rejectInvalidSettings = (settings: BatchSettings) => {
+  const rejectInvalidSettings = (settings: ImageSettings) => {
     rejectInvalidNumbers(settings);
     if (settings.secondStage.enabled) {
       rejectInvalidNumbers(settings.secondStage, `${STAGE_LABEL.second}的 `);
     }
+  };
+
+  /** Names the prompt whose own settings the check refuses. */
+  const checkPrompts = (
+    prompts: Prompt[],
+    check: (settings: ImageSettings) => void
+  ) => {
+    prompts.forEach(({ settings }, index) => {
+      if (!settings) return;
+      try {
+        check(settings);
+      } catch (error) {
+        throw new Error(`第 ${index + 1} 則：${(error as Error).message}`);
+      }
+    });
+  };
+
+  const rejectUndrawable = (settings: ImageSettings) => {
+    rejectUnusableSets(setsInUse(settings));
+    rejectOversize(settings);
+    rejectMissingLoras(
+      ...stagesInUse(settings).map(stage => {
+        const { menuIds } = stageSettings(settings, stage);
+        return snapshot.menus
+          .filter(({ id }) => menuIds.includes(id))
+          .flatMap(({ items }) =>
+            items.filter(({ enabled }) => enabled).map(({ lora }) => lora)
+          );
+      })
+    );
   };
 
   const newSettings = (): BatchSettings => {
@@ -437,6 +511,7 @@ export const createFakeClient = ({
     if (!savedDefaults) return settings;
     return withoutDeletedMenus({
       ...savedDefaults,
+      drawAfterPrompts: settings.drawAfterPrompts,
       dynamicPrompts: settings.dynamicPrompts,
       dynamicSeed: settings.dynamicSeed,
       promptCount: settings.promptCount,
@@ -477,6 +552,16 @@ export const createFakeClient = ({
       ...item,
       fileMissing: !loras.includes(item.lora),
     }));
+
+  const isSameBase = (a: BatchSettings, b: BatchSettings) =>
+    drawSame(a, b) &&
+    a.drawAfterPrompts === b.drawAfterPrompts &&
+    a.dynamicPrompts === b.dynamicPrompts &&
+    a.promptCount === b.promptCount &&
+    a.promptMode === b.promptMode &&
+    a.reference?.id === b.reference?.id &&
+    a.systemPrompt === b.systemPrompt &&
+    a.userPrompt === b.userPrompt;
 
   const rejectStatus = (status: BatchStatus, action: string): never => {
     throw new Error(
@@ -544,11 +629,14 @@ export const createFakeClient = ({
         settings.promptMode === 'generate' && prompts.length > 0;
       const copyId = addBatch({
         name: `${name} 複本`,
-        prompts: keepsPrompts ? prompts : [],
+        prompts: keepsPrompts ? withUsableMenus(prompts) : [],
         settings: withoutDeletedMenus(settings),
         status: { kind: keepsPrompts ? 'review' : 'draft' },
       });
-      return { batchId: copyId, deletedMenuNames: deletedMenuNames(original) };
+      return {
+        batchId: copyId,
+        deletedMenuNames: deletedMenuNames(original.appliedMenus ?? []),
+      };
     },
     renameBatch: async (batchId, name) => {
       findBatch(batchId);
@@ -562,55 +650,79 @@ export const createFakeClient = ({
       });
     },
     saveBatch: async (batchId, { prompts, settings }) => {
-      const { status } = findBatch(batchId);
-      if (!acceptsEdits(status)) rejectStatus(status, '修改設定');
+      const { settings: saved, status } = findBatch(batchId);
+      const scope = editScope(status, saved);
+      if (scope === 'nothing') rejectStatus(status, '修改設定');
+      if (scope === 'prompts' && !isSameBase(settings, saved)) {
+        rejectStatus(status, '修改基座');
+      }
       rejectInvalidSettings(settings);
+      checkPrompts(prompts, rejectInvalidSettings);
       changeBatch(batchId, {
-        prompts,
-        settings: withoutDeletedMenus(settings),
+        prompts: withUsableMenus(prompts),
+        settings: scope === 'prompts' ? saved : withoutDeletedMenus(settings),
       });
     },
-    submitBatch: async (batchId, next) => {
-      const { prompts, settings, status } = findBatch(batchId);
-      if (!acceptsEdits(status)) rejectStatus(status, '送出');
-      if (next === 'prompts' && settings.promptMode === 'direct') {
+    submitBatch: async (batchId, submission) => {
+      const batch = findBatch(batchId);
+      const { prompts, settings, status } = batch;
+      const scope = editScope(status, settings);
+      const draws = submission.work === 'images';
+      if (scope === 'nothing' || (scope === 'prompts' && !draws)) {
+        rejectStatus(status, '送出');
+      }
+      if (!draws && settings.promptMode === 'direct') {
         throw new Error('「直接使用」模式不產生提示詞。');
       }
-      const keepsPrompts =
-        next === 'images' && settings.promptMode === 'generate';
+      const keepsPrompts = draws && settings.promptMode === 'generate';
+      const promptIds = draws ? submission.promptIds : null;
+      if (promptIds && !keepsPrompts) {
+        throw new Error('只有以產生的提示詞生圖時，才能選擇要畫哪幾則。');
+      }
+      if (promptIds?.length === 0) throw new Error('沒有選擇要畫的提示詞。');
+      if (promptIds?.some(id => !prompts.some(prompt => prompt.id === id))) {
+        throw new Error('選擇的提示詞不在這個批次裡。');
+      }
       if (keepsPrompts && prompts.length === 0) {
         throw new Error('還沒有提示詞，先產生提示詞再開始生圖。');
       }
       if (!keepsPrompts) rejectInvalidPrompt(settings);
-      rejectUnusableSets(setsInUse(settings));
-      rejectOversize(settings);
-      if (next === 'prompts') {
+      if (!draws) {
+        if (settings.drawAfterPrompts) rejectUndrawable(settings);
+        rejectUnusableSets(setsInUse(settings));
+        rejectOversize(settings);
         enqueue(
           batchId,
-          { prompts: [] },
+          {
+            appliedMenus: settings.drawAfterPrompts
+              ? menusInUse(snapshot.menus, [settings])
+              : null,
+            prompts: [],
+          },
           { work: 'prompts', regeneratingId: null }
         );
         return;
       }
-      const stages = stagesInUse(settings);
-      const menusOf = (stage: Stage) => {
-        const { menuIds } = stageSettings(settings, stage);
-        return snapshot.menus.filter(({ id }) => menuIds.includes(id));
-      };
-      rejectMissingLoras(
-        ...stages.map(stage =>
-          menusOf(stage).flatMap(({ items }) =>
-            items.filter(({ enabled }) => enabled).map(({ lora }) => lora)
-          )
-        )
+      const round = startRound(batch, promptIds);
+      const isDrawn = ({ id }: Prompt) =>
+        round.groups.some(({ promptId }) => promptId === id);
+      const drawn = round.groups.map(({ promptId }) =>
+        settingsOfPrompt(batch, promptId)
       );
-      const appliedMenus = {
-        first: menusOf('first'),
-        second: stages.includes('second') ? menusOf('second') : [],
-      };
+      if (drawn.includes(settings)) rejectUndrawable(settings);
+      checkPrompts(
+        prompts.map(prompt =>
+          isDrawn(prompt) ? prompt : { ...prompt, settings: null }
+        ),
+        rejectUndrawable
+      );
       enqueue(
         batchId,
-        { appliedMenus, prompts: keepsPrompts ? prompts : [] },
+        {
+          appliedMenus: menusInUse(snapshot.menus, drawn),
+          prompts: keepsPrompts ? prompts : [],
+          round,
+        },
         { work: 'images' }
       );
     },
@@ -638,6 +750,8 @@ export const createFakeClient = ({
         {
           appliedMenus: null,
           images: [],
+          prompts: withUsableMenus(prompts),
+          round: null,
           settings: withoutDeletedMenus(settings),
           status: { kind: prompts.length > 0 ? 'review' : 'draft' },
         },
@@ -645,7 +759,7 @@ export const createFakeClient = ({
       );
     },
     resumeBatch: async batchId => {
-      const { images, settings, status } = findBatch(batchId);
+      const { images, round, settings, status } = findBatch(batchId);
       const pending = pendingWork(status);
       if (status.kind !== 'interrupted' || !pending) {
         return rejectStatus(status, '繼續');
@@ -654,7 +768,11 @@ export const createFakeClient = ({
       rejectOversize(settings);
       enqueue(
         batchId,
-        { images: images.filter(image => image.state === 'complete') },
+        {
+          images: images.filter(
+            image => image.state === 'complete' || image.round !== round?.number
+          ),
+        },
         pending
       );
     },
@@ -748,6 +866,12 @@ export const createFakeClient = ({
             ? batch
             : {
                 ...batch,
+                prompts: batch.prompts.map(prompt => ({
+                  ...prompt,
+                  settings:
+                    prompt.settings &&
+                    filterMenuIds(prompt.settings, id => id !== menuId),
+                })),
                 settings: filterMenuIds(batch.settings, id => id !== menuId),
               }
         ),
@@ -779,7 +903,7 @@ export const createFakeClient = ({
       });
     },
     redrawImage: async imageId => {
-      const { batch, record } = findImage(imageId);
+      const { batch, drawn, record } = findImage(imageId);
       const stages = record.secondStage
         ? [record, record.secondStage]
         : [record];
@@ -789,28 +913,40 @@ export const createFakeClient = ({
             modelSets.find(({ name }) => name === modelSetName) ?? modelSetName
         )
       );
-      const settings = settingsOfRecord(record, batch.settings, modelSets);
+      const settings = {
+        ...settingsOfRecord(
+          record,
+          { ...batch.settings, ...drawn.settings },
+          modelSets
+        ),
+        imagesPerPrompt: 1,
+      };
       rejectOversize(settings);
       rejectMissingLoras(
         ...stages.map(({ loras }) => loras.map(({ lora }) => lora))
       );
       rejectWhenEngineFailed();
       const id = addBatch({
-        appliedMenus: batch.appliedMenus,
-        settings: { ...settings, imagesPerPrompt: 1 },
+        appliedMenus: drawn.menus,
+        round: startRound({ prompts: [], round: null, settings }),
+        settings,
       });
       redrawnRecords.set(id, record);
       enqueue(id, {}, { work: 'images' });
       return id;
     },
     restoreSettings: async imageId => {
-      const { batch, record } = findImage(imageId);
+      const { batch, drawn, record } = findImage(imageId);
       const batchId = addBatch({
         settings: withoutDeletedMenus(
-          settingsOfRecord(record, batch.settings, modelSets)
+          settingsOfRecord(
+            record,
+            { ...batch.settings, ...drawn.settings },
+            modelSets
+          )
         ),
       });
-      return { batchId, deletedMenuNames: deletedMenuNames(batch) };
+      return { batchId, deletedMenuNames: deletedMenuNames(drawn.menus) };
     },
   };
 };

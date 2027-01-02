@@ -211,7 +211,7 @@ describe('the arrow keys in the grid', () => {
     await user.keyboard('{ArrowRight}');
     expect(button('第 2 張')).toHaveFocus();
 
-    const settings = button('設定');
+    const settings = button('基座');
     settings.focus();
     await user.keyboard('{ArrowRight}');
     expect(selectedPlace()).toBe('第 3 張');
@@ -488,7 +488,7 @@ describe('deleting a picture', () => {
     expect(within(pane()).getByText('這個批次沒有圖片。')).toBeVisible();
     expect(screen.queryByRole('button', { name: '刪除圖片' })).toBeNull();
     expect(screen.getByRole('heading', { name: '我的批次' })).toHaveFocus();
-    await user.click(button('設定'));
+    await user.click(button('基座'));
     await user.click(button('生圖與結果'));
     expect(screen.getByText('沒有圖片。')).toBeVisible();
   });

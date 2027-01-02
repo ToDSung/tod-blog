@@ -5,11 +5,13 @@ use std::path::Path;
 
 use super::LocalTime;
 use super::json_folder::{JsonFolder, UnreadableFile, new_id};
+use super::upgrade;
 use crate::batch::{
-    AppliedMenus, Batch, BatchSettings, BatchStatus, ImageRecord, PendingWork, Prompt, PromptOrigin,
+    Batch, BatchSettings, BatchStatus, ImageRecord, PendingWork, Prompt, PromptOrigin, Round,
 };
+use crate::lora::LoraMenu;
 
-const FILE_VERSION: u32 = 1;
+const FILE_VERSION: u32 = 2;
 
 /// The UI shows these texts, so the cause and the full path of a failure go only to the log.
 #[derive(Debug, PartialEq)]
@@ -43,7 +45,8 @@ pub struct NewBatch {
     pub status: BatchStatus,
     pub prompts: Vec<Prompt>,
     pub prompt_origins: BTreeMap<String, PromptOrigin>,
-    pub applied_menus: Option<AppliedMenus>,
+    pub applied_menus: Option<Vec<LoraMenu>>,
+    pub round: Option<Round>,
     pub redrawn_record: Option<ImageRecord>,
 }
 
@@ -56,6 +59,7 @@ impl NewBatch {
             prompts: Vec::new(),
             prompt_origins: BTreeMap::new(),
             applied_menus: None,
+            round: None,
             redrawn_record: None,
         }
     }
@@ -71,7 +75,8 @@ pub struct BatchStore {
 impl BatchStore {
     /// Fails only when the folder itself is unusable.
     pub fn open(data_dir: &Path) -> io::Result<Self> {
-        let (folder, loaded) = JsonFolder::open::<Batch>(data_dir, "batches", FILE_VERSION)?;
+        let (folder, loaded) =
+            JsonFolder::open_with(data_dir, "batches", FILE_VERSION, upgrade::read_batch)?;
         let mut batches: Vec<Batch> = loaded
             .items
             .into_iter()
@@ -116,6 +121,7 @@ impl BatchStore {
             prompts: new.prompts,
             prompt_origins: new.prompt_origins,
             applied_menus: new.applied_menus,
+            round: new.round,
             redrawn_record: new.redrawn_record,
         };
         let id = batch.id.clone();

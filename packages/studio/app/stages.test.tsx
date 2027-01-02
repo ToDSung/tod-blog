@@ -645,8 +645,8 @@ describe('the menu library', () => {
     await user.click(screen.getByRole('link', { name: 'LoRA 選單庫' }));
     expect(stageChoice('第二段')).toBeChecked();
     await user.click(screen.getByRole('link', { name: '批次' }));
-    await user.click(button('確認提示詞'));
-    await user.click(button('設定'));
+    await user.click(button('提示詞與設定'));
+    await user.click(button('基座'));
 
     expect(stageChoice('第二段')).toBeChecked();
   });
@@ -755,7 +755,7 @@ describe('generating', () => {
 
   it('runs both stages of a picture, and never goes back', async () => {
     const client = createFakeClient();
-    await client.submitBatch('coast-dawn', 'images');
+    await client.submitBatch('coast-dawn', { work: 'images', promptIds: null });
     renderStudio('/?batch=coast-dawn', client);
     const seen: string[] = [];
     const progress: number[] = [];

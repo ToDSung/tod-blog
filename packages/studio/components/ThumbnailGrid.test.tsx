@@ -5,17 +5,16 @@ import type { Thumbnail } from '@/components/ThumbnailGrid';
 
 import ThumbnailGrid from '@/components/ThumbnailGrid';
 
-const THUMBNAILS: Thumbnail[] = [
-  { kind: 'image', id: '1', label: '第 1 張', src: '/1' },
-  { kind: 'incomplete', id: '2', label: '第 2 張，未完成' },
-  { kind: 'current', id: '3', label: '生圖中' },
-  { kind: 'pending', id: '4', label: '4' },
+const places = (aspectRatio: number): Thumbnail[] => [
+  { aspectRatio, kind: 'image', id: '1', label: '第 1 張', src: '/1' },
+  { aspectRatio, kind: 'incomplete', id: '2', label: '第 2 張，未完成' },
+  { aspectRatio, kind: 'current', id: '3', label: '生圖中' },
+  { aspectRatio, kind: 'pending', id: '4', label: '4' },
 ];
 
-const renderGrid = (aspectRatio: number, thumbnails: Thumbnail[]) =>
+const renderGrid = (thumbnails: Thumbnail[]) =>
   render(
     <ThumbnailGrid
-      aspectRatio={aspectRatio}
       label='圖片'
       thumbnails={thumbnails}
       onOpen={() => {}}
@@ -24,7 +23,7 @@ const renderGrid = (aspectRatio: number, thumbnails: Thumbnail[]) =>
   );
 
 it('gives every kind of place the ratio of the pictures', () => {
-  renderGrid(2, THUMBNAILS);
+  renderGrid(places(2));
 
   for (const place of [
     screen.getByLabelText('第 1 張'),
@@ -39,7 +38,7 @@ it('gives every kind of place the ratio of the pictures', () => {
 it.each([0.5, 0.8, 1, 5 / 3, 2])(
   'gives thumbnails of the ratio %s the same area',
   aspectRatio => {
-    renderGrid(aspectRatio, []);
+    renderGrid(places(aspectRatio));
 
     const columns = screen.getByRole('list').style.gridTemplateColumns;
     const width = Number(/([\d.]+)rem/.exec(columns)?.[1]);

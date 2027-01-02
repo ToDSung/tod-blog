@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { BatchStatus } from '@/api/types';
 
-import { batchAhead, plannedImages, progressPercent } from '@/lib/batch';
+import { batchAhead, progressPercent } from '@/lib/batch';
 import { seedBatch } from '@/test/fake/seed';
 
 const createdAt = '2026-12-31T00:00:00Z';
@@ -28,16 +28,6 @@ describe('batchAhead', () => {
   });
 });
 
-describe('plannedImages', () => {
-  it.each<[string, BatchStatus, number, number]>([
-    ['the requested prompts of a draft', { kind: 'draft' }, 0, 12],
-    ['the prompts in review', { kind: 'review' }, 2, 6],
-    ['nothing when the review has no prompts', { kind: 'review' }, 0, 0],
-  ])('counts %s', (_, status, prompts, expected) => {
-    expect(plannedImages(batch('a', status, { prompts }))).toBe(expected);
-  });
-});
-
 describe('progressPercent', () => {
   it('leaves out incomplete images', () => {
     const { images, ...rest } = batch(
@@ -48,6 +38,24 @@ describe('progressPercent', () => {
     images[3] = { ...images[3], state: 'incomplete' };
 
     expect(progressPercent({ ...rest, images })).toBe(25);
+  });
+
+  it('counts the current round, with the steps of the prompt it draws', () => {
+    const drawn = batch(
+      'a',
+      { kind: 'generating', samplingStep: 5, stage: 'first' },
+      { prompts: 2, images: 6 }
+    );
+    const own = { ...drawn.settings, imagesPerPrompt: 1, steps: 10 };
+    const [first, second] = drawn.prompts;
+
+    expect(
+      progressPercent({
+        ...drawn,
+        prompts: [first, { ...second, settings: own }],
+        round: { number: 2, groups: [{ promptId: second.id, imageCount: 1 }] },
+      })
+    ).toBe(50);
   });
 
   it('reads as one prompt while one is regenerated', () => {

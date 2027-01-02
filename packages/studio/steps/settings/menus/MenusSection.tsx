@@ -6,29 +6,29 @@ import { useId } from 'react';
 import { flushSync } from 'react-dom';
 
 import type { Batch, Stage } from '@/api/types';
+import type { ImageSettingsSource } from '@/state/useImageSettings';
 
 import { useAnnouncement } from '@/components/useAnnouncement';
-import { acceptsEdits } from '@/lib/batch';
 import { STAGE_LABEL } from '@/lib/labels';
 import { changeStage, stageSettings } from '@/lib/stages';
-import { applyEdits } from '@/state/draftStore';
 import { useStudio } from '@/state/StudioProvider';
-import { useBatchDraft } from '@/state/useBatchDraft';
 import { useMenuOrder } from '@/state/useMenuOrder';
 import { useMenus } from '@/state/useMenus';
 import { usePendingOperation } from '@/state/usePendingOperation';
-import { lorasHref } from '@/state/useSelectedBatch';
+import { lorasHref, useRequestedView } from '@/state/useSelectedBatch';
 import MenuCard from '@/steps/settings/menus/MenuCard';
 
 export interface MenusSectionProps {
   batch: Batch;
+  source: ImageSettingsSource;
   stage: Stage;
 }
 
-const MenusSection = ({ batch, stage }: MenusSectionProps) => {
-  const { client, draftStore } = useStudio();
+const MenusSection = ({ batch, source, stage }: MenusSectionProps) => {
+  const { client } = useStudio();
   const { change: changeMenu, menus } = useMenus();
-  const { change, editable, settings } = useBatchDraft(batch);
+  const { change, editable, locked, promptId, settings, storedMenus } = source;
+  const view = useRequestedView(batch);
   const { movePast, reordering } = useMenuOrder();
   const { announceMove, region } = useAnnouncement();
   const { pending: creating, run } = usePendingOperation();
@@ -37,10 +37,10 @@ const MenusSection = ({ batch, stage }: MenusSectionProps) => {
   const { menuIds } = stageSettings(settings, stage);
   const stageName = settings.secondStage.enabled ? STAGE_LABEL[stage] : null;
   const title = stageName ? `${stageName}的 LoRA 選單` : 'LoRA 選單';
-  const locked = !acceptsEdits(batch.status);
-  const applied =
-    batch.appliedMenus?.[stage] ??
-    menus.filter(({ id }) => menuIds.includes(id));
+  const applied = (storedMenus ?? menus).filter(({ id }) =>
+    menuIds.includes(id)
+  );
+  const owner = promptId === null ? '這個批次' : '這一組';
   const others = menus.filter(
     menu => !applied.some(({ id }) => id === menu.id)
   );
@@ -60,21 +60,10 @@ const MenusSection = ({ batch, stage }: MenusSectionProps) => {
 
   const create = async () => {
     const menuId = await client.createMenu();
-    const snapshot = client.getSnapshot();
-    if (snapshot.connection === 'connecting') return;
-    // The batch can be changed or sent before the answer arrives.
-    const latest = snapshot.batches.find(({ id }) => id === batch.id);
-    if (
-      !latest ||
-      !acceptsEdits(latest.status) ||
-      draftStore.getSubmission(batch.id).running
-    ) {
-      return;
-    }
-    const { edits } = draftStore.getDraft(batch.id);
+    const current = source.readLatest();
+    if (!current) return;
     const active = document.activeElement;
     const focusIsFree = active === document.body || active?.id === createId;
-    const current = applyEdits(latest, edits).settings;
     changeApplied(
       [...stageSettings(current, stage).menuIds, menuId],
       focusIsFree ? controlId('edit', menuId) : undefined,
@@ -83,10 +72,10 @@ const MenusSection = ({ batch, stage }: MenusSectionProps) => {
   };
 
   const note = () => {
-    if (batch.appliedMenus) {
+    if (storedMenus) {
       return '這是開始生圖時存下的內容，之後修改選單不會影響這個批次。';
     }
-    if (applied.length === 0) return `${stageName ?? '這個批次'}沒有套用選單。`;
+    if (applied.length === 0) return `${stageName ?? owner}沒有套用選單。`;
     return locked
       ? null
       : '切換項目或調整順序會修改選單本身，其他套用它而且還沒開始生圖的批次也會改變。';
@@ -142,7 +131,15 @@ const MenusSection = ({ batch, stage }: MenusSectionProps) => {
             }
             editHref={
               menus.some(other => other.id === id)
-                ? lorasHref(batch.id, 'settings', stage, id)
+                ? lorasHref(
+                    batch.id,
+                    {
+                      promptId: promptId ?? view.promptId,
+                      stage,
+                      step: promptId === null ? 'settings' : 'confirm',
+                    },
+                    id
+                  )
                 : null
             }
             editId={controlId('edit', id)}

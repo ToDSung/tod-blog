@@ -4,9 +4,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::data::{Turn, working_status};
-use super::plan::{self, ImagePosition, NextWork};
+use super::plan::{self, NextWork, PlannedImage};
 use super::{BatchQueue, QueueError};
-use crate::batch::{Batch, BatchStatus, PendingWork, Prompt, PromptOrigin};
+use crate::batch::{Batch, BatchStatus, ImagePosition, Prompt, PromptOrigin};
 use crate::clients::{ImageJob, Progress};
 use crate::store::{ImageFile, LocalTime, ReferenceFile, new_id};
 
@@ -37,8 +37,8 @@ impl BatchQueue {
             if !data.has_turn(turn) {
                 return Ok(None);
             }
-            let complete = data.complete_images(&turn.batch_id);
-            plan::next_work(data.batches.get(&turn.batch_id)?, &complete)
+            let batch = data.batches.get(&turn.batch_id)?;
+            plan::next_work(batch, &data.complete_images(batch))
         };
         if next != NextWork::Nothing {
             return Ok(Some(next));
@@ -46,8 +46,7 @@ impl BatchQueue {
         self.change(|data| {
             if data.has_turn(turn) {
                 let batch = data.batches.get(&turn.batch_id)?.clone();
-                data.batches.save(finished(batch))?;
-                data.leave_queue(&turn.batch_id);
+                data.finish_work(batch)?;
             }
             Ok(None)
         })
@@ -113,18 +112,17 @@ impl BatchQueue {
         let shared = &self.shared;
         let existing = shared.lora_folders.scan();
         let existing = existing.map_err(|error| QueueError::invalid(error.to_string()))?;
-        let record = plan::plan_image(
-            batch,
-            position,
-            &existing,
-            &shared.config,
-            &shared.wildcards,
-        )?;
+        let image = PlannedImage::new(batch, position)
+            .ok_or_else(|| QueueError::not_found("找不到這張圖的提示詞。"))?;
+        let record = plan::plan_image(batch, &image, &existing, &shared.config, &shared.wildcards)?;
         let job = plan::image_job(&record, &shared.config, &shared.lora_folders)?;
         let file = ImageFile {
             batch_id: batch.id.clone(),
-            prompt_index: position.prompt_index,
-            image_index: position.image_index,
+            round: image.round,
+            prompt_id: image.prompt.map(|prompt| prompt.id.clone()),
+            position: image.position,
+            settings: image.settings.clone(),
+            applied_menus: image.applied_menus,
             record,
         };
         Ok(Job::Image(Box::new(file), Box::new(job)))
@@ -149,6 +147,7 @@ impl BatchQueue {
                 None => batch.prompts.push(Prompt {
                     id: id.clone(),
                     text,
+                    settings: None,
                 }),
             }
             batch.prompt_origins.insert(id, origin);
@@ -156,13 +155,10 @@ impl BatchQueue {
             let is_finished =
                 is_regenerated || plan::next_work(&batch, &Default::default()) == NextWork::Nothing;
             if is_finished {
-                batch = finished(batch);
+                data.finish_work(batch)
+            } else {
+                Ok(data.batches.save(batch)?)
             }
-            data.batches.save(batch)?;
-            if is_finished {
-                data.leave_queue(&turn.batch_id);
-            }
-            Ok(())
         })
     }
 
@@ -179,12 +175,9 @@ impl BatchQueue {
             }
             data.images.add(file, &picture)?;
             data.progress = None;
-            let complete = data.complete_images(&turn.batch_id);
             let batch = data.batches.get(&turn.batch_id)?;
-            if plan::next_work(batch, &complete) == NextWork::Nothing {
-                let batch = finished(batch.clone());
-                data.batches.save(batch)?;
-                data.leave_queue(&turn.batch_id);
+            if plan::next_work(batch, &data.complete_images(batch)) == NextWork::Nothing {
+                data.finish_work(batch.clone())?;
             }
             Ok(())
         })
@@ -224,14 +217,6 @@ impl BatchQueue {
             Ok(())
         });
     }
-}
-
-fn finished(mut batch: Batch) -> Batch {
-    batch.status = match batch.status.pending_work() {
-        Some(PendingWork::Prompts { .. }) => BatchStatus::Review,
-        _ => BatchStatus::Done,
-    };
-    batch
 }
 
 /// It was finished after the cancellation, so it belongs to no batch.

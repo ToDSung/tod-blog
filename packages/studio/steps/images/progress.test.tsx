@@ -89,7 +89,7 @@ it.each(['confirm', 'images'])(
 
     expect(screen.getByText(/^(?!批次).*ComfyUI 沒有回應。/)).toBeVisible();
     expect(
-      screen.getByText('取消後，已完成的 4 張圖片會保留，批次不能再繼續。')
+      screen.getByText('取消後，已完成的 4 張圖片會保留，這一輪不能再繼續。')
     ).toBeVisible();
     expect(button('繼續批次')).toBeEnabled();
     await user.click(button('取消批次'));
@@ -103,8 +103,14 @@ it.each(['confirm', 'images'])(
 );
 
 it.each([
-  ['direct', 0, 0, '取消後回到「編輯中」，設定會保留。', '設定'],
-  ['generate', 2, 1, '取消後回到「待確認」，2 則提示詞會保留。', '確認提示詞'],
+  ['direct', 0, 0, '取消後回到「編輯中」，設定會保留。', '基座'],
+  [
+    'generate',
+    2,
+    1,
+    '取消後回到「待確認」，2 則提示詞會保留。',
+    '提示詞與設定',
+  ],
 ] as const)(
   'says where a cancelled batch without finished images goes: %s',
   async (promptMode, prompts, images, text, step) => {

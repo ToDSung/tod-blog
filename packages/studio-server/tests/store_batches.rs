@@ -23,6 +23,7 @@ fn settings_json() -> Value {
         "promptCount": 4,
         "dynamicPrompts": true,
         "dynamicSeed": { "mode": "random" },
+        "drawAfterPrompts": true,
         "menuIds": ["menu-ink", "menu-weather"],
         "modelSetId": "set-a",
         "steps": 5,
@@ -47,6 +48,25 @@ fn settings_json() -> Value {
         "samplingSeed": { "mode": "fixed", "value": 0 },
         "imagesPerPrompt": 3
     })
+}
+
+/// The part of the settings that a prompt can have for itself.
+fn image_settings_json() -> Value {
+    let mut settings = settings_json();
+    for key in [
+        "promptMode",
+        "systemPrompt",
+        "userPrompt",
+        "reference",
+        "promptCount",
+        "dynamicPrompts",
+        "dynamicSeed",
+        "drawAfterPrompts",
+    ] {
+        remove(&mut settings, "", key);
+    }
+    settings["imagesPerPrompt"] = json!(1);
+    settings
 }
 
 fn record_json() -> Value {
@@ -108,17 +128,36 @@ fn batch_json() -> Value {
         "createdAt": "2026-12-31T20:10:00+08:00",
         "status": { "kind": "generating", "samplingStep": 2, "stage": "second" },
         "settings": settings_json(),
-        "prompts": [{ "id": "prompt-1", "text": "清晨的湖泊" }],
-        "appliedMenus": {
-            "first": [
-                menu_json("menu-ink", "ink.safetensors", false),
-                menu_json("menu-weather", "mist.safetensors", true)
-            ],
-            "second": [menu_json("menu-weather", "mist.safetensors", true)]
+        "prompts": [
+            { "id": "prompt-1", "text": "清晨的湖泊", "settings": null },
+            { "id": "prompt-2", "text": "湖泊", "settings": image_settings_json() }
+        ],
+        "appliedMenus": [
+            menu_json("menu-ink", "ink.safetensors", false),
+            menu_json("menu-weather", "mist.safetensors", true)
+        ],
+        "round": {
+            "number": 2,
+            "groups": [
+                { "promptId": "prompt-1", "imageCount": 3 },
+                { "promptId": "prompt-2", "imageCount": 1 }
+            ]
         },
         "images": [
-            { "id": "image-1", "record": record_json(), "state": "complete" },
-            { "id": "image-2", "record": record_json(), "state": "incomplete" }
+            {
+                "id": "image-1",
+                "promptId": "prompt-1",
+                "round": 1,
+                "record": record_json(),
+                "state": "complete"
+            },
+            {
+                "id": "image-2",
+                "promptId": null,
+                "round": 2,
+                "record": record_json(),
+                "state": "incomplete"
+            }
         ]
     })
 }
@@ -200,6 +239,7 @@ fn empty_values_are_written_as_null() {
     let mut json = batch_json();
     json["status"] = json!({ "kind": "draft" });
     json["appliedMenus"] = Value::Null;
+    json["round"] = Value::Null;
     json["settings"]["reference"] = Value::Null;
     json["images"][0]["record"]["secondStage"] = Value::Null;
     json["images"][0]["record"]["dynamicSeed"] = Value::Null;
@@ -213,7 +253,7 @@ fn empty_values_are_written_as_null() {
 #[test]
 fn content_json_equals_the_ui_types() {
     let json = json!({
-        "prompts": [{ "id": "prompt-1", "text": "晨霧" }],
+        "prompts": [{ "id": "prompt-1", "text": "晨霧", "settings": null }],
         "settings": settings_json()
     });
 
@@ -274,6 +314,9 @@ fn missing_nullable_keys_are_refused() {
 
     for (parent, key) in [
         ("", "appliedMenus"),
+        ("", "round"),
+        ("/prompts/0", "settings"),
+        ("/round/groups/0", "promptId"),
         ("", "redrawnRecord"),
         ("", "promptOrigins"),
         ("/promptOrigins/prompt-2", "dynamicSeed"),
@@ -300,8 +343,8 @@ fn prompt_origins_survive_an_edit_and_a_restart() {
     let mut batch = create_full_batch(&mut store);
     let content: BatchContent = parse(json!({
         "prompts": [
-            { "id": "prompt-1", "text": "修改後的湖泊" },
-            { "id": "added", "text": "手動新增的 {山谷}" }
+            { "id": "prompt-1", "text": "修改後的湖泊", "settings": null },
+            { "id": "added", "text": "手動新增的 {山谷}", "settings": null }
         ],
         "settings": settings_json()
     }));
@@ -388,17 +431,15 @@ fn batch_file_has_a_version_and_the_data_of_the_queue() {
     let file = fs::read(batch_path(data_dir.path(), &batch.id)).unwrap();
 
     let mut expected = batch_json();
-    expected["version"] = json!(1);
+    expected["version"] = json!(2);
     expected["promptOrigins"] = origins_json();
     expected["redrawnRecord"] = record_json();
     let fields = expected.as_object_mut().unwrap();
     fields.remove("id");
     fields.remove("images");
-    for stage in ["first", "second"] {
-        for menu in fields["appliedMenus"][stage].as_array_mut().unwrap() {
-            let item = menu["items"][0].as_object_mut().unwrap();
-            item.remove("fileMissing");
-        }
+    for menu in fields["appliedMenus"].as_array_mut().unwrap() {
+        let item = menu["items"][0].as_object_mut().unwrap();
+        item.remove("fileMissing");
     }
     assert_same_json(&serde_json::from_slice::<Value>(&file).unwrap(), expected);
 }
@@ -505,7 +546,8 @@ fn unreadable_batches_are_reported_and_left_alone() {
     for (text, reason) in [
         (r#"{"version":1,"#, "第 1 行不是正確的 JSON"),
         (r#"{"version":1}"#, "內容缺少欄位，或欄位的值不正確"),
-        (r#"{"version":2}"#, "不支援版本 2"),
+        (r#"{"version":2}"#, "內容缺少欄位，或欄位的值不正確"),
+        (r#"{"version":3}"#, "不支援版本 3"),
     ] {
         fs::write(&broken_path, text).unwrap();
 

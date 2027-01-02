@@ -8,6 +8,7 @@ mod new_batch_defaults;
 mod prompt_templates;
 mod references;
 mod resource_log;
+mod upgrade;
 
 pub use batches::{BatchError, BatchStore, NewBatch};
 pub use clearing::{clear, finish_clearing, mark_for_clearing};

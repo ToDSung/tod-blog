@@ -55,7 +55,8 @@ export const createMenuStore = (client: StudioClient) => {
   const autosave = createAutosave<MenuEdits>(client, {
     storageKey: 'studio-menu-edits',
     isEdits: isMenuEdits,
-    acceptsEdits: (menuId, { menus }) => menus.some(({ id }) => id === menuId),
+    acceptsEdits: (menuId, _, { menus }) =>
+      menus.some(({ id }) => id === menuId),
     merge: (edits, changes) => ({ ...edits, ...changes }),
     onChange: refresh,
     save: async (menuId, edits) => {

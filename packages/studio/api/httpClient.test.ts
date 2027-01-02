@@ -191,8 +191,8 @@ describe('a write', () => {
     ],
     [
       'POST /batches/a%2Fb/submit',
-      c => c.submitBatch('a/b', 'images'),
-      { work: 'images' },
+      c => c.submitBatch('a/b', { work: 'images', promptIds: ['c'] }),
+      { work: 'images', promptIds: ['c'] },
     ],
     [
       'POST /batches/a%2Fb/prompts/c%3Fd/regenerate',

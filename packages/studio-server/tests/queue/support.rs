@@ -183,6 +183,7 @@ impl Studio {
         let prompts = prompts.iter().enumerate().map(|(index, text)| Prompt {
             id: format!("prompt-{index}"),
             text: text.to_string(),
+            settings: None,
         });
         let settings = self.batch(&id).settings;
         let content = BatchContent {
@@ -211,7 +212,7 @@ impl Studio {
     }
 
     pub fn submit_images(&self, id: &str) {
-        self.queue.submit_batch(id, Work::Images).unwrap();
+        self.queue.submit_batch(id, Work::Images, None).unwrap();
     }
 
     /// A menu with these enabled LoRAs.

@@ -25,14 +25,15 @@ import { usePendingOperation } from '@/state/usePendingOperation';
 import {
   batchHref,
   lorasHref,
-  useRequestedStage,
-  useRequestedStep,
+  useRequestedView,
 } from '@/state/useSelectedBatch';
 
 export interface LoraLibraryProps {
   /** Null when the batch does not accept changes. */
   appliedIds?: string[] | null;
   batch?: Batch;
+  /** The prompt that `appliedIds` belongs to. Without it, they are of the base. */
+  group?: { followsBase: boolean; place: number };
   /** The stage that `appliedIds` belongs to, when the batch has two. */
   stage?: Stage;
   onAppliedChange?: (menuIds: string[]) => void;
@@ -42,6 +43,7 @@ export interface LoraLibraryProps {
 const LoraLibrary = ({
   appliedIds = null,
   batch,
+  group,
   stage,
   onAppliedChange,
   onStageChange,
@@ -52,8 +54,7 @@ const LoraLibrary = ({
   const { pending: adding, run: runAdding } = usePendingOperation();
   const { pending: removing, run: runRemoving } = usePendingOperation();
   const rescan = useRescan();
-  const step = useRequestedStep(batch);
-  const requestedStage = useRequestedStage(batch);
+  const view = useRequestedView(batch);
   const menuId = useSearchParams().get('menu');
   // The first menu opens by default, and stays open when the order changes.
   const [defaultId] = useState(menus.at(0)?.id);
@@ -84,11 +85,7 @@ const LoraLibrary = ({
     // A late answer must not change the URL of the screen that the user went to.
     if (!mounted.current) return;
     setNamingId(null);
-    window.history.replaceState(
-      null,
-      '',
-      lorasHref(batch?.id, step, requestedStage, id)
-    );
+    window.history.replaceState(null, '', lorasHref(batch?.id, view, id));
   };
 
   const openNew = (id: string) => {
@@ -100,9 +97,13 @@ const LoraLibrary = ({
     // A batch that stored its menus keeps them, whatever happens to the library.
     const applying = batches.filter(other => {
       const { edits } = draftStore.getDraft(other.id);
-      const { settings } = applyEdits(other, edits);
-      const uses = (['first', 'second'] as const).some(name =>
-        stageSettings(settings, name).menuIds.includes(target.id)
+      const { prompts, settings } = applyEdits(other, edits);
+      const uses = [settings, ...prompts.map(prompt => prompt.settings)].some(
+        used =>
+          used &&
+          (['first', 'second'] as const).some(name =>
+            stageSettings(used, name).menuIds.includes(target.id)
+          )
       );
       return other.appliedMenus === null && uses;
     });
@@ -131,8 +132,17 @@ const LoraLibrary = ({
   };
 
   const description = () => {
+    const groupName = group ? `第 ${group.place} 組` : '';
+    const stageName = stage ? STAGE_LABEL[stage] : '';
     if (appliedIds) {
-      return `由上到下依序套用，開關決定${stage ? STAGE_LABEL[stage] : '批次'}是否套用。`;
+      const target =
+        groupName && stageName
+          ? `${groupName}的${stageName}`
+          : groupName || stageName || '批次';
+      return `由上到下依序套用，開關決定${target}是否套用。`;
+    }
+    if (group?.followsBase) {
+      return `由上到下依序套用。${groupName}跟隨基座，所以沒有開關。`;
     }
     return batch
       ? '由上到下依序套用。批次不能修改設定，所以沒有開關。'
@@ -144,7 +154,7 @@ const LoraLibrary = ({
       <div className='flex shrink-0 items-center justify-between gap-4 pt-1'>
         {batch ? (
           <Button asChild variant='outline'>
-            <Link href={batchHref(batch.id, step, requestedStage)}>
+            <Link href={batchHref(batch.id, view)}>
               <ArrowLeftIcon />
               回到「{batch.name}」
             </Link>
@@ -181,6 +191,7 @@ const LoraLibrary = ({
             appliedIds={appliedIds}
             batchName={batch?.name}
             deleting={removing}
+            group={group?.place}
             menu={menu}
             naming={menu.id === namingId}
             rescan={rescan}

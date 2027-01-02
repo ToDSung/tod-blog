@@ -29,11 +29,12 @@ import StatusBadge from '@/components/StatusBadge';
 import {
   canBeDeleted,
   completedImages,
+  completedInRound,
   formatTime,
   hasEnded,
-  plannedImages,
   progressPercent,
   promptProgress,
+  roundTotal,
 } from '@/lib/batch';
 import { reportDeletedMenus, reportFailure } from '@/lib/feedback';
 import { useSnapshot, useStudio } from '@/state/StudioProvider';
@@ -46,10 +47,9 @@ const progressText = (batch: Batch) => {
   if (status.kind === 'review') return `${prompts.length} 則提示詞`;
   const progress = promptProgress(batch);
   if (progress) return `${progress.done} / ${progress.total} 則`;
-  const completed = completedImages(batch);
   return hasEnded(status)
-    ? `${completed} 張`
-    : `${completed} / ${plannedImages(batch)} 張`;
+    ? `${completedImages(batch)} 張`
+    : `${completedInRound(batch)} / ${roundTotal(batch)} 張`;
 };
 
 const describeDeletion = (batch: Batch) => {
@@ -83,7 +83,11 @@ const BatchList = ({ selectedId }: BatchListProps) => {
     copy(async () => {
       const { batchId, deletedMenuNames } = await draftStore.duplicate(id);
       reportDeletedMenus(`「${name}」的複本`, deletedMenuNames);
-      window.history.pushState(null, '', batchHref(batchId, 'settings'));
+      window.history.pushState(
+        null,
+        '',
+        batchHref(batchId, { step: 'settings' })
+      );
     });
 
   const rename = (event: FormEvent<HTMLFormElement>) => {

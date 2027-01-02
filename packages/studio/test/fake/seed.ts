@@ -4,17 +4,21 @@ import type {
   BatchSettings,
   BatchStatus,
   ImageRecord,
+  ImageSettings,
   LoraMenu,
   LoraMenuItem,
   ModelSet,
+  Prompt,
   PromptTemplate,
+  Round,
   Seed,
   StageRecord,
   StageSettings,
 } from '@/api/types';
 
-import { statusWork } from '@/lib/batch';
+import { settingsOfPrompt, statusWork } from '@/lib/batch';
 import { otherFittingSet, stageDefaults } from '@/lib/modelSets';
+import { stageSettings, stagesInUse } from '@/lib/stages';
 import { landscapePrompt } from '@/test/fake/content';
 import { drawLoras } from '@/test/fake/drawLoras';
 import { parsePrompt } from '@/test/fake/dynamicPrompts';
@@ -196,6 +200,7 @@ export const defaultSettings = (modelSets = MODEL_SETS): BatchSettings => ({
     '山谷與湖泊的風景，每則用不同的時間與天氣，整體保持安靜、留白多的畫面。',
   reference: null,
   promptCount: 4,
+  drawAfterPrompts: false,
   dynamicPrompts: false,
   dynamicSeed: { mode: 'random' },
   menuIds: ['menu-base', 'menu-weather'],
@@ -228,38 +233,78 @@ const recordStage = (
   loras: drawLoras(menus, loraSeed),
 });
 
+export const startRound = (
+  batch: Pick<Batch, 'prompts' | 'round' | 'settings'>,
+  promptIds: string[] | null = null
+): Round => {
+  const { prompts, round, settings } = batch;
+  const drawn =
+    settings.promptMode === 'direct'
+      ? [null]
+      : prompts
+          .map(({ id }) => id)
+          .filter(id => promptIds === null || promptIds.includes(id));
+  return {
+    number: (round?.number ?? 0) + 1,
+    groups: drawn.map(promptId => ({
+      promptId,
+      imageCount: settingsOfPrompt(batch, promptId).imagesPerPrompt,
+    })),
+  };
+};
+
+/** The menus that any of the settings use, in the order of the library. */
+export const menusInUse = (menus: LoraMenu[], used: ImageSettings[]) => {
+  const ids = used.flatMap(settings =>
+    stagesInUse(settings).flatMap(
+      stage => stageSettings(settings, stage).menuIds
+    )
+  );
+  return menus.filter(({ id }) => ids.includes(id));
+};
+
+/** `index` counts the images of the current round. */
 export const fakeImage = (
-  {
-    appliedMenus,
-    id,
-    prompts,
-    settings,
-  }: Pick<Batch, 'appliedMenus' | 'id' | 'prompts' | 'settings'>,
+  batch: Omit<Batch, 'images'>,
   index: number,
   modelSets = MODEL_SETS
 ): BatchImage => {
-  const promptIndex = Math.floor(index / settings.imagesPerPrompt);
+  const { appliedMenus, id, prompts, round, settings: base } = batch;
+  const { groups, number } = round ?? startRound(batch);
+  const places = groups.flatMap(({ imageCount, promptId }) =>
+    Array.from({ length: imageCount }, (_, place) => ({ place, promptId }))
+  );
+  const { place, promptId } = places[index] ?? { place: 0, promptId: null };
+  const settings = settingsOfPrompt(batch, promptId);
   const { samplingSeed, secondStage } = settings;
-  const loraSeed = seedValue(settings.loraSeed, 77120 + index * 13);
-  const dynamicSeed = settings.dynamicPrompts
-    ? seedValue(settings.dynamicSeed, 5120 + index * 17)
+  const random = index + (number - 1) * 1000;
+  const loraSeed = seedValue(settings.loraSeed, 77120 + random * 13);
+  const dynamicSeed = base.dynamicPrompts
+    ? seedValue(base.dynamicSeed, 5120 + random * 17)
     : null;
-  const expandsHere = settings.promptMode === 'direct' && dynamicSeed !== null;
+  const expandsHere = base.promptMode === 'direct' && dynamicSeed !== null;
   const prompt = expandsHere
-    ? parsePrompt(settings.userPrompt)(seededRandom(dynamicSeed))
-    : (prompts[promptIndex]?.text ?? settings.userPrompt);
+    ? parsePrompt(base.userPrompt)(seededRandom(dynamicSeed))
+    : (prompts.find(other => other.id === promptId)?.text ?? base.userPrompt);
+  const menusOf = (stage: StageSettings) =>
+    (appliedMenus ?? []).filter(menu => stage.menuIds.includes(menu.id));
   return {
-    id: `${id}-image-${index + 1}`,
+    id:
+      number === 1
+        ? `${id}-image-${index + 1}`
+        : `${id}-round-${number}-image-${index + 1}`,
+    promptId,
+    round: number,
     state: 'complete',
     record: {
       prompt,
-      template: settings.userPrompt,
-      ...recordStage(settings, appliedMenus?.first ?? [], loraSeed, modelSets),
+      template: base.userPrompt,
+      ...recordStage(settings, menusOf(settings), loraSeed, modelSets),
       secondStage: secondStage.enabled
         ? {
             ...recordStage(
               secondStage,
-              appliedMenus?.second ?? [],
+              menusOf(secondStage),
               loraSeed,
               modelSets
             ),
@@ -274,8 +319,8 @@ export const fakeImage = (
       loraSeed,
       samplingSeed:
         samplingSeed.mode === 'fixed'
-          ? samplingSeed.value + (index % settings.imagesPerPrompt)
-          : 482913 + index * 7919,
+          ? samplingSeed.value + place
+          : 482913 + random * 7919,
     },
   };
 };
@@ -322,7 +367,8 @@ export const settingsOfRecord = (
 
 interface SeedOptions {
   images?: number;
-  prompts?: number;
+  /** How many, or the prompts themselves. */
+  prompts?: number | Prompt[];
   settings?: Partial<BatchSettings>;
 }
 
@@ -343,32 +389,29 @@ export const seedBatch = (
     ...withSecondStage({ enabled: false }),
     ...changes,
   };
-  const { menuIds, secondStage } = settings;
-  const secondMenuIds = secondStage.enabled ? secondStage.menuIds : [];
-  const promptList = Array.from({ length: prompts }, (_, index) =>
-    landscapePrompt(index)
-  );
+  const promptList =
+    typeof prompts === 'number'
+      ? Array.from({ length: prompts }, (_, index) => landscapePrompt(index))
+      : prompts;
   const drawsImages =
     statusWork(status) === 'images' ||
     status.kind === 'done' ||
     status.kind === 'cancelled';
+  const round = drawsImages
+    ? startRound({ prompts: promptList, round: null, settings })
+    : null;
+  const drawn = (round?.groups ?? []).map(({ promptId }) =>
+    settingsOfPrompt({ prompts: promptList, settings }, promptId)
+  );
   const batch: Batch = {
     id,
     name,
     createdAt,
     status,
     settings,
-    appliedMenus: drawsImages
-      ? {
-          first: seedMenus().filter(({ id: menuId }) =>
-            menuIds.includes(menuId)
-          ),
-          second: seedMenus().filter(({ id: menuId }) =>
-            secondMenuIds.includes(menuId)
-          ),
-        }
-      : null,
+    appliedMenus: round && menusInUse(seedMenus(), drawn),
     prompts: promptList,
+    round,
     images: [],
   };
   return {

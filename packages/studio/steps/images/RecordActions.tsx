@@ -100,7 +100,11 @@ const RecordActions = ({
         return restored.batchId;
       },
       batchId =>
-        window.history.pushState(null, '', batchHref(batchId, 'settings'))
+        window.history.pushState(
+          null,
+          '',
+          batchHref(batchId, { step: 'settings' })
+        )
     );
 
   return (

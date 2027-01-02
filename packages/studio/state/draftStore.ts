@@ -1,8 +1,14 @@
 import type { StudioClient } from '@/api/client';
-import type { Batch, BatchContent, BatchSettings, Work } from '@/api/types';
+import type {
+  Batch,
+  BatchContent,
+  BatchSettings,
+  ImageSettings,
+  Submission,
+} from '@/api/types';
 import type { MenuStore } from '@/state/menuStore';
 
-import { acceptsEdits } from '@/lib/batch';
+import { editScope } from '@/lib/batch';
 import { reportDroppedEdits } from '@/lib/feedback';
 import { describeOversize, stageSettings, stagesInUse } from '@/lib/stages';
 import { createAutosave } from '@/state/autosave';
@@ -34,6 +40,25 @@ export const applyEdits = (
   settings: { ...settings, ...edits?.settings },
 });
 
+/** What a submission draws, one entry for each settings. Empty without drawing. */
+const drawnSettings = (
+  { prompts, settings }: BatchContent,
+  submission: Submission
+): { prefix: string; settings: ImageSettings }[] => {
+  const base = { prefix: '', settings };
+  if (settings.promptMode === 'direct') return [base];
+  if (submission.work === 'prompts') {
+    return settings.drawAfterPrompts ? [base] : [];
+  }
+  const { promptIds } = submission;
+  const drawn = prompts.flatMap(({ id, settings: own }, index) =>
+    promptIds === null || promptIds.includes(id)
+      ? [own ? { prefix: `第 ${index + 1} 則：`, settings: own } : base]
+      : []
+  );
+  return [...new Set(drawn)];
+};
+
 export const createDraftStore = (
   client: StudioClient,
   menuStore: MenuStore
@@ -55,8 +80,12 @@ export const createDraftStore = (
   const autosave = createAutosave<BatchEdits>(client, {
     storageKey: 'studio-batch-edits',
     isEdits: isBatchEdits,
-    acceptsEdits: (batchId, { batches }) =>
-      batches.some(({ id, status }) => id === batchId && acceptsEdits(status)),
+    acceptsEdits: (batchId, edits, { batches }) => {
+      const batch = batches.find(({ id }) => id === batchId);
+      const scope = batch && editScope(batch.status, batch.settings);
+      const changesBase = Object.keys(edits.settings ?? {}).length > 0;
+      return scope === 'everything' || (scope === 'prompts' && !changesBase);
+    },
     merge: (edits, { prompts, settings }) => ({
       prompts: prompts ?? edits?.prompts,
       settings: { ...edits?.settings, ...settings },
@@ -72,6 +101,12 @@ export const createDraftStore = (
       if (batch) await client.saveBatch(batchId, applyEdits(batch, edits));
     },
   });
+
+  /** The newest content, also before the next render. */
+  const getContent = (batchId: string) => {
+    const batch = findBatch(batchId);
+    return batch && applyEdits(batch, autosave.getDraft(batchId).edits);
+  };
 
   const setSubmission = (batchId: string, submission: Request) => {
     submissions.set(batchId, submission);
@@ -114,22 +149,30 @@ export const createDraftStore = (
     return true;
   };
 
-  const refuseInvalid = (batchId: string) => {
+  const refuseInvalid = (batchId: string, submission: Submission) => {
     if (refuseInvalidText(batchId)) return true;
-    const batch = findBatch(batchId);
-    if (!batch) return false;
-    const { settings } = applyEdits(batch, autosave.getDraft(batchId).edits);
-    const error = describeOversize(settings);
-    if (error) setSubmission(batchId, { error, running: false });
-    return error !== null;
+    const content = getContent(batchId);
+    if (!content) return false;
+    const checked =
+      submission.work === 'prompts'
+        ? [{ prefix: '', settings: content.settings }]
+        : drawnSettings(content, submission);
+    for (const { prefix, settings } of checked) {
+      const problem = describeOversize(settings);
+      if (!problem) continue;
+      setSubmission(batchId, { error: `${prefix}${problem}`, running: false });
+      return true;
+    }
+    return false;
   };
 
-  const saveMenus = async (batchId: string) => {
-    const batch = findBatch(batchId);
-    if (!batch) return;
-    const { settings } = applyEdits(batch, autosave.getDraft(batchId).edits);
-    const menuIds = stagesInUse(settings).flatMap(
-      stage => stageSettings(settings, stage).menuIds
+  const saveMenus = async (batchId: string, submission: Submission) => {
+    const content = getContent(batchId);
+    if (!content) return;
+    const menuIds = drawnSettings(content, submission).flatMap(({ settings }) =>
+      stagesInUse(settings).flatMap(
+        stage => stageSettings(settings, stage).menuIds
+      )
     );
     await menuStore.saveBeforeSubmit([...new Set(menuIds)]);
   };
@@ -137,17 +180,14 @@ export const createDraftStore = (
   /** Resolves to whether the server accepted the batch. */
   const saveThenSend = async (
     batchId: string,
-    work: Work,
-    refuse: (batchId: string) => boolean,
+    prepare: () => Promise<void>,
     send: () => Promise<void>
   ) => {
-    if (getSubmission(batchId).running) return false;
-    if (refuse(batchId)) return false;
     setSubmission(batchId, { error: null, running: true });
     let error: string | null = null;
     let sent = false;
     try {
-      if (work === 'images') await saveMenus(batchId);
+      await prepare();
       const saved = await autosave.flush(batchId).then(
         () => true,
         // The failure is already in the draft.
@@ -165,6 +205,7 @@ export const createDraftStore = (
   };
 
   return {
+    getContent,
     getDraft: autosave.getDraft,
     getDefaultsRequest,
     getSubmission,
@@ -192,10 +233,16 @@ export const createDraftStore = (
       await autosave.flush(batchId);
       return client.duplicateBatch(batchId);
     },
-    regenerate: (batchId: string, promptId: string) =>
-      saveThenSend(batchId, 'prompts', refuseInvalidText, () =>
-        client.regeneratePrompt(batchId, promptId)
-      ),
+    regenerate: async (batchId: string, promptId: string) => {
+      if (getSubmission(batchId).running || refuseInvalidText(batchId)) {
+        return false;
+      }
+      return saveThenSend(
+        batchId,
+        async () => {},
+        () => client.regeneratePrompt(batchId, promptId)
+      );
+    },
     retrySave: (batchId: string) => {
       clearErrors(batchId);
       autosave.flushInBackground(batchId);
@@ -217,10 +264,19 @@ export const createDraftStore = (
       setDefaultsRequest(batchId, { error, running: false });
       return error === null;
     },
-    submit: (batchId: string, work: Work) =>
-      saveThenSend(batchId, work, refuseInvalid, () =>
-        client.submitBatch(batchId, work)
-      ),
+    submit: async (batchId: string, submission: Submission) => {
+      if (
+        getSubmission(batchId).running ||
+        refuseInvalid(batchId, submission)
+      ) {
+        return false;
+      }
+      return saveThenSend(
+        batchId,
+        () => saveMenus(batchId, submission),
+        () => client.submitBatch(batchId, submission)
+      );
+    },
     subscribe: (listener: () => void) => {
       listeners.add(listener);
       return () => listeners.delete(listener);

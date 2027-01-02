@@ -130,11 +130,11 @@ describe('an invalid number', () => {
     await setNumber(user, '寬', '300');
     await user.click(button('重新產生整批'));
 
-    await user.click(button('確認提示詞'));
+    await user.click(button('提示詞與設定'));
     expect(screen.queryByText(/沒有送出/)).toBeNull();
-    await user.click(button('設定'));
+    await user.click(button('基座'));
     expect(number('寬')).toHaveValue(768);
-    await user.click(button('確認提示詞'));
+    await user.click(button('提示詞與設定'));
     await user.click(button('確認並開始生圖'));
     await elapse(0);
 
@@ -153,10 +153,10 @@ describe('an invalid number', () => {
       await setNumber(user, name, text);
       expect(number(name)).toHaveValue(Number(text));
 
-      await user.click(button('確認提示詞'));
-      await user.click(button('設定'));
+      await user.click(button('提示詞與設定'));
+      await user.click(button('基座'));
       expect(number(name)).toHaveValue(before);
-      await user.click(button('確認提示詞'));
+      await user.click(button('提示詞與設定'));
       await user.click(button('確認並開始生圖'));
       await elapse(0);
 

@@ -1,13 +1,15 @@
 'use client';
 
+import Button from '@tod-workspace/ui/components/Button';
 import IconButton from '@tod-workspace/ui/components/IconButton';
 import Progress from '@tod-workspace/ui/components/Progress';
 import { cn } from 'cn';
 import { XIcon } from 'lucide-react';
+import Link from 'next/link';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
-import type { Batch, BatchImage } from '@/api/types';
+import type { Batch, BatchImage, ImageSettings } from '@/api/types';
 import type { Thumbnail } from '@/components/ThumbnailGrid';
 
 import Pane from '@/components/Pane';
@@ -17,13 +19,19 @@ import StatusBadge from '@/components/StatusBadge';
 import ThumbnailGrid from '@/components/ThumbnailGrid';
 import {
   completedImages,
+  completedInRound,
+  currentSettings,
   hasEnded,
-  plannedImages,
+  placeOfPrompt,
   progressPercent,
+  roundImages,
+  roundTotal,
+  settingsOfPrompt,
 } from '@/lib/batch';
 import { STAGE_LABEL, STATUS_LABEL } from '@/lib/labels';
 import { stageSettings } from '@/lib/stages';
 import { useSnapshot, useStudio } from '@/state/StudioProvider';
+import { batchHref } from '@/state/useSelectedBatch';
 import { describeCancel } from '@/steps/images/describeCancel';
 import { describeRun } from '@/steps/images/describeRun';
 import LargeView from '@/steps/images/LargeView';
@@ -35,6 +43,9 @@ interface Selection {
   /** Finds the neighbour once the picture is deleted. */
   index: number;
 }
+
+const ratioOf = ({ height, width }: Pick<ImageSettings, 'height' | 'width'>) =>
+  width / height;
 
 const isComplete = ({ state }: BatchImage) => state === 'complete';
 
@@ -65,12 +76,13 @@ export interface ImagesStepProps {
 const ImagesStep = ({ batch }: ImagesStepProps) => {
   const { client } = useStudio();
   const snapshot = useSnapshot();
-  const { images, name, settings, status } = batch;
-  const { reference } = settings;
+  const { images, name, prompts, round, status } = batch;
+  const { reference } = batch.settings;
   const ended = hasEnded(status);
-  const total = plannedImages(batch);
-  const completed = completedImages(batch);
-  const incomplete = images.length - completed;
+  const total = roundTotal(batch);
+  const counted = ended ? images : roundImages(batch);
+  const completed = ended ? completedImages(batch) : completedInRound(batch);
+  const incomplete = counted.length - completed;
   const headingRef = useRef<HTMLHeadingElement>(null);
   const gridRef = useRef<HTMLUListElement>(null);
   const largeViewOpenerRef = useRef<HTMLElement>(null);
@@ -178,6 +190,7 @@ const ImagesStep = ({ batch }: ImagesStepProps) => {
   }, [isEmpty, status.kind]);
 
   const detail = describeRun(batch, snapshot);
+  const settings = currentSettings(batch);
   const sampling = status.kind === 'generating' && {
     stage: settings.secondStage.enabled ? STAGE_LABEL[status.stage] : '',
     step: status.samplingStep,
@@ -185,40 +198,52 @@ const ImagesStep = ({ batch }: ImagesStepProps) => {
   };
 
   // The planned total would count deleted pictures as missing.
+  const roundName = round && round.number > 1 ? `第 ${round.number} 輪` : '';
   const count = !ended
-    ? `已完成 ${completed} 張，共 ${total} 張。`
+    ? `${roundName}已完成 ${completed} 張，共 ${total} 張。`
     : completed > 0
       ? `共 ${completed} 張圖片。`
       : '沒有圖片。';
 
-  const placeCount = ended ? images.length : total;
-  const thumbnails = Array.from(
-    { length: placeCount },
-    (_, index): Thumbnail => {
-      const image = images.at(index);
+  const upcoming = ended
+    ? []
+    : (round?.groups ?? []).flatMap(({ imageCount, promptId }) => {
+        const drawn = counted.filter(image => image.promptId === promptId);
+        const aspectRatio = ratioOf(settingsOfPrompt(batch, promptId));
+        return Array.from(
+          { length: Math.max(0, imageCount - drawn.length) },
+          () => aspectRatio
+        );
+      });
+  const placeCount = images.length + upcoming.length;
+  const thumbnails = [
+    ...images.map(({ id, record, state }, index): Thumbnail => {
       const label = `第 ${index + 1} 張`;
-      if (image?.state === 'complete') {
-        const { id } = image;
-        return { kind: 'image', id, label, src: client.imageUrl(id) };
+      const aspectRatio = ratioOf(record);
+      return state === 'complete'
+        ? { kind: 'image', aspectRatio, id, label, src: client.imageUrl(id) }
+        : { kind: 'incomplete', aspectRatio, id, label: `${label}，未完成` };
+    }),
+    ...upcoming.map((aspectRatio, index): Thumbnail => {
+      const place = images.length + index;
+      const id = `pending-${place}`;
+      if (index === 0 && status.kind === 'generating') {
+        return { kind: 'current', aspectRatio, id, label: '生圖中' };
       }
-      if (image) {
-        return { kind: 'incomplete', id: image.id, label: `${label}，未完成` };
+      if (index === 0 && status.kind === 'paused') {
+        return { kind: 'current', aspectRatio, id, label: '暫停' };
       }
-      const placeholder = `pending-${index}`;
-      if (index === images.length && status.kind === 'generating') {
-        return { kind: 'current', id: placeholder, label: '生圖中' };
-      }
-      if (index === images.length && status.kind === 'paused') {
-        return { kind: 'current', id: placeholder, label: '暫停' };
-      }
-      return { kind: 'pending', id: placeholder, label: String(index + 1) };
-    }
-  );
-
-  const aspectRatio = settings.width / settings.height;
+      return { kind: 'pending', aspectRatio, id, label: String(place + 1) };
+    }),
+  ];
 
   const src =
     selected?.state === 'complete' ? client.imageUrl(selected.id) : undefined;
+  const aspectRatio = selected && ratioOf(selected.record);
+  const promptPlace = selected ? placeOfPrompt(prompts, selected.promptId) : 0;
+
+  // Otherwise the view would open by itself when the next picture arrives.
+  if (enlarged && !src) setEnlarged(false);
 
   return (
     <div
@@ -297,7 +322,6 @@ const ImagesStep = ({ batch }: ImagesStepProps) => {
         {placeCount > 0 && (
           <ThumbnailGrid
             ref={gridRef}
-            aspectRatio={aspectRatio}
             label='批次的圖片'
             selectedId={selected?.id}
             thumbnails={thumbnails}
@@ -356,7 +380,26 @@ const ImagesStep = ({ batch }: ImagesStepProps) => {
             </p>
           )}
           {selected ? (
-            <RecordDetails record={selected.record} />
+            <>
+              {selected.promptId && promptPlace > 0 && (
+                <Button
+                  asChild
+                  className='h-auto self-start px-0 underline'
+                  size='sm'
+                  variant='link'
+                >
+                  <Link
+                    href={batchHref(batch.id, {
+                      promptId: selected.promptId,
+                      step: 'confirm',
+                    })}
+                  >
+                    第 {promptPlace} 則提示詞
+                  </Link>
+                </Button>
+              )}
+              <RecordDetails record={selected.record} />
+            </>
           ) : (
             <p className='text-sm leading-relaxed text-pretty text-muted-foreground'>
               {ended ? '這個批次沒有圖片。' : '圖片完成後會顯示在這裡。'}

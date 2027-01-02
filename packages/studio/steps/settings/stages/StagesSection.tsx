@@ -3,35 +3,34 @@
 import Switch from '@tod-workspace/ui/components/Switch';
 import { useId } from 'react';
 
-import type { Batch, Stage } from '@/api/types';
+import type { Stage } from '@/api/types';
+import type { ImageSettingsSource } from '@/state/useImageSettings';
 
 import StageToggle from '@/components/StageToggle';
-import { acceptsEdits } from '@/lib/batch';
 import {
   fittingSets,
   otherFittingSet,
   turnOnSecondStage,
 } from '@/lib/modelSets';
 import { useSnapshot } from '@/state/StudioProvider';
-import { useBatchDraft } from '@/state/useBatchDraft';
 
 export interface StagesSectionProps {
-  batch: Batch;
   note: string;
+  source: ImageSettingsSource;
   stage: Stage;
   onNoteChange: (note: string) => void;
   onStageChange: (stage: Stage) => void;
 }
 
 const StagesSection = ({
-  batch,
   note,
+  source,
   stage,
   onNoteChange,
   onStageChange,
 }: StagesSectionProps) => {
   const { modelSets } = useSnapshot();
-  const { change, editable, settings } = useBatchDraft(batch);
+  const { change, editable, locked, settings } = source;
   const switchId = useId();
   const helpId = `${switchId}-help`;
   const { modelSetId, secondStage } = settings;
@@ -51,7 +50,7 @@ const StagesSection = ({
     if (enabled) {
       return `第一段畫出構圖，${secondStage.upscale === 1 ? '' : '放大後'}由第二段重繪，只保存第二段的圖片。`;
     }
-    if (!acceptsEdits(batch.status)) return null;
+    if (locked) return null;
     if (!canTurnOn) {
       return '設定檔已經沒有第一段的模型組合，換成其他組合後才能開啟。';
     }

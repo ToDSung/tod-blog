@@ -65,19 +65,54 @@ impl BatchQueue {
     pub fn save_batch(&self, batch_id: &str, content: BatchContent) -> Result<(), QueueError> {
         self.change(|data| {
             let mut batch = data.batches.get(batch_id)?.clone();
-            require_editable(&batch, "修改設定")?;
-            checks::check_numbers(&content.settings).map_err(QueueError::invalid)?;
-            batch.set_content(content);
-            data.remove_deleted_menus(&mut batch.settings.image);
+            match edit_scope(&batch) {
+                EditScope::Everything => {
+                    checks::check_numbers(&content.settings).map_err(QueueError::invalid)?;
+                    checks::check_prompt_numbers(&content.prompts)?;
+                    batch.set_content(content);
+                    data.remove_deleted_menus(&mut batch.settings.image);
+                }
+                EditScope::Prompts => {
+                    if content.settings != batch.settings {
+                        return Err(wrong_status(&batch, "修改基座"));
+                    }
+                    checks::check_prompt_numbers(&content.prompts)?;
+                    batch.prompts = content.prompts;
+                }
+                EditScope::Nothing => return Err(wrong_status(&batch, "修改設定")),
+            }
+            for prompt in &mut batch.prompts {
+                if let Some(settings) = &mut prompt.settings {
+                    data.remove_deleted_menus(settings);
+                }
+            }
             Ok(data.batches.save(batch)?)
         })
     }
 }
 
-pub fn require_editable(batch: &Batch, action: &str) -> Result<(), QueueError> {
-    match batch.status {
-        BatchStatus::Draft | BatchStatus::Review => Ok(()),
-        _ => Err(wrong_status(batch, action)),
+/// What the user can change in a batch (FR-9.3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EditScope {
+    Everything,
+    /// The prompts and their own settings, to draw another round.
+    Prompts,
+    Nothing,
+}
+
+pub fn edit_scope(batch: &Batch) -> EditScope {
+    match (&batch.status, batch.settings.prompt_mode) {
+        (BatchStatus::Draft | BatchStatus::Review, _) => EditScope::Everything,
+        (BatchStatus::Done | BatchStatus::Cancelled, PromptMode::Generate) => EditScope::Prompts,
+        (BatchStatus::Done | BatchStatus::Cancelled, PromptMode::Direct)
+        | (
+            BatchStatus::Prompting { .. }
+            | BatchStatus::Queued { .. }
+            | BatchStatus::Generating { .. }
+            | BatchStatus::Paused { .. }
+            | BatchStatus::Interrupted { .. },
+            _,
+        ) => EditScope::Nothing,
     }
 }
 
@@ -102,6 +137,7 @@ fn default_settings(config: &Config) -> Option<BatchSettings> {
         prompt_count: 4,
         dynamic_prompts: false,
         dynamic_seed: Seed::Random,
+        draw_after_prompts: false,
         image: ImageSettings {
             first_stage: default_stage(first),
             second_stage: SecondStageSettings {

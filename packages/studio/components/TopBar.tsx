@@ -13,26 +13,24 @@ import { useSnapshot } from '@/state/StudioProvider';
 import {
   batchHref,
   lorasHref,
-  useRequestedStage,
-  useRequestedStep,
+  useRequestedView,
   useSelectedBatch,
 } from '@/state/useSelectedBatch';
 
 const TopBar = () => {
   const { connection, resources } = useSnapshot();
   const batch = useSelectedBatch();
-  const step = useRequestedStep(batch);
-  const stage = useRequestedStage(batch);
+  const view = useRequestedView(batch);
   const onLoras = usePathname().startsWith('/loras');
   const screens = [
     {
       label: '批次',
-      href: batchHref(batch?.id, step, stage),
+      href: batchHref(batch?.id, view),
       current: !onLoras,
     },
     {
       label: 'LoRA 選單庫',
-      href: lorasHref(batch?.id, step, stage),
+      href: lorasHref(batch?.id, view),
       current: onLoras,
     },
   ];

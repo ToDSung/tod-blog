@@ -42,7 +42,10 @@ async fn ac_43_batch_in_the_queue_cannot_be_edited_or_deleted() {
         assert!(error.message.contains(label), "{error}");
         let error = studio.queue.delete_batch(id).unwrap_err();
         assert_eq!(error.kind, ErrorKind::Conflict);
-        let error = studio.queue.submit_batch(id, Work::Images).unwrap_err();
+        let error = studio
+            .queue
+            .submit_batch(id, Work::Images, None)
+            .unwrap_err();
         assert_eq!(error.kind, ErrorKind::Conflict);
         assert_eq!(studio.batch(id), before);
     }
@@ -78,7 +81,7 @@ async fn deleted_menu_stays_in_a_batch_that_has_a_copy() {
 
     let batch = studio.batch(&id);
     assert_eq!(batch.settings.image.first_stage.menu_ids, [menu]);
-    assert_eq!(batch.applied_menus.unwrap().first[0].items.len(), 1);
+    assert_eq!(batch.applied_menus.unwrap()[0].items.len(), 1);
 }
 
 #[tokio::test(start_paused = true)]
@@ -155,7 +158,10 @@ async fn unreadable_menu_is_kept_and_stops_the_submission() {
         studio.batch(&id).settings.image.first_stage.menu_ids,
         [menu]
     );
-    let error = studio.queue.submit_batch(&id, Work::Images).unwrap_err();
+    let error = studio
+        .queue
+        .submit_batch(&id, Work::Images, None)
+        .unwrap_err();
     assert_eq!(error.kind, ErrorKind::Conflict);
     assert!(error.message.contains("lora-menus/"), "{error}");
     assert_eq!(studio.status(&id), BatchStatus::Draft);

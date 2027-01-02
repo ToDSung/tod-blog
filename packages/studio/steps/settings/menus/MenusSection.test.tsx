@@ -57,7 +57,7 @@ describe('menu cards', () => {
     const steps = within(
       screen.getByRole('navigation', { name: '批次的步驟' })
     );
-    await user.click(steps.getByRole('button', { name: /設定/ }));
+    await user.click(steps.getByRole('button', { name: '基座' }));
 
     expect(button('soft-light 0.5')).toHaveAttribute('aria-pressed', 'true');
     expect(button('film-grain 0.35')).toHaveAttribute('aria-pressed', 'true');
@@ -155,7 +155,7 @@ describe('menu cards', () => {
     const user = renderStudio(DRAFT, client);
 
     await user.click(button('新增選單'));
-    await act(() => fake.submitBatch('lake-valley', 'prompts'));
+    await act(() => fake.submitBatch('lake-valley', { work: 'prompts' }));
     await release();
     await elapse(1000);
 

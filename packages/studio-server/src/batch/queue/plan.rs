@@ -4,9 +4,10 @@ use std::collections::{BTreeSet, HashSet};
 
 use super::QueueError;
 use super::checks::{self, find_model_set};
+use super::groups::{StageMenus, uses_menu};
 use crate::batch::{
-    Batch, BatchSettings, ImageRecord, PendingWork, PromptMode, SecondStageRecord, Seed, SeedValue,
-    StageRecord, StageSettings,
+    Batch, BatchSettings, ImagePosition, ImageRecord, ImageSettings, PendingWork, Prompt, Round,
+    SecondStageRecord, Seed, SeedValue, StageRecord, StageSettings,
 };
 use crate::clients::{ImageJob, SecondStageJob, StageJob};
 use crate::config::Config;
@@ -23,14 +24,8 @@ pub enum NextWork {
     Nothing,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct ImagePosition {
-    pub prompt_index: u32,
-    pub image_index: u32,
-}
-
-/// `complete` has the positions of the finished images, as (prompt, image).
-pub fn next_work(batch: &Batch, complete: &HashSet<(u32, u32)>) -> NextWork {
+/// `complete` has the finished images of the current round.
+pub fn next_work(batch: &Batch, complete: &HashSet<ImagePosition>) -> NextWork {
     match batch.status.pending_work() {
         None => NextWork::Nothing,
         Some(PendingWork::Prompts { regenerating_id }) => {
@@ -43,29 +38,50 @@ pub fn next_work(batch: &Batch, complete: &HashSet<(u32, u32)>) -> NextWork {
             }
         }
         Some(PendingWork::Images) => {
-            let prompt_count = match batch.settings.prompt_mode {
-                PromptMode::Direct => 1,
-                PromptMode::Generate => batch.prompts.len() as u32,
-            };
-            (0..prompt_count)
-                .flat_map(|prompt| {
-                    (0..batch.settings.image.images_per_prompt).map(move |image| (prompt, image))
-                })
-                .find(|position| !complete.contains(position))
-                .map_or(NextWork::Nothing, |(prompt_index, image_index)| {
-                    NextWork::Image(ImagePosition {
-                        prompt_index,
-                        image_index,
-                    })
-                })
+            let mut planned = batch.round.iter().flat_map(Round::positions);
+            let missing = planned.find(|position| !complete.contains(position));
+            missing.map_or(NextWork::Nothing, NextWork::Image)
         }
+    }
+}
+
+/// One image of the current round, before anything random is decided.
+pub struct PlannedImage<'a> {
+    pub round: u32,
+    pub position: ImagePosition,
+    /// `None` in the direct mode.
+    pub prompt: Option<&'a Prompt>,
+    pub settings: &'a ImageSettings,
+    /// Those that `settings` uses.
+    pub applied_menus: Vec<LoraMenu>,
+}
+
+impl<'a> PlannedImage<'a> {
+    /// `None` when the round has no such image, or its prompt is gone.
+    pub fn new(batch: &'a Batch, position: ImagePosition) -> Option<Self> {
+        let round = batch.round.as_ref()?;
+        let group = round.groups.get(position.group_index as usize)?;
+        let prompt = match &group.prompt_id {
+            Some(id) => Some(batch.prompt(id)?),
+            None => None,
+        };
+        let settings = batch.image_settings(prompt);
+        let menus = batch.applied_menus.iter().flatten();
+        let menus = menus.filter(|menu| uses_menu(settings, &menu.id));
+        Some(Self {
+            round: round.number,
+            position,
+            prompt,
+            settings,
+            applied_menus: menus.cloned().collect(),
+        })
     }
 }
 
 /// Decides everything that is random in an image. `existing_loras` are the files to draw from.
 pub fn plan_image(
     batch: &Batch,
-    position: ImagePosition,
+    image: &PlannedImage<'_>,
     existing_loras: &BTreeSet<String>,
     config: &Config,
     wildcards: &dyn WildcardSource,
@@ -73,53 +89,46 @@ pub fn plan_image(
     if let Some(record) = &batch.redrawn_record {
         return Ok(record.clone());
     }
-    let settings = &batch.settings;
-    let prompt = batch.prompts.get(position.prompt_index as usize);
-    let (text, template, dynamic_seed) = match (settings.prompt_mode, prompt) {
-        (PromptMode::Generate, Some(prompt)) => {
+    let (text, template, dynamic_seed) = match image.prompt {
+        Some(prompt) => {
             let origin = batch.origin_of(prompt);
             (prompt.text.clone(), origin.template, origin.dynamic_seed)
         }
-        (PromptMode::Generate, None) => {
-            return Err(QueueError::not_found("找不到這張圖的提示詞。"));
-        }
-        (PromptMode::Direct, _) => {
-            let (text, dynamic_seed) = expand_prompt(settings, wildcards)?;
-            (text, settings.user_prompt.clone(), dynamic_seed)
+        None => {
+            let (text, dynamic_seed) = expand_prompt(&batch.settings, wildcards)?;
+            (text, batch.settings.user_prompt.clone(), dynamic_seed)
         }
     };
 
-    let lora_seed = settings.image.lora_seed.value();
+    let settings = image.settings;
+    let lora_seed = settings.lora_seed.value();
     let record_stage = |stage: &StageSettings, menus: &[LoraMenu]| {
         let loras = apply_menus(menus, lora_seed.get(), existing_loras)
             .map_err(|missing| QueueError::invalid(missing.to_string()))?;
         stage_record(stage, loras, config)
     };
-    let menus = batch.applied_menus.as_ref();
-    let second = &settings.image.second_stage;
+    let menus = StageMenus::of(settings, &image.applied_menus);
+    let second = &settings.second_stage;
     Ok(ImageRecord {
         prompt: text,
         template,
-        negative_prompt: settings.image.negative_prompt.clone(),
-        first_stage: record_stage(
-            &settings.image.first_stage,
-            menus.map_or(&[], |menus| &menus.first),
-        )?,
+        negative_prompt: settings.negative_prompt.clone(),
+        first_stage: record_stage(&settings.first_stage, &menus.first)?,
         second_stage: if second.enabled {
             Some(SecondStageRecord {
-                stage: record_stage(&second.stage, menus.map_or(&[], |menus| &menus.second))?,
+                stage: record_stage(&second.stage, &menus.second)?,
                 upscale: second.upscale,
                 denoise: second.denoise,
             })
         } else {
             None
         },
-        width: settings.image.width,
-        height: settings.image.height,
+        width: settings.width,
+        height: settings.height,
         dynamic_seed,
         lora_seed,
-        sampling_seed: match settings.image.sampling_seed {
-            Seed::Fixed { value } => value.for_image(position.image_index),
+        sampling_seed: match settings.sampling_seed {
+            Seed::Fixed { value } => value.for_image(image.position.image_index),
             Seed::Random => SeedValue::random(),
         },
     })

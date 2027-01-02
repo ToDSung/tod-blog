@@ -100,7 +100,7 @@ async fn submitted_batch_is_either_complete_or_untouched_by_an_edit_or_a_deletio
     for _ in 0..20 {
         let id = studio.direct_draft(|settings| settings.image.width = 512);
         let (submitted, edited, deleted) = thread::scope(|scope| {
-            let submit = scope.spawn(|| studio.queue.submit_batch(&id, Work::Images));
+            let submit = scope.spawn(|| studio.queue.submit_batch(&id, Work::Images, None));
             let edit = scope.spawn(|| {
                 let batch = studio.queue.snapshot().batches;
                 let mut batch = batch.into_iter().find(|batch| batch.id == id)?;
@@ -141,7 +141,10 @@ async fn failed_write_changes_nothing() {
     let before = studio.queue.snapshot();
 
     let errors = [
-        studio.queue.submit_batch(&id, Work::Images).unwrap_err(),
+        studio
+            .queue
+            .submit_batch(&id, Work::Images, None)
+            .unwrap_err(),
         studio.queue.rename_batch(&id, "lakes").unwrap_err(),
         studio
             .edit(&id, |settings| settings.image.width = 512)

@@ -30,7 +30,7 @@ import { itemLabels } from '@/steps/settings/menus/itemLabels';
 
 export interface MenuEditorProps extends Pick<
   DrawContext,
-  'appliedIds' | 'batchName' | 'stage'
+  'appliedIds' | 'batchName' | 'group' | 'stage'
 > {
   /** Whether a new menu or a copy is being made. */
   adding: boolean;
@@ -47,6 +47,7 @@ const MenuEditor = ({
   appliedIds,
   batchName,
   deleting,
+  group,
   menu,
   naming,
   rescan,
@@ -65,6 +66,7 @@ const MenuEditor = ({
   const { text, warning } = describeDraw({
     appliedIds,
     batchName,
+    group,
     menuId,
     menus,
     stage,

@@ -230,3 +230,40 @@ async fn ac_67_sets_that_cannot_be_combined_do_not_become_the_defaults() {
         assert_eq!(settings.image, studio.batch(&good).settings.image);
     }
 }
+
+#[tokio::test]
+async fn submission_draws_only_the_named_prompts() {
+    let studio = Studio::new();
+    let api = Api::serve(&studio).await;
+    let direct = studio.direct_draft(|_| {});
+    let id = studio.review_batch(&["a lake", "a valley"]);
+    let submit = async |id: &str, body: Value| {
+        let path = format!("/batches/{id}/submit");
+        api.post_json(&path, body).await.0
+    };
+
+    for (id, body) in [
+        (&id, json!({ "work": "images", "promptIds": [] })),
+        (
+            &id,
+            json!({ "work": "images", "promptIds": ["prompt-0", "missing"] }),
+        ),
+        (&id, json!({ "work": "prompts", "promptIds": ["prompt-0"] })),
+        (
+            &direct,
+            json!({ "work": "images", "promptIds": ["prompt-0"] }),
+        ),
+    ] {
+        assert_eq!(submit(id, body.clone()).await, 400, "{body}");
+    }
+    assert_eq!(studio.status(&id), BatchStatus::Review);
+
+    let one = json!({ "work": "images", "promptIds": ["prompt-1"] });
+    assert_eq!(submit(&id, one).await, 204);
+    studio.wait_until_done(&id).await;
+    assert_eq!(studio.batch(&id).images.len(), 1);
+    let all = json!({ "work": "images", "promptIds": null });
+    assert_eq!(submit(&id, all).await, 204);
+    studio.wait_until_done(&id).await;
+    assert_eq!(studio.batch(&id).images.len(), 3);
+}

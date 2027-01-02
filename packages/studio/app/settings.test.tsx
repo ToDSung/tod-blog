@@ -24,9 +24,9 @@ const createSlowClient = () => {
       await client.saveBatch(batchId, content);
       calls.push(`saved ${savedWidth}`);
     },
-    submitBatch: (batchId, work) => {
-      calls.push(`submit ${work}`);
-      return client.submitBatch(batchId, work);
+    submitBatch: (batchId, submission) => {
+      calls.push(`submit ${submission.work}`);
+      return client.submitBatch(batchId, submission);
     },
   };
   const settle = (error?: Error) =>
@@ -162,17 +162,19 @@ describe('batch settings', () => {
 
     await user.click(button('重新產生整批'));
     await user.click(button('返回'));
-    await user.click(button('確認提示詞'));
-    expect(screen.getAllByRole('textbox')).toHaveLength(4);
+    await user.click(button('提示詞與設定'));
+    expect(screen.getAllByRole('textbox', { name: /則提示詞$/ })).toHaveLength(
+      4
+    );
 
-    await user.click(button('設定'));
+    await user.click(button('基座'));
     await user.click(button('重新產生整批'));
     await user.click(
       within(screen.getByRole('alertdialog')).getByRole('button', {
         name: '重新產生整批',
       })
     );
-    expect(currentStep()).toBe('確認提示詞');
+    expect(currentStep()).toBe('提示詞與設定');
     expect(screen.getByText(/輪到時開始產生提示詞/)).toBeVisible();
   });
 
@@ -187,7 +189,7 @@ describe('batch settings', () => {
 
     await setWidth(user, '640');
     await elapse(ms);
-    await act(() => client.submitBatch('lake-valley', 'prompts'));
+    await act(() => client.submitBatch('lake-valley', { work: 'prompts' }));
     await settle(new Error('批次已經送出'));
     await elapse(1000);
 
@@ -196,9 +198,9 @@ describe('batch settings', () => {
     expect(calls).toEqual(
       ms === 0 ? ['submit prompts'] : ['save 640', 'submit prompts']
     );
-    await user.click(button('設定'));
+    await user.click(button('基座'));
     expect(width()).toHaveValue(768);
-    await user.click(button('確認提示詞'));
+    await user.click(button('提示詞與設定'));
     await user.click(button('取消批次'));
     expect(width()).toBeEnabled();
     expect(width()).toHaveValue(768);

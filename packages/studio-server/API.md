@@ -75,6 +75,7 @@ server 重新啟動後，`revision` 仍然比之前大，所以重新連線後�
         "promptCount": 1,
         "dynamicPrompts": true,
         "dynamicSeed": { "mode": "random" },
+        "drawAfterPrompts": false,
         "modelSetId": "soft",
         "menuIds": ["c3d4e5f60718293a4b5c6d7e8f90a1b2"],
         "steps": 5,
@@ -100,30 +101,37 @@ server 重新啟動後，`revision` 仍然比之前大，所以重新連線後�
         "imagesPerPrompt": 2
       },
       "prompts": [
-        { "id": "d4e5f60718293a4b5c6d7e8f90a1b2c3", "text": "A mountain lake at sunrise, mist over the water" }
+        {
+          "id": "d4e5f60718293a4b5c6d7e8f90a1b2c3",
+          "text": "A mountain lake at sunrise, mist over the water",
+          "settings": null
+        }
       ],
-      "appliedMenus": {
-        "first": [
-          {
-            "id": "c3d4e5f60718293a4b5c6d7e8f90a1b2",
-            "name": "柔和光線",
-            "draw": { "count": 0, "minMultiplier": 1.0, "maxMultiplier": 1.0, "scope": "own" },
-            "items": [
-              {
-                "id": "item-1",
-                "enabled": true,
-                "lora": "light\\morning-mist.safetensors",
-                "weight": 0.8,
-                "fileMissing": false
-              }
-            ]
-          }
-        ],
-        "second": []
+      "appliedMenus": [
+        {
+          "id": "c3d4e5f60718293a4b5c6d7e8f90a1b2",
+          "name": "柔和光線",
+          "draw": { "count": 0, "minMultiplier": 1.0, "maxMultiplier": 1.0, "scope": "own" },
+          "items": [
+            {
+              "id": "item-1",
+              "enabled": true,
+              "lora": "light\\morning-mist.safetensors",
+              "weight": 0.8,
+              "fileMissing": false
+            }
+          ]
+        }
+      ],
+      "round": {
+        "number": 1,
+        "groups": [{ "promptId": "d4e5f60718293a4b5c6d7e8f90a1b2c3", "imageCount": 2 }]
       },
       "images": [
         {
           "id": "e5f60718293a4b5c6d7e8f90a1b2c3d4",
+          "promptId": "d4e5f60718293a4b5c6d7e8f90a1b2c3",
+          "round": 1,
           "record": {
             "prompt": "A mountain lake at sunrise, mist over the water",
             "template": "清晨的{湖泊|谷地}",
@@ -230,6 +238,10 @@ server 重新啟動後，`revision` 仍然比之前大，所以重新連線後�
 
 下列欄位需要特別處理：
 
+- 提示詞的 `settings`：這一組的獨立設定，欄位與 `save-as-defaults` 儲存的生圖設定相同。`null` 表示跟隨批次的設定。
+- `round`：最近一輪生圖，還沒有開始生圖時是 `null`。`groups` 依生圖的順序列出這一輪要畫的組與張數，「直接使用」模式只有一組，`promptId` 是 `null`。之後修改或刪除提示詞時，`round` 不變。這一輪的進度是 `images` 裡 `round` 等於 `number`，而且 `state` 是 `complete` 的張數，除以 `imageCount` 的總和。
+- `images`：依輪次、組與張數排序，所以新的圖片接在後面。`promptId` 是畫這張圖的提示詞，可能已經不在 `prompts` 裡。「直接使用」模式是 `null`。
+- `appliedMenus`：這一輪的每一組套用的全部選單，依選單庫的順序排列。每一段套用的是 `menuIds` 包含的那些。`drawAfterPrompts` 是 `true` 時，從產生提示詞開始就有內容。
 - `progress`：正在生圖的批次目前的取樣進度，沒有批次在生圖時是 `null`。批次 `status` 裡的 `samplingStep` 一律是 0、`stage` 一律是 `first`，所以顯示時要以 `progress` 的值取代。取樣進度經常改變，分開傳送可以避免每一步都重送全部批次。
 - `clearsOnExit`：設定檔的 `clear_on_exit`。值是 `true` 時，使用者以 Ctrl+C 或關閉終端機視窗結束 server 後，全部批次、圖片與參考圖都會永久刪除。登出或關機時不會刪除。server 執行期間不會改變。
 - `resources`：讀不到的數值是 `null`，包含 GPU 不提供的數值。
@@ -309,14 +321,53 @@ server 重新啟動後，`revision` 仍然比之前大，所以重新連線後�
 
 ### `PUT /api/batches/{batchId}`
 
-儲存提示詞清單與設定。批次的狀態不是編輯中或待確認時，回傳 409，內容不變。成功時回傳 204。
+儲存提示詞清單與設定。成功時回傳 204，不能修改時回傳 409，內容不變：
+
+- 編輯中與待確認：可以修改全部內容。
+- 完成與取消：`promptMode` 是 `generate` 時，可以修改 `prompts`，包含每一則的 `settings`。批次的 `settings` 必須和目前的相同。
+- 其他狀態：不能修改。
+
+任何一組的數值超出範圍時回傳 400，並寫出是第幾則。
 
 請求：
 
 ```json
 {
   "prompts": [
-    { "id": "prompt-1", "text": "A lighthouse on a rocky coast under dark clouds" }
+    {
+      "id": "prompt-1",
+      "text": "A lighthouse on a rocky coast under dark clouds",
+      "settings": null
+    },
+    {
+      "id": "prompt-2",
+      "text": "A lighthouse at night, long exposure",
+      "settings": {
+        "modelSetId": "soft",
+        "menuIds": [],
+        "steps": 8,
+        "cfg": 1.0,
+        "sampler": "euler",
+        "scheduler": "simple",
+        "secondStage": {
+          "enabled": false,
+          "modelSetId": "soft",
+          "menuIds": [],
+          "steps": 5,
+          "cfg": 1.0,
+          "sampler": "euler",
+          "scheduler": "simple",
+          "upscale": 1.5,
+          "denoise": 0.5
+        },
+        "loraSeed": { "mode": "random" },
+        "negativePrompt": "",
+        "width": 1024,
+        "height": 768,
+        "samplingSeed": { "mode": "fixed", "value": 7 },
+        "imagesPerPrompt": 1
+      }
+    }
   ],
   "settings": {
     "promptMode": "generate",
@@ -326,6 +377,7 @@ server 重新啟動後，`revision` 仍然比之前大，所以重新連線後�
     "promptCount": 4,
     "dynamicPrompts": false,
     "dynamicSeed": { "mode": "random" },
+    "drawAfterPrompts": false,
     "modelSetId": "soft",
     "menuIds": [],
     "steps": 5,
@@ -376,7 +428,7 @@ server 重新啟動後，`revision` 仍然比之前大，所以重新連線後�
 
 ### `POST /api/batches/{batchId}/duplicate`
 
-複製批次，任何狀態都可以使用，原本的批次不變。複本的名稱是原本的名稱加上「 複本」，包含設定與參考圖，不包含圖片。原本有提示詞清單，而且 `promptMode` 是 `generate` 時，複本是待確認並包含清單，否則是編輯中。`deletedMenuNames` 是原批次套用過，但已經刪除的選單。沒有請求內容。
+複製批次，任何狀態都可以使用，原本的批次不變。複本的名稱是原本的名稱加上「 複本」，包含設定、參考圖與每一則提示詞的獨立設定，不包含圖片。原本有提示詞清單，而且 `promptMode` 是 `generate` 時，複本是待確認並包含清單，否則是編輯中。`deletedMenuNames` 是原批次套用過，但已經刪除的選單。沒有請求內容。
 
 回應：
 
@@ -390,12 +442,18 @@ server 重新啟動後，`revision` 仍然比之前大，所以重新連線後�
 
 ### `POST /api/batches/{batchId}/submit`
 
-送出批次並排隊。`work` 是 `prompts` 時產生提示詞，是 `images` 時開始生圖。沒有通過檢查時回傳 400，動態提示詞的錯誤會寫出位置，缺少的 LoRA 檔案會全部列出。選單檔裡的權重或倍率可能超出範圍，例如手動修改過，套用這種選單時也回傳 400，並寫出選單名稱。成功時回傳 204。
+送出批次並排隊。`work` 是 `prompts` 時產生提示詞，是 `images` 時開始新的一輪生圖。完成與取消的批次也可以再次生圖，但不能產生提示詞。其他狀態與不允許的工作回傳 409。
+
+`promptIds` 是這一輪要畫的提示詞，依清單的順序畫。值是 `null` 或沒有這個欄位時，畫每一則。下列情況回傳 400：陣列是空的、包含不存在的編號、`work` 是 `prompts`，或 `promptMode` 是 `direct`。
+
+批次的 `drawAfterPrompts` 是 `true` 時，整批提示詞完成後直接開始生圖。送出 `prompts` 時就檢查生圖需要的條件，並存下選單。
+
+沒有通過檢查時回傳 400，動態提示詞的錯誤會寫出位置，缺少的 LoRA 檔案會全部列出。選單檔裡的權重或倍率可能超出範圍，例如手動修改過，套用這種選單時也回傳 400，並寫出選單名稱。只檢查這一輪要畫的組，原因來自某一組的獨立設定時，`message` 以「第 2 則：」這樣的文字開頭。成功時回傳 204。
 
 請求：
 
 ```json
-{ "work": "images" }
+{ "work": "images", "promptIds": ["prompt-2"] }
 ```
 
 ### `POST /api/batches/{batchId}/prompts/{promptId}/regenerate`
@@ -404,7 +462,7 @@ server 重新啟動後，`revision` 仍然比之前大，所以重新連線後�
 
 ### `POST /api/batches/{batchId}/cancel`
 
-取消產生提示詞、排隊、生圖、暫停或中斷的批次。沒有請求內容。成功時回傳 204。
+取消產生提示詞、排隊、生圖、暫停或中斷的批次。批次有任何一輪完成的圖片時，狀態改為取消，圖片全部保留。沒有請求內容。成功時回傳 204。
 
 ### `POST /api/batches/{batchId}/resume`
 
@@ -557,7 +615,7 @@ PNG 圖片，`Content-Type` 是 `image/png`。未完成的圖片回傳 404。回
 
 ### `POST /api/images/{imageId}/restore`
 
-以圖片的設定建立編輯中的新批次，包含原批次的參考圖。`deletedMenuNames` 是原批次套用過，但已經刪除的選單。沒有請求內容。
+以畫這張圖時的設定建立編輯中的新批次，包含原批次的參考圖。`deletedMenuNames` 是這張圖套用過，但已經刪除的選單。沒有請求內容。
 
 回應：
 

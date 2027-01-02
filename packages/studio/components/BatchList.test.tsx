@@ -205,9 +205,9 @@ describe('BatchList', () => {
     await copyBatch(user, '海岸晨光');
 
     expect(selectedBatch(/^海岸晨光 複本/)).toBeVisible();
-    expect(currentStep()).toBe('設定');
-    await user.click(button('確認提示詞'));
-    expect(currentStep()).toBe('確認提示詞');
+    expect(currentStep()).toBe('基座');
+    await user.click(button('提示詞與設定'));
+    expect(currentStep()).toBe('提示詞與設定');
     expect(original).toHaveLength(4);
     expect(prompts()).toEqual(original);
   });
@@ -218,8 +218,8 @@ describe('BatchList', () => {
     await copyBatch(user, '湖泊與山谷');
 
     expect(selectedBatch(/^湖泊與山谷 複本/)).toBeVisible();
-    expect(currentStep()).toBe('設定');
-    expect(button('確認提示詞')).toBeDisabled();
+    expect(currentStep()).toBe('基座');
+    expect(button('提示詞與設定')).toBeDisabled();
     expect(screen.queryByText(/已刪除的選單/)).toBeNull();
   });
 

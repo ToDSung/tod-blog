@@ -1,10 +1,14 @@
 use serde::{Deserialize, Serialize};
 
-use super::data::{Data, working_status};
-use super::edit::{require_editable, wrong_status};
+use super::data::{Data, draws_after, working_status};
+use super::edit::{EditScope, edit_scope, wrong_status};
+use super::groups::{StageMenus, drawn_groups};
 use super::{BatchQueue, QueueError, checks};
-use crate::batch::{Batch, BatchSettings, BatchStatus, ImageRecord, PendingWork, PromptMode};
+use crate::batch::{
+    Batch, BatchSettings, BatchStatus, ImageRecord, ImageSettings, PendingWork, PromptMode,
+};
 use crate::engine::EngineState;
+use crate::lora::LoraMenu;
 
 /// What the user asks for with a submission.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -16,11 +20,27 @@ pub enum Work {
 
 /// How a batch gets into the queue and out of it.
 impl BatchQueue {
-    /// Writes the whole list of prompts, or draws the images with the menus as they are now.
-    pub fn submit_batch(&self, batch_id: &str, work: Work) -> Result<(), QueueError> {
+    /// Writes the whole list of prompts, or draws a round with the menus as they are now.
+    /// `prompt_ids` limits the round to these prompts.
+    pub fn submit_batch(
+        &self,
+        batch_id: &str,
+        work: Work,
+        prompt_ids: Option<&[String]>,
+    ) -> Result<(), QueueError> {
         self.change(|data| {
             let mut batch = data.batches.get(batch_id)?.clone();
-            require_editable(&batch, "送出")?;
+            let is_allowed = match edit_scope(&batch) {
+                EditScope::Everything => true,
+                EditScope::Prompts => work == Work::Images,
+                EditScope::Nothing => false,
+            };
+            if !is_allowed {
+                return Err(wrong_status(&batch, "送出"));
+            }
+            if let Some(ids) = prompt_ids {
+                check_prompt_ids(&batch, work, ids)?;
+            }
             let mode = batch.settings.prompt_mode;
             if work == Work::Prompts && mode == PromptMode::Direct {
                 return Err(QueueError::invalid("「直接使用」模式不產生提示詞。"));
@@ -40,10 +60,13 @@ impl BatchQueue {
                     regenerating_id: None,
                 },
                 Work::Images => {
-                    batch.applied_menus = Some(data.copy_menus(&batch.settings.image)?);
+                    batch.start_round(prompt_ids);
                     PendingWork::Images
                 }
             };
+            if pending == PendingWork::Images || draws_after(&batch, &pending) {
+                batch.applied_menus = Some(data.copy_menus(&drawn_groups(&batch))?);
+            }
             self.check_batch(&batch, &pending)?;
             self.enqueue(data, batch, pending)
         })
@@ -81,7 +104,7 @@ impl BatchQueue {
             }
             self.check_batch(&batch, &pending)?;
             self.require_usable_engine()?;
-            self.delete_incomplete_images(data, batch_id)?;
+            self.delete_incomplete_images(data, &batch)?;
             self.enqueue(data, batch, pending)
         })
     }
@@ -108,14 +131,16 @@ impl BatchQueue {
                 return Err(wrong_status(&batch, "取消"));
             };
             let has_images = pending == PendingWork::Images
-                && (data.uncertain_image(batch_id).is_some()
-                    || self.keeps_images(data, batch_id)?);
+                && (data.uncertain_image(batch_id).is_some() || self.keeps_images(data, &batch)?);
             if has_images {
                 batch.status = BatchStatus::Cancelled;
             } else {
                 batch.applied_menus = None;
+                batch.round = None;
                 batch.redrawn_record = None;
-                data.remove_deleted_menus(&mut batch.settings.image);
+                for settings in batch.all_image_settings_mut() {
+                    data.remove_deleted_menus(settings);
+                }
                 batch.status = if batch.prompts.is_empty() {
                     BatchStatus::Draft
                 } else {
@@ -132,27 +157,45 @@ impl BatchQueue {
     /// Submit and resume share this. A redraw checks the same with its record.
     fn check_batch(&self, batch: &Batch, pending: &PendingWork) -> Result<(), QueueError> {
         let settings = &batch.settings;
-        self.check_settings(settings)?;
         match pending {
-            PendingWork::Prompts { .. } => self.check_prompt(settings),
+            PendingWork::Prompts { .. } => {
+                self.check_settings(settings)?;
+                self.check_prompt(settings)?;
+                if !draws_after(batch, pending) {
+                    return Ok(());
+                }
+            }
             PendingWork::Images => {
                 if let Some(record) = &batch.redrawn_record {
+                    self.check_settings(settings)?;
                     return self.check_recorded_loras(record);
                 }
                 if settings.prompt_mode == PromptMode::Direct {
                     self.check_prompt(settings)?;
                 }
-                let Some(menus) = &batch.applied_menus else {
-                    return Ok(());
-                };
-                let folders = &self.shared.lora_folders;
-                checks::check_all_items(menus, folders).map_err(QueueError::invalid)?;
-                checks::check_menu_numbers(menus).map_err(QueueError::invalid)?;
-                let loras = checks::enabled_loras(menus);
-                let has_two_stages = settings.image.second_stage.enabled;
-                checks::check_loras(loras, has_two_stages, folders).map_err(QueueError::invalid)
             }
         }
+        let menus = batch.applied_menus.as_deref().unwrap_or_default();
+        for group in drawn_groups(batch) {
+            self.check_group(group.settings, menus)
+                .map_err(|problem| group.name_in(QueueError::invalid(problem)))?;
+        }
+        Ok(())
+    }
+
+    /// `applied_menus` can also have the menus of other groups.
+    fn check_group(
+        &self,
+        settings: &ImageSettings,
+        applied_menus: &[LoraMenu],
+    ) -> Result<(), String> {
+        checks::check_image_settings(settings, &self.shared.config)?;
+        let menus = StageMenus::of(settings, applied_menus);
+        let folders = &self.shared.lora_folders;
+        checks::check_all_items(&menus, folders)?;
+        checks::check_menu_numbers(&menus)?;
+        let has_two_stages = settings.second_stage.enabled;
+        checks::check_loras(checks::enabled_loras(&menus), has_two_stages, folders)
     }
 
     pub(super) fn check_settings(&self, settings: &BatchSettings) -> Result<(), QueueError> {
@@ -196,18 +239,36 @@ impl BatchQueue {
         Ok(())
     }
 
-    /// Without a finished image, the records that have no picture are deleted.
-    fn keeps_images(&self, data: &mut Data, batch_id: &str) -> Result<bool, QueueError> {
-        if data.complete_images(batch_id).is_empty() {
-            self.delete_incomplete_images(data, batch_id)?;
+    /// Without a finished image, the records of this round that have no picture are deleted.
+    fn keeps_images(&self, data: &mut Data, batch: &Batch) -> Result<bool, QueueError> {
+        if !data.has_complete_image(&batch.id) {
+            self.delete_incomplete_images(data, batch)?;
         }
-        Ok(!data.complete_images(batch_id).is_empty())
+        Ok(!data.images.images_of(&batch.id).is_empty())
     }
 
     /// Always counts as a change, because the records stay deleted when a later step fails.
-    fn delete_incomplete_images(&self, data: &mut Data, batch_id: &str) -> Result<(), QueueError> {
-        let result = data.images.delete_incomplete(batch_id);
+    fn delete_incomplete_images(&self, data: &mut Data, batch: &Batch) -> Result<(), QueueError> {
+        let Some(round) = &batch.round else {
+            return Ok(());
+        };
+        let result = data.images.delete_incomplete(&batch.id, round.number);
         self.shared.changes.send_modify(|count| *count += 1);
         Ok(result?)
     }
+}
+
+fn check_prompt_ids(batch: &Batch, work: Work, ids: &[String]) -> Result<(), QueueError> {
+    if work == Work::Prompts || batch.settings.prompt_mode == PromptMode::Direct {
+        return Err(QueueError::invalid(
+            "只有以產生的提示詞生圖時，才能選擇要畫哪幾則。",
+        ));
+    }
+    if ids.is_empty() {
+        return Err(QueueError::invalid("沒有選擇要畫的提示詞。"));
+    }
+    if ids.iter().any(|id| batch.prompt(id).is_none()) {
+        return Err(QueueError::invalid("選擇的提示詞不在這個批次裡。"));
+    }
+    Ok(())
 }

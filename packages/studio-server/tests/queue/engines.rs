@@ -122,7 +122,10 @@ async fn queue_switches_to_the_engine_that_the_next_batch_needs() {
     let images = studio.direct_draft(|_| {});
     let prompts = studio.direct_draft(|settings| settings.prompt_mode = PromptMode::Generate);
     studio.submit_images(&images);
-    studio.queue.submit_batch(&prompts, Work::Prompts).unwrap();
+    studio
+        .queue
+        .submit_batch(&prompts, Work::Prompts, None)
+        .unwrap();
 
     studio.wait_until_review(&prompts).await;
 
