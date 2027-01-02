@@ -1,6 +1,6 @@
 # Spec: Studio — 本機生圖工作台
 
-Status: Approved（功能已實作，尚未逐條重跑第 8 節的驗收標準，現況見 [README](../../packages/studio-server/README.md#目前狀況)）
+Status: Approved（功能已實作，現況見 [README](../../packages/studio-server/README.md#current-state)）
 
 ## 1. 目標與定位
 

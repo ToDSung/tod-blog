@@ -1,58 +1,58 @@
 # studio-server
 
-在自己的電腦上以 basalt 產生提示詞、以 ComfyUI 生圖的 server，同時提供 Studio 介面。兩個引擎不會同時執行，server 會在需要時切換。
+A server for your own computer. It writes prompts with basalt, draws images with ComfyUI, and serves the Studio UI. The two engines never run at the same time. The server switches between them when it needs to.
 
-需求與設計見 [spec](../../specs/studio/spec.md)，HTTP API 見 [API.md](API.md)。
+The [spec](../../specs/studio/spec.md) has the requirements and the design, and [API.md](API.md) has the HTTP API.
 
-## 目前狀況
+## Current state
 
-第一版的功能都已實作，真正的引擎也完整執行過。修改前先讀這一節，再依需要查 spec 的條目。
+Every feature of the first version is implemented, and the whole flow has run with the real engines. Read this section before you change anything, and then the entries of the spec that you need.
 
-| 功能 | 行為 | 介面（`packages/studio`） | server（`src`） |
+| Feature | Behavior | UI (`packages/studio`) | Server (`src`) |
 | --- | --- | --- | --- |
-| 引擎 | basalt 與 ComfyUI 不同時執行，依批次自動切換，也可以手動啟動與停止 | `components` | `engine`、`process` |
-| 資源保護 | 記憶體低於警戒值時暫停批次，低於危急值時結束引擎，並記錄到磁碟 | `components` | `monitor` |
-| 基座 | 提示詞與範本、參考圖、動態提示詞、兩段採樣各自的 LoRA 與參數，以及產生後自動開始生圖的開關 | `steps/settings` | `template`、`batch` |
-| LoRA 選單庫 | 多個選單，可以全部套用或隨機抽選，排除的資料夾不會出現 | `app/loras` | `lora` |
-| 提示詞與設定 | 逐則修改、刪除、重新產生或新增，每一組可以跟隨基座或有獨立的生圖設定，確認後才生圖。畫完後可以調整設定，在同一個批次再畫 | `steps/confirm` | `batch/queue` |
-| 生圖與結果 | 進度、縮圖、放大、以左右鍵切換、詳細資料、和參考圖並排、下載、重畫、載回設定 | `steps/images` | `batch/queue`、`clients` |
-| 複製批次 | 複製任何狀態的批次，包含設定、參考圖、提示詞清單與各組的設定，不含圖片。複製後開啟複本的基座步驟 | `components/BatchList.tsx` | `batch/queue` |
-| 新批次的預設值 | 送出批次時，自動記住基座的生圖設定與套用的選單，之後新增的批次都使用它 | 無 | `batch/queue`、`store` |
-| 刪除與清除 | 刪除圖片與批次；`clear_on_exit` 在正常關閉時清除全部批次與圖片 | `steps/images`、`components/BatchList.tsx` | `exit.rs`、`store/clearing.rs`、`batch/queue/deletion.rs` |
+| Engines | basalt and ComfyUI never run at the same time. The server switches between them for each batch, and the user can also start and stop them | `components` | `engine`, `process` |
+| Resource protection | Pauses the batch when memory falls below the warning values, ends the engine below the critical values, and records the resources on the disk | `components` | `monitor` |
+| Base (基座) | Prompts and their templates, the reference image, dynamic prompts, the LoRAs and parameters of both sampling stages, and the switch that starts drawing as soon as the prompts are written | `steps/settings` | `template`, `batch` |
+| LoRA menu library | Several menus, which apply all of their LoRAs or draw some at random. LoRAs in excluded folders do not appear | `app/loras` | `lora` |
+| Prompts and settings (提示詞與設定) | The user edits, deletes, regenerates or adds single prompts. Each prompt follows the base or has its own image settings. Drawing starts after a confirmation. Afterwards, the user can change the settings and draw again in the same batch | `steps/confirm` | `batch/queue` |
+| Images and results (生圖與結果) | Progress, thumbnails, a large view, the arrow keys to move between images, details, comparison with the reference image, download, drawing again, and loading the settings into a new batch | `steps/images` | `batch/queue`, `clients` |
+| Copying a batch | Copies a batch of any status with its settings, reference image, prompts and the settings of each prompt, but without its images. The UI then opens the base step of the copy | `components/BatchList.tsx` | `batch/queue` |
+| Defaults for new batches | When the user submits a batch, the server remembers the image settings and the menus of its base. Every new batch starts with them | None | `batch/queue`, `store` |
+| Deletion and clearing | The user deletes images and batches. With `clear_on_exit`, a normal exit clears all batches and images | `steps/images`, `components/BatchList.tsx` | `exit.rs`, `store/clearing.rs`, `batch/queue/deletion.rs` |
 
-參考圖只用來讓 Qwen4 描述畫面，不會送進生圖。這一點與 `lora_exclude_dirs` 是安全限制，不可以放寬，理由見 spec 的 D13 與 D14。
+Qwen4 uses the reference image only to describe it. The server never sends it to ComfyUI. This rule and `lora_exclude_dirs` are safety limits. Do not loosen them. D13 and D14 in the spec give the reasons.
 
-還沒完成或沒有驗證的部分：
+Not finished or not verified:
 
-- 登出或關機時應該保留資料，這個情況只有單元測試。
-- 圖片的永久保存方式還沒決定，`clear_on_exit` 是目前的做法。
-- 聊天、小說與版本控制不在第一版，見 spec 第 9 節。
+- The data should stay when the user logs off or shuts down Windows. Only unit tests cover this case.
+- How to keep images for good is not decided. `clear_on_exit` is the current approach.
+- Chat, novels and version control are not part of the first version. See section 9 of the spec.
 
-已知限制：
+Known limits:
 
-- 同時開啟約 6 個分頁時，瀏覽器的連線數會用完，操作會停住。
-- 無法讀取的批次或圖片檔案只記錄在 server 的終端機，介面不會提示。
+- With about 6 open tabs, the browser runs out of connections and every operation hangs.
+- When the server cannot read the file of a batch or an image, only its terminal says so. The UI does not.
 
-修改時要遵守：
+Rules for changes:
 
-- 測試不可以啟動 `cmd.exe`、PowerShell 或其他 shell，因為 Microsoft Defender 可能判定為木馬。需要子行程時使用 `src/bin/fake-engine`。
-- 使用真正引擎的測試要先請使用者關閉遊戲與 ComfyUI，並且只用風景提示詞，不套用人物 LoRA。
-- 本機路徑、LoRA 檔名與電腦規格不可以寫進 repo。
+- Tests must not start `cmd.exe`, PowerShell or another shell, because Microsoft Defender can take them for a trojan. Use `src/bin/fake-engine` when a test needs a child process.
+- Before a test with the real engines, ask the user to close games and ComfyUI. Use only landscape prompts, and no LoRA of a person.
+- Never write local paths, LoRA file names or the specifications of the computer into the repo.
 
-## 需要的軟體
+## Requirements
 
-只支援 Windows 與 NVIDIA 顯示卡。
+Studio supports only Windows with an NVIDIA graphics card.
 
-- Rust 的 stable 工具鏈，以及 Visual Studio Build Tools 的 C++ 工作負載。
-- Node.js 與 pnpm，用來建置介面。Node.js 的版本見 repo 根目錄的 `.node-version`。
-- basalt 的 Windows 版，以及它的 Qwen4 模型。
-- ComfyUI 與 Z-Image 的模型。server 啟動 ComfyUI 時停用全部 custom node，只使用內建節點。
+- The stable toolchain of Rust, and the C++ workload of Visual Studio Build Tools.
+- Node.js and pnpm, to build the UI. `.node-version` in the repo root has the Node.js version.
+- The Windows version of basalt, and a Qwen4 model for it.
+- ComfyUI and a Z-Image model. The server starts ComfyUI without custom nodes and uses only built-in nodes.
 
-只想試用介面時，不需要 basalt、ComfyUI 與模型，見[試用假的引擎](#試用假的引擎)。
+To try only the UI, you need neither basalt, ComfyUI nor a model. See [Try the fake engines](#try-the-fake-engines).
 
-## 安裝與設定
+## Install and configure
 
-1. 在 repo 根目錄安裝套件並建置介面：
+1. In the repo root, install the packages and build the UI:
 
    ```powershell
    pnpm install
@@ -62,54 +62,54 @@
    pnpm -F studio build
    ```
 
-2. 在 `packages/studio-server` 複製設定檔。git 會忽略 `studio.toml`：
+2. In `packages/studio-server`, copy the config file. Git ignores `studio.toml`:
 
    ```powershell
    Copy-Item studio.example.toml studio.toml
    ```
 
-3. 修改 `studio.toml`，把每個範例路徑換成自己的路徑，多數選項的說明都在檔案裡。不使用的資料夾選項改成 `[]`。下列三項最容易設定錯誤：
+3. In `studio.toml`, replace every example path with your own. The file explains most options. Set the folder options that you do not use to `[]`. These three are the easiest to get wrong:
 
-   - `lora_exclude_dirs` 必須至少有一個存在的資料夾。這些資料夾和子資料夾裡的 LoRA 不會出現在介面，也無法使用。
-   - `[[model_sets]]` 的檔名必須和 ComfyUI 節點選單顯示的相同。
-   - 雙採樣的兩段使用不同的 `[[model_sets]]` 時，兩組的 `text_encoder` 與 `vae` 必須相同。
+   - `lora_exclude_dirs` needs at least one folder that exists. LoRAs in these folders and their subfolders do not appear in the UI, and no batch can use them.
+   - The file names in `[[model_sets]]` must be the same as in the node menus of ComfyUI.
+   - When the two stages of dual sampling use different `[[model_sets]]`, both sets need the same `text_encoder` and `vae`.
 
-## 啟動與停止
+## Start and stop
 
-在 `packages/studio-server` 執行：
+Run this in `packages/studio-server`:
 
 ```powershell
 cargo run --release
 ```
 
-看到 `listening on http://127.0.0.1:4600` 後，以瀏覽器開啟 <http://127.0.0.1:4600>。設定檔在其他位置時，使用 `cargo run --release -- --config <path>`。
+When the terminal shows `listening on http://127.0.0.1:4600`, open <http://127.0.0.1:4600> in a browser. If the config file is somewhere else, use `cargo run --release -- --config <path>`.
 
-按 Ctrl+C 停止 server，引擎也會一起結束。server 意外結束時，Windows 同樣會結束引擎。尚未完成的批次在下次啟動後顯示為「中斷」，可以從介面繼續。
+Press Ctrl+C to stop the server. The engine ends with it. When the server ends unexpectedly, Windows ends the engine too. After the next start, the UI shows an unfinished batch as interrupted (中斷), and the user can resume it there.
 
-`clear_on_exit` 是 `true` 時，以 Ctrl+C 或關閉終端機視窗結束 server，會永久刪除全部的批次、圖片與參考圖，只保留 LoRA 選單、提示詞範本與新批次的預設值。要留下的圖片先從介面下載。關閉瀏覽器不會清除。
+When `clear_on_exit` is `true`, ending the server with Ctrl+C or by closing the terminal window permanently deletes all batches, images and reference images. Only the LoRA menus, the prompt templates, the defaults for new batches and `logs/` stay. Download the images that you want to keep from the UI first. Closing the browser deletes nothing.
 
-更新程式碼後，重新執行 `pnpm -F studio build` 與 `cargo run --release`。
+After an update of the code, run `pnpm -F studio build` and `cargo run --release` again.
 
-圖片、提示詞與 LoRA 選單存在 `data` 資料夾，git 不會追蹤。備份方式與可能刪除資料的 git 指令見 [data/README.md](data/README.md)。
+The images, prompts and LoRA menus are in the `data` folder, which git does not track. [data/README.md](data/README.md) explains how to back them up and which git commands can delete them.
 
-## 試用假的引擎
+## Try the fake engines
 
-假的引擎會回傳固定的提示詞與圖片，不使用 GPU，也不受記憶體門檻限制。先完成「安裝與設定」的步驟 1，再另外準備一份設定檔，避免測試資料和自己的圖片混在一起。
+The fake engines return fixed prompts and images. They do not use the GPU, and the memory thresholds do not apply. Do step 1 of [Install and configure](#install-and-configure) first. Then prepare a separate config file, so that test data does not mix with your own images.
 
-1. 在 `packages/studio-server` 複製設定檔。git 會忽略 `studio.fake.toml`：
+1. In `packages/studio-server`, copy the config file. Git ignores `studio.fake.toml`:
 
    ```powershell
    Copy-Item studio.example.toml studio.fake.toml
    ```
 
-2. 修改 `studio.fake.toml`：
+2. Change `studio.fake.toml`:
 
-   - `data_dir` 設成 `'data/fake'`。
-   - `lora_dirs` 與 `lora_exclude_dirs` 設成兩個存在的資料夾，可以是空的。
-   - `wildcard_dirs` 設成 `[]`。
-   - `[basalt]`、`[comfyui]` 與 `[[model_sets]]` 不需要修改。
+   - Set `data_dir` to `'data/fake'`.
+   - Set `lora_dirs` and `lora_exclude_dirs` to two folders that exist. They can be empty.
+   - Set `wildcard_dirs` to `[]`.
+   - Leave `[basalt]`, `[comfyui]` and `[[model_sets]]` as they are.
 
-3. 建置並啟動：
+3. Build and start:
 
    ```powershell
    cargo build
@@ -119,59 +119,59 @@ cargo run --release
    cargo run -- --fake-engines --config studio.fake.toml
    ```
 
-4. 看到 `listening on http://127.0.0.1:4600` 後，以瀏覽器開啟 <http://127.0.0.1:4600>。
+4. When the terminal shows `listening on http://127.0.0.1:4600`, open <http://127.0.0.1:4600> in a browser.
 
-限制見 API.md 的[假的引擎](API.md#假的引擎)。
+[Fake engines](API.md#fake-engines) in API.md lists the limits.
 
-## 常見的拒絕原因
+## Common refusals
 
-### server 無法啟動
+### The server does not start
 
-原因顯示在終端機。
+The terminal shows the reason.
 
-| 訊息 | 處理方式 |
+| Message | What to do |
 | --- | --- |
-| `cannot read the config file` | 在 `packages/studio-server` 執行，或以 `--config` 指定設定檔 |
-| `lora_exclude_dirs is missing or empty` | 至少指定一個存在的資料夾 |
-| `which has no index.html` | 執行 `pnpm -F studio build` |
-| `cannot listen on 127.0.0.1:<port>` | 關閉另一個 server，或修改 `port` |
-| `another Studio server already uses the data folder` | 關閉另一個 server，或修改 `data_dir` |
-| `--fake-engines is only available in a debug build` | 移除 `--release` |
+| `cannot read the config file` | Run the server in `packages/studio-server`, or name the config file with `--config` |
+| `lora_exclude_dirs is missing or empty` | Name at least one folder that exists |
+| `which has no index.html` | Run `pnpm -F studio build` |
+| `cannot listen on 127.0.0.1:<port>` | Close the other server, or change `port` |
+| `another Studio server already uses the data folder` | Close the other server, or change `data_dir` |
+| `--fake-engines is only available in a debug build` | Remove `--release` |
 
-### 引擎無法啟動
+### An engine does not start
 
-原因顯示在介面。引擎啟動後失敗時，可以按「引擎輸出」查看最後 200 行。
+The UI shows the reason in Chinese. When an engine fails after its start, 「引擎輸出」 shows its last 200 lines.
 
-| 訊息 | 處理方式 |
+| Reason | What to do |
 | --- | --- |
-| port 8080 或 8188 已被使用 | 關閉訊息裡的程式，通常是自己開啟的 basalt 或 ComfyUI。server 不會結束其他程式 |
-| 可用 RAM、commit 或 VRAM 低於啟動門檻 | 關閉遊戲與其他占用記憶體的程式。commit 不足時，也可以加大 Windows 的分頁檔 |
-| 引擎在時限內沒有就緒 | 查看引擎輸出，確認模型的路徑 |
+| Port 8080 or 8188 is in use | Close the program that the message names. Usually it is a basalt or ComfyUI that you started yourself. The server never ends other programs |
+| The available RAM, commit or VRAM is below the start threshold | Close games and other programs that use memory. When commit is too low, a larger Windows page file also helps |
+| The engine was not ready in time | Read the engine output, and check the path of the model |
 
-### 批次暫停或中斷
+### A batch is paused or interrupted
 
-- 可用 RAM 或 commit 低於警戒值時，批次會暫停，回升 10 秒後自動繼續。
-- 低於危急值時，server 會結束引擎，批次變成「中斷」。關閉其他程式後再繼續批次。
-- 門檻在設定檔的 `[thresholds]`。調低門檻會提高電腦失去回應的機會。
+- When the available RAM or commit falls below the warning values, the batch pauses. It goes on by itself once the values have been back above them for 10 seconds.
+- Below the critical values, the server ends the engine and the batch becomes interrupted. Close other programs before you resume it.
+- `[thresholds]` in the config file has the values. Lower values make it more likely that the computer stops responding.
 
-## 異常關機後的資源紀錄
+## Resource records after a crash
 
-server 每 5 秒記錄一次資源，並立即寫入磁碟，所以當機或斷電後仍能看到最後的數值。檔案在 `data_dir` 的 `logs` 資料夾，每天一個，保留 30 天。`data_dir` 是預設值時，以這個指令查看某一天的最後 20 筆：
+The server records the resources every 5 seconds and writes each record to the disk at once, so the last values survive a crash or a power failure. The files are in the `logs` folder of `data_dir`, one for each day, and stay for 30 days. With the default `data_dir`, this command shows the last 20 records of a day:
 
 ```powershell
 Get-Content data\logs\resources-<yyyy-mm-dd>.jsonl -Tail 20 -Encoding UTF8
 ```
 
-每一行是一筆 JSON，包含時間、可用 RAM、commit 與 VRAM、GPU 使用率與溫度、引擎狀態，以及執行中的批次。先看最後幾筆：
+Each line is one JSON record with the time, the available RAM, commit and VRAM, the GPU load and temperature, the engine state and the running batch. Look at the last few records first:
 
-- 可用 RAM 或 commit 持續下降時，原因可能是記憶體不足。
-- 數值都正常時，原因可能在 Studio 以外。事件檢視器的「Windows 紀錄」有系統的關機紀錄。
+- When the available RAM or commit keeps falling, the cause may be a lack of memory.
+- When all values are normal, the cause may be outside of Studio. The shutdown records of Windows are in the Event Viewer under Windows Logs.
 
-同一個資料夾也有引擎最近兩次啟動的輸出。
+The same folder has the output of the last two starts of each engine.
 
-## 開發與測試
+## Development and tests
 
-修改後執行：
+Run these after a change:
 
 ```powershell
 cargo fmt --check
@@ -185,7 +185,7 @@ cargo clippy --all-targets --locked -- -D warnings
 cargo test --locked
 ```
 
-測試不使用 GPU。`scripts/smoke.ps1` 以真正的引擎執行整個流程並切換引擎 10 次，執行前先關閉遊戲與 ComfyUI。產生的批次與圖片會留在 `studio.toml` 的 `data_dir`；要和自己的資料分開時，以 `-Config <path>` 指定另一份設定檔：
+The tests do not use the GPU. `scripts/smoke.ps1` runs the whole flow with the real engines and switches between them 10 times. Close games and ComfyUI before you run it. Its batches and images stay in the `data_dir` of `studio.toml`. To keep them apart from your own data, name another config file with `-Config <path>`:
 
 ```powershell
 powershell -File scripts\smoke.ps1

@@ -55,7 +55,7 @@ type Check = fn(&str);
 
 /// One entry for each example, in the order of the document.
 const EXAMPLES: [(&str, Check); 27] = [
-    ("錯誤", check::<Problem>),
+    ("Errors", check::<Problem>),
     ("GET /api/events", check::<FullMessage>),
     ("GET /api/events", check::<ProgressMessage>),
     ("GET /api/engine", check::<EngineState>),

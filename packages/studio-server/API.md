@@ -1,61 +1,61 @@
-# studio-server 的 HTTP API
+# HTTP API of studio-server
 
-Studio 介面使用的全部端點。介面的靜態檔見[介面的檔案](#介面的檔案)。JSON 的欄位使用 camelCase，格式與 `packages/studio/api/types.ts` 的型別對應。測試會解析這份文件的每個 JSON 範例，所以改變格式時要一起修改範例。
+Every endpoint that the Studio UI uses. [Files of the UI](#files-of-the-ui) describes the static files. JSON fields use camelCase, and the formats match the types in `packages/studio/api/types.ts`. A test parses every JSON example in this document, so change the example together with the format. The server writes its messages in Chinese, because the UI shows them to the user.
 
-## 共通規則
+## Common rules
 
-### 來源檢查
+### Origin check
 
-server 只監聽 `127.0.0.1`，預設的 port 是 4600。
+The server listens only on `127.0.0.1`. The default port is 4600.
 
-- `Host` 必須是 `127.0.0.1:<port>` 或 `localhost:<port>`，否則回傳 403。
-- `GET` 與 `HEAD` 以外的請求必須有 `Origin`，值是 `http://127.0.0.1:<port>` 或 `http://localhost:<port>`，否則回傳 403。瀏覽器會自動加上。
+- `Host` must be `127.0.0.1:<port>` or `localhost:<port>`. Otherwise the server returns 403.
+- Every request except `GET` and `HEAD` needs an `Origin` of `http://127.0.0.1:<port>` or `http://localhost:<port>`. Otherwise the server returns 403. Browsers add it by themselves.
 
-### 請求與回應
+### Requests and responses
 
-- JSON 請求要有 `Content-Type: application/json`，內容最多 2 MiB。
-- 路徑裡的編號要先經 `encodeURIComponent` 編碼。
-- 沒有內容要回傳時，狀態碼是 204。
+- A JSON request needs `Content-Type: application/json`. Its body can have up to 2 MiB.
+- Encode every id in a path with `encodeURIComponent`.
+- A response without content has the status code 204.
 
-### 錯誤
+### Errors
 
-所有錯誤使用同一個格式，`message` 可以直接顯示給使用者。
+All errors have the same format. The UI can show `message` to the user as it is.
 
-回應：
+Response:
 
 ```json
 { "message": "找不到這個批次。" }
 ```
 
-| 狀態碼 | 意思 |
+| Status code | Meaning |
 | --- | --- |
-| 400 | 內容不正確，或沒有通過檢查，例如缺少 LoRA 檔案 |
-| 403 | 沒有通過來源檢查 |
-| 404 | 找不到指定的項目或端點 |
-| 405 | 端點不接受這種請求方法 |
-| 409 | 目前的狀態不允許這個操作，例如批次正在排隊 |
-| 413 | 內容太大 |
-| 500 | server 無法讀寫檔案，原因寫在 server 的紀錄 |
+| 400 | The content is wrong or did not pass a check, for example because a LoRA file is missing |
+| 403 | The request did not pass the origin check |
+| 404 | The item or the endpoint does not exist |
+| 405 | The endpoint does not accept this method |
+| 409 | The current state does not allow the operation, for example because the batch is in the queue |
+| 413 | The content is too large |
+| 500 | The server cannot read or write a file. Its log has the reason |
 
-### 寫入後的資料
+### Data after a write
 
-`GET` 與 `HEAD` 以外的回應都有 `studio-revision` 標頭，值是整數。唯一的例外是沒有通過來源檢查的 403，這時 server 沒有寫入任何資料。`GET /api/events` 的訊息有同樣意義的 `revision`。收到 `revision` 大於或等於標頭的訊息後，介面的資料就包含這次寫入的結果。
+Every response has a `studio-revision` header with an integer, except the responses to `GET` and `HEAD`. The only other exception is the 403 of the origin check, because the server has then written nothing. The messages of `GET /api/events` have a `revision` with the same meaning. Once a message arrives whose `revision` is greater than or equal to the header, the data of the UI includes the result of the write.
 
-server 重新啟動後，`revision` 仍然比之前大，所以重新連線後也使用同一個規則。引擎的請求完成後，`revision` 也會變大，即使狀態和請求前相同，所以引擎端點適用同一個規則。引擎自行改變狀態時，例如就緒，`revision` 不會變大，新的狀態由 `engine` 欄位傳送。
+After a restart of the server, `revision` is still greater than before, so the same rule holds after a reconnection. `revision` also grows after every engine request, even when the state is the same as before, so the rule holds for the engine endpoints too. When an engine changes its state by itself, for example when it is ready, `revision` does not grow. The `engine` field then carries the new state.
 
-## 即時資料
+## Live data
 
 ### `GET /api/events`
 
-以 Server-Sent Events 傳送介面需要的全部資料，瀏覽器使用 `EventSource` 接收。每則訊息的 `data` 是一行 JSON，沒有事件名稱。
+Sends all data that the UI needs as Server-Sent Events. The browser receives them with `EventSource`. The `data` of each message is one line of JSON, without an event name.
 
-- 連線後的第一則包含全部欄位。中斷後重新連線時也一樣。
-- 之後的訊息只有 `revision` 與改變的最上層欄位。每個欄位都是完整的新值，直接取代舊值。
-- 100 毫秒內的改變合併成一則。讀取較慢的 client 會略過中間的狀態，直接收到最新的資料。
-- server 每 5 秒傳送一次註解，讓連線保持開啟。server 結束時會關閉連線，`EventSource` 每秒重試一次。
-- 每個開啟的分頁都佔用一條連線。瀏覽器對同一個主機大約只允許 6 條，所以開啟太多分頁時，操作會一直等待，直到關閉其中一些分頁。
+- The first message after a connection has every field. The same is true after a reconnection.
+- Later messages have only `revision` and the top-level fields that changed. Each field is the complete new value and replaces the old one.
+- The server merges the changes within 100 milliseconds into one message. A client that reads slowly skips the states in between and receives the newest data.
+- The server sends a comment every 5 seconds to keep the connection open. It closes the connection when it ends, and `EventSource` then tries again every second.
+- Every open tab uses one connection. A browser allows only about 6 connections to one host, so with too many open tabs every operation waits until the user closes some of them.
 
-連線後的第一則：
+The first message after a connection:
 
 ```json
 {
@@ -64,13 +64,13 @@ server 重新啟動後，`revision` 仍然比之前大，所以重新連線後�
   "batches": [
     {
       "id": "5f0c1b7a9e3d4c2f8a6b0d1e2f3a4b5c",
-      "name": "晨霧湖畔",
+      "name": "Misty lake",
       "createdAt": "2026-01-31T09:05:00.042+08:00",
       "status": { "kind": "generating", "samplingStep": 0, "stage": "first" },
       "settings": {
         "promptMode": "generate",
         "systemPrompt": "",
-        "userPrompt": "清晨的{湖泊|谷地}",
+        "userPrompt": "{a lake|a valley} at dawn",
         "reference": { "id": "0a1b2c3d4e5f60718293a4b5c6d7e8f9", "fileName": "lake.png" },
         "promptCount": 1,
         "dynamicPrompts": true,
@@ -110,7 +110,7 @@ server 重新啟動後，`revision` 仍然比之前大，所以重新連線後�
       "appliedMenus": [
         {
           "id": "c3d4e5f60718293a4b5c6d7e8f90a1b2",
-          "name": "柔和光線",
+          "name": "Soft light",
           "draw": { "count": 0, "minMultiplier": 1.0, "maxMultiplier": 1.0, "scope": "own" },
           "items": [
             {
@@ -134,10 +134,10 @@ server 重新啟動後，`revision` 仍然比之前大，所以重新連線後�
           "round": 1,
           "record": {
             "prompt": "A mountain lake at sunrise, mist over the water",
-            "template": "清晨的{湖泊|谷地}",
+            "template": "{a lake|a valley} at dawn",
             "negativePrompt": "",
             "modelSetId": "soft",
-            "modelSetName": "柔和組合",
+            "modelSetName": "Soft set",
             "steps": 5,
             "cfg": 1.0,
             "sampler": "euler",
@@ -145,7 +145,7 @@ server 重新啟動後，`revision` 仍然比之前大，所以重新連線後�
             "loras": [{ "lora": "light\\morning-mist.safetensors", "weight": 0.8, "drawn": false }],
             "secondStage": {
               "modelSetId": "crisp",
-              "modelSetName": "清晰組合",
+              "modelSetName": "Sharp set",
               "steps": 5,
               "cfg": 1.0,
               "sampler": "euler",
@@ -170,7 +170,7 @@ server 重新啟動後，`revision` 仍然比之前大，所以重新連線後�
   "menus": [
     {
       "id": "c3d4e5f60718293a4b5c6d7e8f90a1b2",
-      "name": "柔和光線",
+      "name": "Soft light",
       "draw": { "count": 1, "minMultiplier": 0.6, "maxMultiplier": 1.0, "scope": "ownAndPrevious" },
       "items": [
         {
@@ -193,7 +193,7 @@ server 重新啟動後，`revision` 仍然比之前大，所以重新連線後�
   "modelSets": [
     {
       "id": "soft",
-      "name": "柔和組合",
+      "name": "Soft set",
       "textEncoder": "example-text-encoder.safetensors",
       "vae": "example-vae.safetensors",
       "defaults": {
@@ -220,14 +220,14 @@ server 重新啟動後，`revision` 仍然比之前大，所以重新連線後�
     {
       "id": "f60718293a4b5c6d7e8f90a1b2c3d4e5",
       "kind": "user",
-      "name": "湖泊",
-      "text": "清晨的湖泊，岸邊有倒木。"
+      "name": "Lake",
+      "text": "A lake at dawn with a fallen tree on the shore."
     }
   ]
 }
 ```
 
-之後的訊息：
+Later messages:
 
 ```json
 {
@@ -236,26 +236,26 @@ server 重新啟動後，`revision` 仍然比之前大，所以重新連線後�
 }
 ```
 
-下列欄位需要特別處理：
+These fields need special care:
 
-- 提示詞的 `settings`：這一組的獨立設定，包含兩段的模型組合、選單編號與參數，欄位是批次 `settings` 裡的生圖設定。`null` 表示跟隨批次的設定。
-- `round`：最近一輪生圖，還沒有開始生圖時是 `null`。`groups` 依生圖的順序列出這一輪要畫的組與張數，「直接使用」模式只有一組，`promptId` 是 `null`。之後修改或刪除提示詞時，`round` 不變。這一輪的進度是 `images` 裡 `round` 等於 `number`，而且 `state` 是 `complete` 的張數，除以 `imageCount` 的總和。
-- `images`：依輪次、組與張數排序，所以新的圖片接在後面。`promptId` 是畫這張圖的提示詞，可能已經不在 `prompts` 裡。「直接使用」模式是 `null`。
-- `appliedMenus`：這一輪的每一組套用的全部選單，依選單庫的順序排列。每一段套用的是 `menuIds` 包含的那些。`drawAfterPrompts` 是 `true` 時，從產生提示詞開始就有內容。
-- `progress`：正在生圖的批次目前的取樣進度，沒有批次在生圖時是 `null`。批次 `status` 裡的 `samplingStep` 一律是 0、`stage` 一律是 `first`，所以顯示時要以 `progress` 的值取代。取樣進度經常改變，分開傳送可以避免每一步都重送全部批次。
-- `clearsOnExit`：設定檔的 `clear_on_exit`。值是 `true` 時，使用者以 Ctrl+C 或關閉終端機視窗結束 server 後，全部批次、圖片與參考圖都會永久刪除。登出或關機時不會刪除。server 執行期間不會改變。
-- `resources`：讀不到的數值是 `null`，包含 GPU 不提供的數值。
-- `loras`：相對於設定檔 `lora_dirs` 的路徑，以 `\` 分隔資料夾，包含副檔名。
+- `settings` of a prompt: the prompt's own settings, with the model sets, menu ids and parameters of both stages. The fields are the image settings in the `settings` of the batch. `null` follows the settings of the batch.
+- `round`: the last round of images, or `null` before the first one. `groups` lists the prompts to draw and their number of images, in the order of drawing. In the `direct` mode there is only one group, and its `promptId` is `null`. `round` stays the same when the user edits or deletes a prompt later. The progress of the round is the number of `images` whose `round` equals `number` and whose `state` is `complete`, divided by the sum of `imageCount`.
+- `images`: sorted by round, group and image number, so new images come last. `promptId` is the prompt that the image was drawn with, which may no longer be in `prompts`. It is `null` in the `direct` mode.
+- `appliedMenus`: all menus that the groups of this round use, in the order of the library. Each stage uses those in its `menuIds`. When `drawAfterPrompts` is `true`, the field has its value from the start of prompt generation.
+- `progress`: the current sampling progress of the batch that is drawing, or `null` when no batch is drawing. In the `status` of a batch, `samplingStep` is always 0 and `stage` is always `first`, so show the values of `progress` instead. The sampling progress changes often. Sending it separately avoids sending all batches again at every step.
+- `clearsOnExit`: `clear_on_exit` of the config file. When it is `true`, ending the server with Ctrl+C or by closing the terminal window permanently deletes all batches, images and reference images. Logging off or shutting down deletes nothing. The value does not change while the server runs.
+- `resources`: a value that the server cannot read is `null`. This includes values that the GPU does not report.
+- `loras`: paths relative to `lora_dirs` of the config file, with `\` between folders and with the file extension.
 
-## 引擎
+## Engine
 
-`engine` 的值是 `basalt` 或 `comfyUi`。
+`engine` is `basalt` or `comfyUi`.
 
 ### `GET /api/engine`
 
-目前的引擎狀態，與 `GET /api/events` 的 `engine` 相同。
+The current engine state, the same as `engine` in `GET /api/events`.
 
-回應：
+Response:
 
 ```json
 { "state": "failed", "engine": "basalt", "reason": "basalt 在 120 秒內沒有就緒" }
@@ -263,15 +263,15 @@ server 重新啟動後，`revision` 仍然比之前大，所以重新連線後�
 
 ### `POST /api/engine/start`
 
-啟動引擎，或切換到這個引擎。其他批次正在使用另一個引擎時，回傳 409。回應是引擎先進入的狀態，就緒後的狀態由 `GET /api/events` 傳送。
+Starts the engine, or switches to it. Returns 409 when a batch is using the other engine. The response is the state that the engine enters first. `GET /api/events` sends the state once the engine is ready.
 
-請求：
+Request:
 
 ```json
 { "engine": "basalt" }
 ```
 
-回應：
+Response:
 
 ```json
 { "state": "starting", "engine": "basalt" }
@@ -279,9 +279,9 @@ server 重新啟動後，`revision` 仍然比之前大，所以重新連線後�
 
 ### `POST /api/engine/stop`
 
-停止引擎，並中斷佇列裡的全部批次。沒有請求內容。
+Stops the engine and interrupts every batch in the queue. The request has no body.
 
-回應：
+Response:
 
 ```json
 { "state": "stopping", "engine": "basalt" }
@@ -289,9 +289,9 @@ server 重新啟動後，`revision` 仍然比之前大，所以重新連線後�
 
 ### `POST /api/engine/retry`
 
-重新啟動失敗的引擎。引擎沒有失敗時，回傳 409。沒有請求內容。
+Starts a failed engine again. Returns 409 when the engine has not failed. The request has no body.
 
-回應：
+Response:
 
 ```json
 { "state": "starting", "engine": "basalt" }
@@ -299,21 +299,21 @@ server 重新啟動後，`revision` 仍然比之前大，所以重新連線後�
 
 ### `GET /api/engine/output`
 
-最近啟動的引擎的最後 200 行輸出。還沒有啟動過引擎時是空陣列。
+The last 200 lines of output of the engine that was started last. The array is empty before the first start of an engine.
 
-回應：
+Response:
 
 ```json
 ["loading the model", "ready"]
 ```
 
-## 批次
+## Batches
 
 ### `POST /api/batches`
 
-以預設值新增編輯中的批次。生圖設定使用上一次送出時記住的基座，兩個 seed 是隨機，還沒有記住時使用設定檔裡第一個模型組合的預設值。沒有請求內容。回應是新批次的編號。
+Adds a batch in the `draft` status with the default values. Its image settings are the base that the server remembered at the last submission, with both seeds random. Before the first submission, they are the defaults of the first model set in the config file. The request has no body. The response is the id of the new batch.
 
-回應：
+Response:
 
 ```json
 { "id": "5f0c1b7a9e3d4c2f8a6b0d1e2f3a4b5c" }
@@ -321,15 +321,15 @@ server 重新啟動後，`revision` 仍然比之前大，所以重新連線後�
 
 ### `PUT /api/batches/{batchId}`
 
-儲存提示詞清單與設定。成功時回傳 204，不能修改時回傳 409，內容不變：
+Saves the prompts and the settings. Returns 204. Returns 409 and changes nothing when the status does not allow the edit:
 
-- 編輯中與待確認：可以修改全部內容。
-- 完成與取消：`promptMode` 是 `generate` 時，可以修改 `prompts`，包含每一則的 `settings`。批次的 `settings` 必須和目前的相同。
-- 其他狀態：不能修改。
+- `draft` and `review`: everything can change.
+- `done` and `cancelled`: when `promptMode` is `generate`, `prompts` can change, including the `settings` of each prompt. The `settings` of the batch must be the same as the current ones.
+- Other statuses: nothing can change.
 
-任何一組的數值超出範圍時回傳 400，並寫出是第幾則。
+Returns 400 when a value of any group is out of range, and names the number of the prompt.
 
-請求：
+Request:
 
 ```json
 {
@@ -372,7 +372,7 @@ server 重新啟動後，`revision` 仍然比之前大，所以重新連線後�
   "settings": {
     "promptMode": "generate",
     "systemPrompt": "",
-    "userPrompt": "海岸的燈塔",
+    "userPrompt": "a lighthouse on the coast",
     "reference": null,
     "promptCount": 4,
     "dynamicPrompts": false,
@@ -407,48 +407,48 @@ server 重新啟動後，`revision` 仍然比之前大，所以重新連線後�
 
 ### `DELETE /api/batches/{batchId}`
 
-永久刪除批次、它的全部圖片與圖片紀錄，以及沒有其他批次使用的參考圖，不進資源回收筒。只接受編輯中、待確認、中斷、完成或取消的批次，其他狀態回傳 409，要先取消。成功時回傳 204。
+Permanently deletes the batch, all of its images and image records, and the reference image unless another batch uses it. Nothing goes into the recycle bin. Only `draft`, `review`, `interrupted`, `done` and `cancelled` batches can be deleted. For any other status the server returns 409, and the user must cancel the batch first. Returns 204 on success.
 
-圖片或批次的檔案無法刪除時回傳 500，批次會保留。這時有圖片的批次會變成中斷，`reason` 說明刪除沒有完成，再刪除一次就會刪除其餘的檔案。
+Returns 500 and keeps the batch when the file of an image or of the batch cannot be deleted. A batch with images then becomes `interrupted`, and `reason` says that the deletion is not finished. Deleting it again deletes the remaining files.
 
-下列檔案會留在磁碟，這時仍然回傳 204，server 的紀錄會寫出檔名：
+These files stay on the disk. The server still returns 204, and its log names them:
 
-- 無法讀取的圖片紀錄與它的圖片，因為 server 無法判斷它屬於哪個批次。
-- 無法刪除的參考圖。
+- An unreadable image record and its image, because the server cannot tell which batch it belongs to.
+- A reference image that cannot be deleted.
 
 ### `PUT /api/batches/{batchId}/name`
 
-改名，任何狀態都可以使用。名稱是空白時回傳 400。成功時回傳 204。
+Renames a batch of any status. Returns 400 when the name is blank. Returns 204 on success.
 
-請求：
+Request:
 
 ```json
-{ "name": "海岸燈塔" }
+{ "name": "Lighthouse" }
 ```
 
 ### `POST /api/batches/{batchId}/duplicate`
 
-複製批次，任何狀態都可以使用，原本的批次不變。複本的名稱是複製的時間，和新增批次相同。複本包含設定、參考圖與每一則提示詞的獨立設定，不包含圖片。原本有提示詞清單，而且 `promptMode` 是 `generate` 時，複本是待確認並包含清單，否則是編輯中。`deletedMenuNames` 是原批次套用過，但已經刪除的選單。沒有請求內容。
+Copies a batch of any status. The original batch does not change. The name of the copy is the time of copying, as for a new batch. The copy has the settings, the reference image and the own settings of each prompt, but no images. When the original has prompts and its `promptMode` is `generate`, the copy is in the `review` status and has the prompts. Otherwise it is a `draft`. `deletedMenuNames` are the menus that the original used and that no longer exist. The request has no body.
 
-回應：
+Response:
 
 ```json
-{ "batchId": "3a4b5c6d7e8f90a1b2c3d4e5f6071829", "deletedMenuNames": ["柔和光線"] }
+{ "batchId": "3a4b5c6d7e8f90a1b2c3d4e5f6071829", "deletedMenuNames": ["Soft light"] }
 ```
 
 ### `POST /api/batches/{batchId}/submit`
 
-送出批次並排隊。`work` 是 `prompts` 時產生提示詞，是 `images` 時開始新的一輪生圖。完成與取消的批次也可以再次生圖，但不能產生提示詞。其他狀態與不允許的工作回傳 409。
+Submits the batch and puts it into the queue. With `prompts` as `work`, the server writes the prompts. With `images`, it starts a new round of images. `done` and `cancelled` batches can draw again too, but cannot write prompts. Returns 409 for other statuses and for work that the status does not allow.
 
-基座可以修改的批次送出成功時，server 記住它的生圖設定，兩個 seed 除外，作為新批次的預設值。
+After a successful submission of a batch whose base can be edited, the server remembers its image settings, except both seeds, as the defaults for new batches.
 
-`promptIds` 是這一輪要畫的提示詞，依清單的順序畫。值是 `null` 或沒有這個欄位時，畫每一則。下列情況回傳 400：陣列是空的、包含不存在的編號、`work` 是 `prompts`，或 `promptMode` 是 `direct`。
+`promptIds` are the prompts to draw in this round, in the order of the list. When the value is `null` or the field is missing, the round draws every prompt. Returns 400 when the array is empty, when it has an unknown id, when `work` is `prompts`, or when `promptMode` is `direct`.
 
-批次的 `drawAfterPrompts` 是 `true` 時，整批提示詞完成後直接開始生圖。送出 `prompts` 時就檢查生圖需要的條件，並存下選單。
+When `drawAfterPrompts` of the batch is `true`, drawing starts as soon as all prompts are written. The submission of `prompts` then already checks what drawing needs, and saves the menus.
 
-沒有通過檢查時回傳 400，動態提示詞的錯誤會寫出位置，缺少的 LoRA 檔案會全部列出。選單檔裡的權重或倍率可能超出範圍，例如手動修改過，套用這種選單時也回傳 400，並寫出選單名稱。只檢查這一輪要畫的組，原因來自某一組的獨立設定時，`message` 以「第 2 則：」這樣的文字開頭。成功時回傳 204。
+Returns 400 when a check fails. For an error in the dynamic prompts, the message gives the position. For missing LoRA files, it lists all of them. A menu file can have a weight or a multiplier that is out of range, for example after an edit by hand. A batch that uses such a menu gets a 400 with the name of the menu. The server checks only the groups that this round draws. When the reason comes from the own settings of a prompt, `message` starts with a text such as 「第 2 則：」 (prompt 2). Returns 204 on success.
 
-請求：
+Request:
 
 ```json
 { "work": "images", "promptIds": ["prompt-2"] }
@@ -456,42 +456,42 @@ server 重新啟動後，`revision` 仍然比之前大，所以重新連線後�
 
 ### `POST /api/batches/{batchId}/prompts/{promptId}/regenerate`
 
-重新產生一則提示詞。批次的狀態不是待確認時，回傳 409。沒有請求內容。成功時回傳 204。
+Writes one prompt again. Returns 409 when the status of the batch is not `review`. The request has no body. Returns 204 on success.
 
 ### `POST /api/batches/{batchId}/cancel`
 
-取消產生提示詞、排隊、生圖、暫停或中斷的批次。批次有任何一輪完成的圖片時，狀態改為取消，圖片全部保留。沒有請求內容。成功時回傳 204。
+Cancels a batch that is writing prompts, waiting in the queue, drawing, paused or interrupted. When the batch has a finished image from any round, its status becomes `cancelled` and all images stay. The request has no body. Returns 204 on success.
 
 ### `POST /api/batches/{batchId}/resume`
 
-繼續中斷的批次，檢查與送出時相同。沒有請求內容。成功時回傳 204。
+Resumes an interrupted batch. The checks are the same as for a submission. The request has no body. Returns 204 on success.
 
 ### `POST /api/batches/{batchId}/continue`
 
-讓暫停的批次在記憶體低於警戒值時仍然繼續。沒有請求內容。成功時回傳 204。
+Lets a paused batch go on although the memory is below the warning values. The request has no body. Returns 204 on success.
 
-## 提示詞
+## Prompts
 
 ### `POST /api/prompts/preview`
 
-展開動態提示詞 5 次，不啟動引擎。語法錯誤也回傳 200，由 `kind` 區分。
+Expands the dynamic prompt 5 times without starting an engine. A syntax error also returns 200. `kind` tells the two apart.
 
-請求：
+Request:
 
 ```json
-{ "dynamicSeed": { "mode": "random" }, "userPrompt": "清晨的{湖泊|谷地}" }
+{ "dynamicSeed": { "mode": "random" }, "userPrompt": "{a lake|a valley} at dawn" }
 ```
 
-展開成功的回應：
+The response after a successful expansion:
 
 ```json
 {
   "kind": "expanded",
-  "texts": ["清晨的湖泊", "清晨的谷地", "清晨的湖泊", "清晨的湖泊", "清晨的谷地"]
+  "texts": ["a lake at dawn", "a valley at dawn", "a lake at dawn", "a lake at dawn", "a valley at dawn"]
 }
 ```
 
-語法錯誤的回應，`position` 是第一個錯誤字元的 UTF-16 索引，從 0 開始：
+The response for a syntax error. `position` is the UTF-16 index of the first wrong character, counted from 0:
 
 ```json
 { "kind": "invalid", "message": "找不到 wildcard 檔案「season」", "position": 3 }
@@ -499,24 +499,24 @@ server 重新啟動後，`revision` 仍然比之前大，所以重新連線後�
 
 ### `PUT /api/templates`
 
-儲存範本，並取代 `kind` 與 `name` 都相同的範本。`kind` 是 `system` 或 `user`。名稱是空白時回傳 400。成功時回傳 204。
+Saves a template and replaces the one with the same `kind` and `name`. `kind` is `system` or `user`. Returns 400 when the name is blank. Returns 204 on success.
 
-請求：
+Request:
 
 ```json
-{ "kind": "user", "name": "湖泊", "text": "清晨的湖泊，岸邊有倒木。" }
+{ "kind": "user", "name": "Lake", "text": "A lake at dawn with a fallen tree on the shore." }
 ```
 
 ### `POST /api/references`
 
-上傳參考圖。請求內容直接是圖片的位元組，不是 JSON，也不是表單。檔名放在查詢參數，例如 `/api/references?fileName=lake.png`，只用來顯示。
+Uploads a reference image. The body is the bytes of the image, neither JSON nor a form. The file name goes into the query, for example `/api/references?fileName=lake.png`, and is only for display.
 
-- 格式必須是 PNG、JPEG 或 WebP，依內容判斷，其他格式回傳 400。
-- 最多 20 MiB，超過時回傳 413。
+- The format must be PNG, JPEG or WebP. The server decides by the content and returns 400 for any other format.
+- The limit is 20 MiB. Above it, the server returns 413.
 
-這個端點只儲存圖片。把回應放進批次設定的 `reference` 並儲存後，批次才會使用。
+This endpoint only stores the image. A batch uses it after the response is saved as `reference` in the settings of the batch.
 
-回應：
+Response:
 
 ```json
 { "id": "0a1b2c3d4e5f60718293a4b5c6d7e8f9", "fileName": "lake.png" }
@@ -524,15 +524,15 @@ server 重新啟動後，`revision` 仍然比之前大，所以重新連線後�
 
 ### `GET /api/references/{referenceId}`
 
-參考圖，內容與上傳時相同，`Content-Type` 是 `image/png`、`image/jpeg` 或 `image/webp`。編號不存在或格式不正確時回傳 404。回應有 `Cache-Control: no-store`，所以刪除的圖片不會留在瀏覽器的快取裡。
+The reference image as it was uploaded. `Content-Type` is `image/png`, `image/jpeg` or `image/webp`. Returns 404 when the id does not exist or has a wrong format. The response has `Cache-Control: no-store`, so deleted images do not stay in the cache of the browser.
 
-## LoRA 選單
+## LoRA menus
 
 ### `POST /api/menus`
 
-在最後新增一份空的選單。沒有請求內容。回應是新選單的編號。
+Adds an empty menu at the end. The request has no body. The response is the id of the new menu.
 
-回應：
+Response:
 
 ```json
 { "id": "c3d4e5f60718293a4b5c6d7e8f90a1b2" }
@@ -540,9 +540,9 @@ server 重新啟動後，`revision` 仍然比之前大，所以重新連線後�
 
 ### `PUT /api/menus/order`
 
-改變選單的順序。`menuIds` 必須包含每份選單的編號，否則回傳 409。成功時回傳 204。
+Changes the order of the menus. Returns 409 unless `menuIds` has the id of every menu. Returns 204 on success.
 
-請求：
+Request:
 
 ```json
 { "menuIds": ["c3d4e5f60718293a4b5c6d7e8f90a1b2", "0718293a4b5c6d7e8f90a1b2c3d4e5f6"] }
@@ -550,9 +550,9 @@ server 重新啟動後，`revision` 仍然比之前大，所以重新連線後�
 
 ### `PUT /api/menus/{menuId}`
 
-儲存選單的內容。新增的項目不在 `loras` 清單裡時，回傳 400，包含排除資料夾的檔案與絕對路徑。`weight`、`minMultiplier` 或 `maxMultiplier` 不在 -10 到 10 之間時，也回傳 400，`message` 會寫出是哪個 LoRA 或欄位。成功時回傳 204。
+Saves the content of a menu. Returns 400 when a new item is not in `loras`, which includes files in excluded folders and absolute paths. Also returns 400 when `weight`, `minMultiplier` or `maxMultiplier` is not between -10 and 10, and `message` names the LoRA or the field. Returns 204 on success.
 
-請求：
+Request:
 
 ```json
 {
@@ -565,23 +565,23 @@ server 重新啟動後，`revision` 仍然比之前大，所以重新連線後�
 
 ### `DELETE /api/menus/{menuId}`
 
-刪除選單，並從還沒有存下選單內容的批次移除。成功時回傳 204。
+Deletes a menu, and removes it from every batch that has not saved the content of its menus yet. Returns 204 on success.
 
 ### `PUT /api/menus/{menuId}/name`
 
-改名。名稱是空白時回傳 400。成功時回傳 204。
+Renames a menu. Returns 400 when the name is blank. Returns 204 on success.
 
-請求：
+Request:
 
 ```json
-{ "name": "黃昏光線" }
+{ "name": "Evening light" }
 ```
 
 ### `POST /api/menus/{menuId}/duplicate`
 
-複製選單，放在原本的選單後面。沒有請求內容。回應是複本的編號。
+Copies a menu and puts the copy after the original. The request has no body. The response is the id of the copy.
 
-回應：
+Response:
 
 ```json
 { "id": "0718293a4b5c6d7e8f90a1b2c3d4e5f6" }
@@ -589,23 +589,23 @@ server 重新啟動後，`revision` 仍然比之前大，所以重新連線後�
 
 ### `POST /api/loras/rescan`
 
-重新掃描 LoRA 資料夾。沒有請求內容。成功時回傳 204，新的清單由 `GET /api/events` 傳送。
+Scans the LoRA folders again. The request has no body. Returns 204, and `GET /api/events` sends the new list.
 
-## 圖片
+## Images
 
 ### `GET /api/images/{imageId}`
 
-PNG 圖片，`Content-Type` 是 `image/png`。未完成的圖片回傳 404。回應有 `Cache-Control: no-store`，所以刪除的圖片不會留在瀏覽器的快取裡。
+The PNG image, with `image/png` as `Content-Type`. Returns 404 for an image that is not finished. The response has `Cache-Control: no-store`, so deleted images do not stay in the cache of the browser.
 
 ### `DELETE /api/images/{imageId}`
 
-永久刪除一張圖片與它的紀錄，不進資源回收筒。只接受完成或取消的批次，其他狀態回傳 409。刪除最後一張圖片後，批次仍然保留。檔案無法刪除時回傳 500，再刪除一次就會刪除其餘的檔案。成功時回傳 204。
+Permanently deletes one image and its record. Nothing goes into the recycle bin. Returns 409 unless the batch is `done` or `cancelled`. The batch stays after its last image is deleted. Returns 500 when a file cannot be deleted, and deleting the image again deletes the remaining files. Returns 204 on success.
 
 ### `POST /api/images/{imageId}/redraw`
 
-以圖片的紀錄重畫，建立只有一張圖的新批次並排隊。新批次保留原批次的參考圖。沒有請求內容。回應是新批次的編號。
+Draws an image again from its record, as a new batch with one image that goes into the queue. The new batch keeps the reference image of the original batch. The request has no body. The response is the id of the new batch.
 
-回應：
+Response:
 
 ```json
 { "id": "18293a4b5c6d7e8f90a1b2c3d4e5f607" }
@@ -613,50 +613,50 @@ PNG 圖片，`Content-Type` 是 `image/png`。未完成的圖片回傳 404。回
 
 ### `POST /api/images/{imageId}/restore`
 
-以畫這張圖時的設定建立編輯中的新批次，包含原批次的參考圖。`loraSeed` 與 `samplingSeed` 都是隨機。`deletedMenuNames` 是這張圖套用過，但已經刪除的選單。沒有請求內容。
+Creates a new `draft` batch with the settings that the image was drawn with and the reference image of the original batch. `loraSeed` and `samplingSeed` are random. `deletedMenuNames` are the menus that the image used and that no longer exist. The request has no body.
 
-回應：
+Response:
 
 ```json
-{ "batchId": "293a4b5c6d7e8f90a1b2c3d4e5f60718", "deletedMenuNames": ["柔和光線"] }
+{ "batchId": "293a4b5c6d7e8f90a1b2c3d4e5f60718", "deletedMenuNames": ["Soft light"] }
 ```
 
-## server 狀態
+## Server status
 
 ### `GET /api/health`
 
-server 可以回應時，一律是下列內容。
+Always returns this content when the server can answer.
 
-回應：
+Response:
 
 ```json
 { "status": "ok" }
 ```
 
-## 介面的檔案
+## Files of the UI
 
-設定檔的 `ui_dir` 指定 `packages/studio` 匯出的資料夾，server 由這裡提供介面。沒有設定時，只提供 `/api`，`/` 回傳 404。
+`ui_dir` in the config file names the folder that `packages/studio` exports, and the server serves the UI from it. Without it, the server has only `/api`, and `/` returns 404.
 
-- `/` 是 `index.html`，`/loras` 是 `loras.html`，其他路徑是同名的檔案。沒有檔案時回傳 404，沒有內容。
-- 來源檢查也適用於這些檔案。
-- 檔案不能放進任何網頁的 `frame`。
-- `/_next/static/` 的檔名會隨內容改變，所以瀏覽器可以一直使用快取。其他檔案每次都向 server 確認。
-- `ui_dir` 裡沒有 `index.html` 時，server 不會啟動。先執行 `pnpm -F studio build`。之後重新建置介面時，不需要重新啟動 server。
+- `/` is `index.html`, `/loras` is `loras.html`, and every other path is the file of the same name. A missing file returns 404 without content.
+- The origin check applies to these files too.
+- No web page can show these files in a `frame`.
+- The file names in `/_next/static/` change with their content, so the browser can keep them in its cache for good. It asks the server about every other file each time.
+- The server does not start when `ui_dir` has no `index.html`. Run `pnpm -F studio build` first. Building the UI again later needs no restart of the server.
 
-開發介面時，先啟動 server，再執行 `pnpm -F studio dev` 並開啟 `http://127.0.0.1:4601`。`next dev` 把 `/api` 轉送到 port 4600，並且自己檢查 `Host` 與 `Origin`，所以 server 的來源檢查不變。
+To develop the UI, start the server, run `pnpm -F studio dev` and open `http://127.0.0.1:4601`. `next dev` forwards `/api` to port 4600 and checks `Host` and `Origin` itself, so the origin check of the server stays the same.
 
-## 假的引擎
+## Fake engines
 
-沒有 GPU 或模型時，可以用 `--fake-engines` 啟動 server。這個參數以 `fake-engine` 代替 basalt 與 ComfyUI，只有 debug build 可以使用。
+Without a GPU or the models, start the server with `--fake-engines`. This option replaces basalt and ComfyUI with `fake-engine`. Only a debug build has it.
 
 ```powershell
 cargo build
 cargo run -- --fake-engines --config <config-path>
 ```
 
-- 先執行 `cargo build`，因為 `cargo run` 不會建置 `fake-engine`。
-- 設定檔不需要 `[basalt]` 與 `[comfyui]`，但仍然需要 `lora_exclude_dirs` 與至少一組 `model_sets`。
-- 假的引擎使用可用的 port，所以可以和使用者自己開啟的 ComfyUI 同時執行。
-- 可用記憶體不足時，不會拒絕啟動引擎，也不會暫停佇列或結束引擎。介面仍然顯示實際的數值。
-- LoRA 的檢查與真正的引擎相同。
-- 把 `data_dir` 設為測試用的資料夾，避免測試資料和自己的圖片混在一起。
+- Run `cargo build` first, because `cargo run` does not build `fake-engine`.
+- The config file does not need `[basalt]` and `[comfyui]`, but it still needs `lora_exclude_dirs` and at least one of `model_sets`.
+- The fake engines use free ports, so they can run next to a ComfyUI that the user has opened.
+- Low memory neither refuses the start of an engine, pauses the queue nor ends an engine. The UI still shows the real values.
+- The LoRA checks are the same as with the real engines.
+- Set `data_dir` to a folder for tests, so that test data does not mix with your own images.
