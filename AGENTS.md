@@ -6,6 +6,7 @@ This repo holds only project facts and project rules. How to delegate, choose a 
 
 - Put a project fact or a rule learned from a mistake in this file or the matching `.agents/docs/` file, not only in one agent's private memory.
 - Write this file, `.agents/docs/`, `.agents/skills/`, and `specs/README.md` in English, without bold text.
+- Write the documents of the code in English, such as the `README.md` and `API.md` of a package. Text that the UI shows stays in Chinese, and a quote of it in a document does too.
 - Put one-off research and review reports in `.agents/research/`, outside the routing table below.
 - Ask the user before changing `.agents/skills/`, `skills-lock.json`, or a husky hook.
 
