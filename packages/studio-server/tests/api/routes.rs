@@ -84,7 +84,7 @@ async fn picture_that_was_moved_away_is_404_without_its_path() {
 async fn batch_can_be_paused_continued_cancelled_and_resumed() {
     let studio = Studio::new();
     studio.clients.hold();
-    let id = studio.direct_draft(|settings| settings.images_per_prompt = 3);
+    let id = studio.direct_draft(|settings| settings.image.images_per_prompt = 3);
     studio.submit_images(&id);
     studio.wait_for_jobs(1).await;
     let api = Api::serve(&studio).await;
@@ -203,7 +203,7 @@ async fn image_of_a_batch_that_is_drawn_is_refused() {
     let studio = Studio::new();
     let api = Api::serve(&studio).await;
     studio.clients.hold();
-    let id = studio.direct_draft(|settings| settings.images_per_prompt = 2);
+    let id = studio.direct_draft(|settings| settings.image.images_per_prompt = 2);
     studio.submit_images(&id);
     studio.clients.release(1);
     studio.wait_for_jobs(2).await;

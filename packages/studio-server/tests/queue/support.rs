@@ -169,8 +169,8 @@ impl Studio {
         self.edit(&id, |settings| {
             settings.prompt_mode = PromptMode::Direct;
             settings.user_prompt = "a mountain lake".to_string();
-            settings.images_per_prompt = 1;
-            settings.second_stage.enabled = false;
+            settings.image.images_per_prompt = 1;
+            settings.image.second_stage.enabled = false;
             change(settings);
         })
         .unwrap();

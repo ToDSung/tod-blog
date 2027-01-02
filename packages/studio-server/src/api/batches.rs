@@ -26,6 +26,10 @@ pub fn routes() -> Router<BatchQueue> {
         .route("/batches/{batch_id}", put(save).delete(delete))
         .route("/batches/{batch_id}/name", put(rename))
         .route("/batches/{batch_id}/duplicate", post(duplicate))
+        .route(
+            "/batches/{batch_id}/save-as-defaults",
+            post(save_as_defaults),
+        )
         .route("/batches/{batch_id}/submit", post(submit))
         .route("/batches/{batch_id}/cancel", post(cancel))
         .route("/batches/{batch_id}/resume", post(resume))
@@ -66,6 +70,10 @@ async fn rename(
     Json(NewName { name }): Json<NewName>,
 ) -> Done {
     done(queue, move |queue| queue.rename_batch(&batch_id, &name)).await
+}
+
+async fn save_as_defaults(State(queue): State<BatchQueue>, Path(batch_id): Path<String>) -> Done {
+    done(queue, move |queue| queue.save_as_defaults(&batch_id)).await
 }
 
 async fn submit(

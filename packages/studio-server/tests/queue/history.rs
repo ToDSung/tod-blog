@@ -11,12 +11,12 @@ async fn drawn_batch(studio: &Studio) -> (String, [String; 2]) {
     let id = studio.direct_draft(|settings| {
         settings.user_prompt = "a {lake|valley}".to_string();
         settings.dynamic_prompts = true;
-        settings.images_per_prompt = 2;
-        settings.first_stage.menu_ids = vec![menus[0].clone()];
-        settings.first_stage.steps = 7;
-        settings.second_stage.enabled = true;
-        settings.second_stage.denoise = 0.4;
-        settings.second_stage.stage.menu_ids = vec![menus[1].clone()];
+        settings.image.images_per_prompt = 2;
+        settings.image.first_stage.menu_ids = vec![menus[0].clone()];
+        settings.image.first_stage.steps = 7;
+        settings.image.second_stage.enabled = true;
+        settings.image.second_stage.denoise = 0.4;
+        settings.image.second_stage.stage.menu_ids = vec![menus[1].clone()];
     });
     studio.drawn_image(&id).await;
     (id, menus)
@@ -83,14 +83,17 @@ async fn restored_settings_are_a_draft_as_fr_9_8_says() {
     assert_eq!(settings.user_prompt, record.prompt);
     assert!(!settings.dynamic_prompts);
     let (sampling, lora) = (record.sampling_seed, record.lora_seed);
-    assert_eq!(settings.sampling_seed, Seed::Fixed { value: sampling });
-    assert_eq!(settings.lora_seed, Seed::Fixed { value: lora });
-    assert_eq!(settings.images_per_prompt, 2);
-    assert_eq!(settings.first_stage.steps, 7);
-    assert_eq!(settings.first_stage.menu_ids, [menus[0].clone()]);
-    assert!(settings.second_stage.enabled);
-    assert_eq!(settings.second_stage.denoise, 0.4);
-    assert!(settings.second_stage.stage.menu_ids.is_empty());
+    assert_eq!(
+        settings.image.sampling_seed,
+        Seed::Fixed { value: sampling }
+    );
+    assert_eq!(settings.image.lora_seed, Seed::Fixed { value: lora });
+    assert_eq!(settings.image.images_per_prompt, 2);
+    assert_eq!(settings.image.first_stage.steps, 7);
+    assert_eq!(settings.image.first_stage.menu_ids, [menus[0].clone()]);
+    assert!(settings.image.second_stage.enabled);
+    assert_eq!(settings.image.second_stage.denoise, 0.4);
+    assert!(settings.image.second_stage.stage.menu_ids.is_empty());
     // The name from the copy in the batch, because the menu is gone.
     assert_eq!(restored.deleted_menu_names, ["新選單"]);
 
@@ -109,9 +112,9 @@ async fn done_batch_with_prompts(studio: &Studio) -> (String, [String; 2]) {
     studio
         .edit(&id, |settings| {
             settings.reference = Some(reference);
-            settings.first_stage.menu_ids = vec![menus[0].clone()];
-            settings.second_stage.enabled = true;
-            settings.second_stage.stage.menu_ids = vec![menus[1].clone()];
+            settings.image.first_stage.menu_ids = vec![menus[0].clone()];
+            settings.image.second_stage.enabled = true;
+            settings.image.second_stage.stage.menu_ids = vec![menus[1].clone()];
         })
         .unwrap();
     studio.submit_images(&id);
@@ -143,10 +146,10 @@ async fn ac_62_copy_keeps_the_prompts_and_names_the_deleted_menu() {
     assert!(copy.images.is_empty());
     assert_eq!(copy.applied_menus, None);
     let mut settings = original.settings.clone();
-    settings.second_stage.stage.menu_ids.clear();
+    settings.image.second_stage.stage.menu_ids.clear();
     assert_eq!(copy.settings, settings);
     assert!(copy.settings.reference.is_some());
-    assert_eq!(copy.settings.first_stage.menu_ids, [menus[0].clone()]);
+    assert_eq!(copy.settings.image.first_stage.menu_ids, [menus[0].clone()]);
 
     assert_eq!(studio.batch(&id), original);
     assert_eq!(original.images.len(), 2);

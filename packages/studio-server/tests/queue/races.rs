@@ -98,13 +98,13 @@ async fn submitted_batch_is_either_complete_or_untouched_by_an_edit_or_a_deletio
     let blocker = studio.direct_draft(|_| {});
     studio.submit_images(&blocker);
     for _ in 0..20 {
-        let id = studio.direct_draft(|settings| settings.width = 512);
+        let id = studio.direct_draft(|settings| settings.image.width = 512);
         let (submitted, edited, deleted) = thread::scope(|scope| {
             let submit = scope.spawn(|| studio.queue.submit_batch(&id, Work::Images));
             let edit = scope.spawn(|| {
                 let batch = studio.queue.snapshot().batches;
                 let mut batch = batch.into_iter().find(|batch| batch.id == id)?;
-                batch.settings.width = 768;
+                batch.settings.image.width = 768;
                 let content = studio_server::batch::BatchContent {
                     prompts: batch.prompts,
                     settings: batch.settings,
@@ -123,7 +123,10 @@ async fn submitted_batch_is_either_complete_or_untouched_by_an_edit_or_a_deletio
         assert_eq!(batch.is_some(), submitted.is_ok());
         if let Some(batch) = batch {
             let is_edited = matches!(edited, Some(Ok(())));
-            assert_eq!(batch.settings.width, if is_edited { 768 } else { 512 });
+            assert_eq!(
+                batch.settings.image.width,
+                if is_edited { 768 } else { 512 }
+            );
             assert!(studio.queue.snapshot().queue.contains(&id));
         }
     }
@@ -141,7 +144,7 @@ async fn failed_write_changes_nothing() {
         studio.queue.submit_batch(&id, Work::Images).unwrap_err(),
         studio.queue.rename_batch(&id, "lakes").unwrap_err(),
         studio
-            .edit(&id, |settings| settings.width = 512)
+            .edit(&id, |settings| settings.image.width = 512)
             .unwrap_err(),
         studio.queue.delete_batch(&id).unwrap_err(),
     ];
@@ -185,7 +188,7 @@ async fn records_that_a_failed_resume_or_cancel_deleted_raise_the_revision() {
     for resumes in [true, false] {
         let studio = Studio::new();
         studio.clients.hold();
-        let id = studio.direct_draft(|settings| settings.images_per_prompt = 2);
+        let id = studio.direct_draft(|settings| settings.image.images_per_prompt = 2);
         studio.submit_images(&id);
         studio.clients.release(1);
         studio.wait_for_jobs(2).await;
@@ -215,8 +218,8 @@ async fn record_without_its_picture_is_drawn_again_after_a_resume() {
     let menu = studio.menu(&[(MIST, 1.0)]);
     studio.clients.hold();
     let id = studio.direct_draft(|settings| {
-        settings.images_per_prompt = 2;
-        settings.first_stage.menu_ids = vec![menu];
+        settings.image.images_per_prompt = 2;
+        settings.image.first_stage.menu_ids = vec![menu];
     });
     studio.submit_images(&id);
     studio.clients.release(1);

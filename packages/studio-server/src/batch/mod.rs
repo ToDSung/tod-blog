@@ -12,6 +12,7 @@ pub use data::{
 pub use record::{BatchImage, ImageRecord, ImageState, SecondStageRecord, StageRecord};
 pub use seed::{Seed, SeedValue};
 pub use settings::{
-    BatchSettings, PromptMode, ReferenceImage, SecondStageSettings, StageSettings, Upscale,
+    BatchSettings, ImageSettings, PromptMode, ReferenceImage, SecondStageSettings, StageSettings,
+    Upscale,
 };
 pub use status::{BatchStatus, PendingWork, Stage};

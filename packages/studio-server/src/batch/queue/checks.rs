@@ -1,17 +1,28 @@
 //! Whether a batch may enter the queue. The errors are texts for the user.
 
-use crate::batch::{AppliedMenus, BatchSettings, ImageRecord, StageSettings, Upscale, limits};
+use crate::batch::{
+    AppliedMenus, BatchSettings, ImageRecord, ImageSettings, StageSettings, Upscale, limits,
+};
 use crate::config::{Config, ModelSet};
 use crate::lora::{LoraFolderError, LoraFolders, LoraMenu, MissingLoras, check_ranges};
 use crate::template::{self, Template, WildcardSource};
 
 const SECOND_STAGE: &str = "第二段的 ";
 
-/// The ranges of FR-7.2 and FR-10.2. A second stage that is off is not checked.
 pub fn check_numbers(settings: &BatchSettings) -> Result<(), String> {
+    check_prompt_count(settings)?;
+    check_image_numbers(&settings.image)
+}
+
+fn check_prompt_count(settings: &BatchSettings) -> Result<(), String> {
     if settings.prompt_count == 0 {
         return Err("則數要是 1 以上的整數。".to_string());
     }
+    Ok(())
+}
+
+/// The ranges of FR-7.2 and FR-10.2. A second stage that is off is not checked.
+fn check_image_numbers(settings: &ImageSettings) -> Result<(), String> {
     for (label, side) in [("寬", settings.width), ("高", settings.height)] {
         if !limits::is_valid_side(side) {
             let (min, max) = (limits::SIDE.start(), limits::SIDE.end());
@@ -55,7 +66,12 @@ fn check_stage_numbers(stage: &StageSettings, prefix: &str) -> Result<(), String
 /// Everything that decides whether these settings can be drawn, except the LoRAs.
 /// The config file can change, so a batch that passed once can fail later.
 pub fn check_settings(settings: &BatchSettings, config: &Config) -> Result<(), String> {
-    check_numbers(settings)?;
+    check_prompt_count(settings)?;
+    check_image_settings(&settings.image, config)
+}
+
+pub fn check_image_settings(settings: &ImageSettings, config: &Config) -> Result<(), String> {
+    check_image_numbers(settings)?;
     let second = &settings.second_stage;
     let first_prefix = if second.enabled { "第一段的 " } else { "" };
     let first_set = check_stage_names(&settings.first_stage, config, first_prefix)?;

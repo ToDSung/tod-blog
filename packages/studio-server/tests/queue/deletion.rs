@@ -39,7 +39,7 @@ fn reference(studio: &Studio) -> ReferenceImage {
 /// A batch with two images, and with this reference image.
 async fn done_batch(studio: &Studio, reference: Option<&ReferenceImage>) -> String {
     let id = studio.direct_draft(|settings| {
-        settings.images_per_prompt = 2;
+        settings.image.images_per_prompt = 2;
         settings.reference = reference.cloned();
     });
     studio.submit_images(&id);
@@ -81,7 +81,7 @@ fn assert_images_kept(studio: &Studio, id: &str) {
 async fn ac_55_batch_with_work_to_do_keeps_everything() {
     let studio = Studio::new();
     studio.clients.hold();
-    let drawing = studio.direct_draft(|settings| settings.images_per_prompt = 3);
+    let drawing = studio.direct_draft(|settings| settings.image.images_per_prompt = 3);
     let queued = studio.direct_draft(|_| {});
     studio.submit_images(&drawing);
     studio.submit_images(&queued);
@@ -216,7 +216,7 @@ async fn interrupted_and_cancelled_batches_are_deleted_with_their_images() {
     let studio = Studio::new();
     studio.clients.hold();
     let [cancelled, interrupted] =
-        [(); 2].map(|()| studio.direct_draft(|settings| settings.images_per_prompt = 2));
+        [(); 2].map(|()| studio.direct_draft(|settings| settings.image.images_per_prompt = 2));
     studio.submit_images(&cancelled);
     studio.clients.release(1);
     studio.wait_for_jobs(2).await;

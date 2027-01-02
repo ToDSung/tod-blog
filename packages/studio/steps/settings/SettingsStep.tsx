@@ -8,6 +8,7 @@ import type { SetsNote } from '@/lib/modelSets';
 import Pane from '@/components/Pane';
 import { useBatchDraft } from '@/state/useBatchDraft';
 import { useStage } from '@/state/useStage';
+import DefaultsAction from '@/steps/settings/DefaultsAction';
 import MenusSection from '@/steps/settings/menus/MenusSection';
 import ParametersSection from '@/steps/settings/parameters/ParametersSection';
 import PromptsSection from '@/steps/settings/prompts/PromptsSection';
@@ -27,7 +28,10 @@ const SettingsStep = ({ batch }: SettingsStepProps) => {
   return (
     <div className='grid min-h-0 flex-1 grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] gap-4'>
       <PromptsSection batch={batch} />
-      <Pane label='LoRA 選單與生圖參數'>
+      <Pane
+        footer={<DefaultsAction batch={batch} />}
+        label='LoRA 選單與生圖參數'
+      >
         <StagesSection
           batch={batch}
           note={noteAt('switch')}

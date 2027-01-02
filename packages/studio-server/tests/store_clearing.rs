@@ -38,6 +38,7 @@ fn other_files() -> Vec<String> {
         ".gitignore".to_string(),
         "notes.txt".to_string(),
         format!("{ID}.json"),
+        "new-batch.json".to_string(),
         format!("lora-menus/{ID}.json"),
         "lora-menus/order.json".to_string(),
         format!("prompts/{ID}.json"),

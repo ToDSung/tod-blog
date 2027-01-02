@@ -34,7 +34,7 @@ impl BatchQueue {
             let without_copy = without_copy.filter(|batch| batch.applied_menus.is_none());
             for mut batch in without_copy.cloned().collect::<Vec<_>>() {
                 let settings = batch.settings.clone();
-                data.remove_deleted_menus(&mut batch.settings);
+                data.remove_deleted_menus(&mut batch.settings.image);
                 if batch.settings != settings {
                     // The store logs a failure. The id that stays then has no menu, so it is ignored.
                     let _ = data.batches.save(batch);

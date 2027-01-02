@@ -49,7 +49,7 @@ pub fn next_work(batch: &Batch, complete: &HashSet<(u32, u32)>) -> NextWork {
             };
             (0..prompt_count)
                 .flat_map(|prompt| {
-                    (0..batch.settings.images_per_prompt).map(move |image| (prompt, image))
+                    (0..batch.settings.image.images_per_prompt).map(move |image| (prompt, image))
                 })
                 .find(|position| !complete.contains(position))
                 .map_or(NextWork::Nothing, |(prompt_index, image_index)| {
@@ -89,20 +89,20 @@ pub fn plan_image(
         }
     };
 
-    let lora_seed = settings.lora_seed.value();
+    let lora_seed = settings.image.lora_seed.value();
     let record_stage = |stage: &StageSettings, menus: &[LoraMenu]| {
         let loras = apply_menus(menus, lora_seed.get(), existing_loras)
             .map_err(|missing| QueueError::invalid(missing.to_string()))?;
         stage_record(stage, loras, config)
     };
     let menus = batch.applied_menus.as_ref();
-    let second = &settings.second_stage;
+    let second = &settings.image.second_stage;
     Ok(ImageRecord {
         prompt: text,
         template,
-        negative_prompt: settings.negative_prompt.clone(),
+        negative_prompt: settings.image.negative_prompt.clone(),
         first_stage: record_stage(
-            &settings.first_stage,
+            &settings.image.first_stage,
             menus.map_or(&[], |menus| &menus.first),
         )?,
         second_stage: if second.enabled {
@@ -114,11 +114,11 @@ pub fn plan_image(
         } else {
             None
         },
-        width: settings.width,
-        height: settings.height,
+        width: settings.image.width,
+        height: settings.image.height,
         dynamic_seed,
         lora_seed,
-        sampling_seed: match settings.sampling_seed {
+        sampling_seed: match settings.image.sampling_seed {
             Seed::Fixed { value } => value.for_image(position.image_index),
             Seed::Random => SeedValue::random(),
         },

@@ -19,12 +19,12 @@ export interface FieldProblem {
   reason: string;
 }
 
-interface Submission {
+interface Request {
   error: string | null;
   running: boolean;
 }
 
-const NO_SUBMISSION: Submission = { error: null, running: false };
+const NO_REQUEST: Request = { error: null, running: false };
 
 export const applyEdits = (
   { prompts, settings }: Batch,
@@ -39,7 +39,8 @@ export const createDraftStore = (
   menuStore: MenuStore
 ) => {
   const listeners = new Set<() => void>();
-  const submissions = new Map<string, Submission>();
+  const submissions = new Map<string, Request>();
+  const defaultsRequests = new Map<string, Request>();
   const problems = new Set<FieldProblem>();
 
   const notify = () => listeners.forEach(listener => listener());
@@ -72,27 +73,44 @@ export const createDraftStore = (
     },
   });
 
-  const setSubmission = (batchId: string, submission: Submission) => {
+  const setSubmission = (batchId: string, submission: Request) => {
     submissions.set(batchId, submission);
     notify();
   };
 
   const getSubmission = (batchId: string) =>
-    submissions.get(batchId) ?? NO_SUBMISSION;
+    submissions.get(batchId) ?? NO_REQUEST;
 
-  const clearError = (batchId: string) => {
-    const submission = getSubmission(batchId);
-    if (submission.error) {
-      setSubmission(batchId, { ...submission, error: null });
+  const setDefaultsRequest = (batchId: string, request: Request) => {
+    defaultsRequests.set(batchId, request);
+    notify();
+  };
+
+  const getDefaultsRequest = (batchId: string) =>
+    defaultsRequests.get(batchId) ?? NO_REQUEST;
+
+  const clearErrors = (batchId: string, reason?: string) => {
+    for (const requests of [submissions, defaultsRequests]) {
+      const request = requests.get(batchId);
+      if (request?.error && (!reason || request.error === reason)) {
+        requests.set(batchId, { ...request, error: null });
+        notify();
+      }
     }
   };
 
-  /** Shows the text that turned invalid first, and tells whether there is one. */
-  const refuseInvalidText = (batchId: string) => {
+  /** Focuses the text that turned invalid first, and returns its reason. */
+  const focusInvalidText = () => {
     const [problem] = problems;
-    if (!problem) return false;
-    setSubmission(batchId, { error: problem.reason, running: false });
-    problem.element.focus();
+    problem?.element.focus();
+    return problem?.reason;
+  };
+
+  /** Shows the invalid text, and tells whether there is one. */
+  const refuseInvalidText = (batchId: string) => {
+    const error = focusInvalidText();
+    if (!error) return false;
+    setSubmission(batchId, { error, running: false });
     return true;
   };
 
@@ -148,6 +166,7 @@ export const createDraftStore = (
 
   return {
     getDraft: autosave.getDraft,
+    getDefaultsRequest,
     getSubmission,
     refuseInvalid,
     /** Returns what removes it, which also takes back a refusal that it caused. */
@@ -155,14 +174,17 @@ export const createDraftStore = (
       problems.add(problem);
       return () => {
         problems.delete(problem);
-        for (const [batchId, { error }] of submissions) {
-          if (error === problem.reason) clearError(batchId);
+        for (const batchId of [
+          ...submissions.keys(),
+          ...defaultsRequests.keys(),
+        ]) {
+          clearErrors(batchId, problem.reason);
         }
       };
     },
     saveInBackground: autosave.flushInBackground,
     change: (batchId: string, edits: BatchEdits) => {
-      clearError(batchId);
+      clearErrors(batchId);
       autosave.change(batchId, edits);
     },
     /** Saves the edits first, and rejects without a copy when that fails. */
@@ -175,9 +197,25 @@ export const createDraftStore = (
         client.regeneratePrompt(batchId, promptId)
       ),
     retrySave: (batchId: string) => {
-      clearError(batchId);
+      clearErrors(batchId);
       autosave.flushInBackground(batchId);
       menuStore.retrySave();
+    },
+    /** Saves the edits first. Resolves to whether the server took the defaults. */
+    saveAsDefaults: async (batchId: string) => {
+      if (getDefaultsRequest(batchId).running) return false;
+      let error = focusInvalidText() ?? null;
+      if (!error) {
+        setDefaultsRequest(batchId, { error, running: true });
+        try {
+          await autosave.flush(batchId);
+          await client.saveAsDefaults(batchId);
+        } catch (failure) {
+          error = (failure as Error).message;
+        }
+      }
+      setDefaultsRequest(batchId, { error, running: false });
+      return error === null;
     },
     submit: (batchId: string, work: Work) =>
       saveThenSend(batchId, work, refuseInvalid, () =>

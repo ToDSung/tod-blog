@@ -10,7 +10,7 @@ use crate::support::{DUSK, INK, MIST, Studio, fixed, menu_content};
 async fn ac_34_cancelled_batch_keeps_its_images_and_sends_nothing_more() {
     let studio = Studio::new();
     studio.clients.hold();
-    let id = studio.direct_draft(|settings| settings.images_per_prompt = 4);
+    let id = studio.direct_draft(|settings| settings.image.images_per_prompt = 4);
     studio.submit_images(&id);
     studio.clients.release(2);
     studio.wait_for_jobs(3).await;
@@ -39,8 +39,8 @@ async fn ac_42_queued_batch_keeps_the_menus_of_its_submission() {
     studio.submit_images(&first);
     let menu = studio.menu(&[(MIST, 0.5)]);
     let id = studio.direct_draft(|settings| {
-        settings.first_stage.menu_ids = vec![menu.clone()];
-        settings.images_per_prompt = 2;
+        settings.image.first_stage.menu_ids = vec![menu.clone()];
+        settings.image.images_per_prompt = 2;
     });
     studio.submit_images(&id);
 
@@ -66,7 +66,7 @@ async fn ac_45_cancel_without_images_returns_to_the_editable_status() {
     let studio = Studio::new();
     studio.clients.hold();
     let menu = studio.menu(&[(MIST, 1.0)]);
-    let draft = studio.direct_draft(|settings| settings.first_stage.menu_ids = vec![menu]);
+    let draft = studio.direct_draft(|settings| settings.image.first_stage.menu_ids = vec![menu]);
     let review = studio.review_batch(&["a lake", "a valley"]);
     for (id, expected) in [(draft, BatchStatus::Draft), (review, BatchStatus::Review)] {
         let before = studio.batch(&id);
@@ -116,9 +116,9 @@ async fn records_have_everything_that_was_sent() {
     let id = studio.review_batch(&["a lake", "a valley"]);
     studio
         .edit(&id, |settings| {
-            settings.images_per_prompt = 2;
-            settings.sampling_seed = fixed(100);
-            settings.first_stage.menu_ids = vec![menu];
+            settings.image.images_per_prompt = 2;
+            settings.image.sampling_seed = fixed(100);
+            settings.image.first_stage.menu_ids = vec![menu];
         })
         .unwrap();
     studio.submit_images(&id);
@@ -158,7 +158,7 @@ async fn direct_prompt_is_expanded_for_every_image() {
     let id = studio.direct_draft(|settings| {
         settings.user_prompt = "a lake at __time__".to_string();
         settings.dynamic_prompts = true;
-        settings.images_per_prompt = 30;
+        settings.image.images_per_prompt = 30;
     });
 
     studio.drawn_image(&id).await;
@@ -192,9 +192,9 @@ async fn fixed_seeds_give_every_image_the_same_draw() {
     studio.queue.save_menu(&menu, content).unwrap();
     let draft = |seed: Seed| {
         studio.direct_draft(|settings| {
-            settings.first_stage.menu_ids = vec![menu.clone()];
-            settings.images_per_prompt = 10;
-            settings.lora_seed = seed;
+            settings.image.first_stage.menu_ids = vec![menu.clone()];
+            settings.image.images_per_prompt = 10;
+            settings.image.lora_seed = seed;
         })
     };
 
@@ -235,7 +235,7 @@ async fn snapshot_shows_the_sampling_step_without_writing_it() {
 async fn failed_image_interrupts_only_its_batch_and_can_be_resumed() {
     let studio = Studio::new();
     studio.clients.hold();
-    let id = studio.direct_draft(|settings| settings.images_per_prompt = 2);
+    let id = studio.direct_draft(|settings| settings.image.images_per_prompt = 2);
     let next = studio.direct_draft(|_| {});
     studio.submit_images(&id);
     studio.submit_images(&next);
@@ -283,7 +283,7 @@ async fn stuck_job_stops_the_engine_and_the_next_batch_gets_a_new_one() {
 async fn unreadable_record_keeps_a_batch_from_being_resumed_or_edited() {
     let studio = Studio::new();
     studio.clients.hold();
-    let id = studio.direct_draft(|settings| settings.images_per_prompt = 2);
+    let id = studio.direct_draft(|settings| settings.image.images_per_prompt = 2);
     studio.submit_images(&id);
     studio.clients.release(1);
     studio.wait_for_jobs(2).await;

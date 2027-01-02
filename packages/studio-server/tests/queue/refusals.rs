@@ -90,10 +90,10 @@ async fn ac_29_and_ac_50_queued_redraw_is_checked_again_before_its_job() {
         let menu = studio.menu(&[(DUSK, 1.0)]);
         let drawn = studio.direct_draft(|settings| {
             if is_second {
-                settings.second_stage.enabled = true;
-                settings.second_stage.stage.menu_ids = vec![menu];
+                settings.image.second_stage.enabled = true;
+                settings.image.second_stage.stage.menu_ids = vec![menu];
             } else {
-                settings.first_stage.menu_ids = vec![menu];
+                settings.image.first_stage.menu_ids = vec![menu];
             }
         });
         let image = studio.drawn_image(&drawn).await;
@@ -117,7 +117,7 @@ async fn ac_29_and_ac_50_queued_redraw_is_checked_again_before_its_job() {
 async fn ac_29_resumed_redraw_is_checked() {
     let studio = Studio::new();
     let menu = studio.menu(&[(DUSK, 1.0)]);
-    let drawn = studio.direct_draft(|settings| settings.first_stage.menu_ids = vec![menu]);
+    let drawn = studio.direct_draft(|settings| settings.image.first_stage.menu_ids = vec![menu]);
     let image = studio.drawn_image(&drawn).await;
     studio.clients.hold();
     let redraw = studio.queue.redraw_image(&image).unwrap();
@@ -141,11 +141,11 @@ async fn ac_29_and_ac_50_excluded_item_that_is_off_refuses_submit_and_resume() {
         studio.queue.save_menu(&menu, content).unwrap();
         let create = || {
             studio.direct_draft(|settings| {
-                settings.second_stage.enabled = true;
+                settings.image.second_stage.enabled = true;
                 let stage = if is_second {
-                    &mut settings.second_stage.stage
+                    &mut settings.image.second_stage.stage
                 } else {
-                    &mut settings.first_stage
+                    &mut settings.image.first_stage
                 };
                 stage.menu_ids = vec![menu.clone()];
             })
@@ -167,7 +167,9 @@ async fn ac_29_and_ac_50_excluded_item_that_is_off_refuses_submit_and_resume() {
         }
         // Not used while the switch is off.
         studio
-            .edit(&draft, |settings| settings.second_stage.enabled = false)
+            .edit(&draft, |settings| {
+                settings.image.second_stage.enabled = false
+            })
             .unwrap();
         let result = studio.queue.submit_batch(&draft, Work::Images);
         assert_eq!(result.is_ok(), is_second);
@@ -183,7 +185,7 @@ async fn missing_item_that_is_off_is_only_left_out_of_the_draw() {
     content.items[1].enabled = false;
     studio.queue.save_menu(&menu, content).unwrap();
     fs::remove_file(studio.folder.path().join("loras").join(DUSK)).unwrap();
-    let id = studio.direct_draft(|settings| settings.first_stage.menu_ids = vec![menu]);
+    let id = studio.direct_draft(|settings| settings.image.first_stage.menu_ids = vec![menu]);
 
     studio.drawn_image(&id).await;
 
@@ -198,8 +200,8 @@ async fn ac_29_lora_that_becomes_excluded_during_a_batch_is_not_sent() {
     studio.clients.hold();
     let menu = studio.menu(&[(DUSK, 1.0)]);
     let id = studio.direct_draft(|settings| {
-        settings.first_stage.menu_ids = vec![menu];
-        settings.images_per_prompt = 2;
+        settings.image.first_stage.menu_ids = vec![menu];
+        settings.image.images_per_prompt = 2;
     });
     studio.submit_images(&id);
     studio.wait_for_jobs(1).await;
@@ -222,8 +224,8 @@ async fn ac_50_excluded_lora_in_the_second_stage_is_refused() {
         studio.restart()
     };
     let id = studio.direct_draft(|settings| {
-        settings.second_stage.enabled = true;
-        settings.second_stage.stage.menu_ids = vec![menu];
+        settings.image.second_stage.enabled = true;
+        settings.image.second_stage.stage.menu_ids = vec![menu];
     });
 
     let error = studio.queue.submit_batch(&id, Work::Images).unwrap_err();
@@ -235,7 +237,7 @@ async fn ac_50_excluded_lora_in_the_second_stage_is_refused() {
     assert_eq!(studio.status(&id), BatchStatus::Draft);
     // Not used while the switch is off.
     studio
-        .edit(&id, |settings| settings.second_stage.enabled = false)
+        .edit(&id, |settings| settings.image.second_stage.enabled = false)
         .unwrap();
     studio.drawn_image(&id).await;
 }

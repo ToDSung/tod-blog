@@ -17,11 +17,11 @@ pub async fn prepare(width: u32) -> Prepared {
     let [first, second] = [MIST, DUSK].map(|lora| studio.menu(&[(lora, 1.0)]));
     let create = || {
         studio.direct_draft(|settings| {
-            settings.width = width;
-            settings.height = 1280;
-            settings.first_stage.menu_ids = vec![first.clone()];
-            settings.second_stage.enabled = true;
-            settings.second_stage.stage.menu_ids = vec![second.clone()];
+            settings.image.width = width;
+            settings.image.height = 1280;
+            settings.image.first_stage.menu_ids = vec![first.clone()];
+            settings.image.second_stage.enabled = true;
+            settings.image.second_stage.stage.menu_ids = vec![second.clone()];
         })
     };
     let [draft, drawn, interrupted] = [create(), create(), create()];

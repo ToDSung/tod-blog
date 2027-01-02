@@ -91,22 +91,28 @@ export interface SecondStageSettings extends StageSettings {
   upscale: 1 | 1.5 | 2;
 }
 
-/** The first stage is always used, so its values stand next to the shared ones. */
-export interface BatchSettings extends StageSettings {
-  dynamicPrompts: boolean;
-  dynamicSeed: Seed;
+/**
+ * How the images are drawn. The defaults for new batches have the same content.
+ * The first stage is always used, so its values stand next to the shared ones.
+ */
+export interface ImageSettings extends StageSettings {
   height: number;
   imagesPerPrompt: number;
   loraSeed: Seed;
   negativePrompt: string;
+  samplingSeed: Seed;
+  secondStage: SecondStageSettings;
+  width: number;
+}
+
+export interface BatchSettings extends ImageSettings {
+  dynamicPrompts: boolean;
+  dynamicSeed: Seed;
   promptCount: number;
   promptMode: 'generate' | 'direct';
   reference: ReferenceImage | null;
-  samplingSeed: Seed;
-  secondStage: SecondStageSettings;
   systemPrompt: string;
   userPrompt: string;
-  width: number;
 }
 
 export type Work = 'prompts' | 'images';

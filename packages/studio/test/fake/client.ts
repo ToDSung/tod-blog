@@ -112,6 +112,7 @@ export const createFakeClient = ({
   let engineAfterStop: Engine | null = null;
   let promptTicks = 0;
   let createdCount = 0;
+  let savedDefaults: BatchSettings | null = null;
   const redrawnRecords = new Map<string, ImageRecord>();
 
   const createId = (kind: string) => {
@@ -424,6 +425,28 @@ export const createFakeClient = ({
     }
   };
 
+  const rejectInvalidSettings = (settings: BatchSettings) => {
+    rejectInvalidNumbers(settings);
+    if (settings.secondStage.enabled) {
+      rejectInvalidNumbers(settings.secondStage, `${STAGE_LABEL.second}的 `);
+    }
+  };
+
+  const newSettings = (): BatchSettings => {
+    const settings = defaultSettings(modelSets);
+    if (!savedDefaults) return settings;
+    return withoutDeletedMenus({
+      ...savedDefaults,
+      dynamicPrompts: settings.dynamicPrompts,
+      dynamicSeed: settings.dynamicSeed,
+      promptCount: settings.promptCount,
+      promptMode: settings.promptMode,
+      reference: settings.reference,
+      systemPrompt: settings.systemPrompt,
+      userPrompt: settings.userPrompt,
+    });
+  };
+
   const enqueue = (
     batchId: string,
     changes: Partial<Batch>,
@@ -506,7 +529,14 @@ export const createFakeClient = ({
       run();
     },
 
-    createBatch: async () => addBatch(),
+    createBatch: async () => addBatch({ settings: newSettings() }),
+    saveAsDefaults: async batchId => {
+      const { settings } = findBatch(batchId);
+      rejectInvalidSettings(settings);
+      rejectUnusableSets(setsInUse(settings));
+      rejectOversize(settings);
+      savedDefaults = settings;
+    },
     duplicateBatch: async batchId => {
       const original = findBatch(batchId);
       const { name, prompts, settings } = original;
@@ -534,10 +564,7 @@ export const createFakeClient = ({
     saveBatch: async (batchId, { prompts, settings }) => {
       const { status } = findBatch(batchId);
       if (!acceptsEdits(status)) rejectStatus(status, '修改設定');
-      rejectInvalidNumbers(settings);
-      if (settings.secondStage.enabled) {
-        rejectInvalidNumbers(settings.secondStage, `${STAGE_LABEL.second}的 `);
-      }
+      rejectInvalidSettings(settings);
       changeBatch(batchId, {
         prompts,
         settings: withoutDeletedMenus(settings),

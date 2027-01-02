@@ -109,6 +109,7 @@ async fn presses_ctrl_c() {
     for folder in ["lora-menus", "prompts", "logs"] {
         assert!(!files(folder).is_empty(), "{folder}");
     }
+    assert!(data_dir.join("new-batch.json").exists());
     assert!(!data_dir.join("clearing-not-finished").exists());
     println!("checked the files");
 }
@@ -190,6 +191,7 @@ async fn draw_until_the_first_image(origin: &str) {
     settings["reference"] = reference;
     let content = json!({ "prompts": [], "settings": settings });
     send(request(Method::PUT, &path).json(&content)).await;
+    send(request(Method::POST, &format!("{path}/save-as-defaults"))).await;
     let work = json!({ "work": "images" });
     send(request(Method::POST, &format!("{path}/submit")).json(&work)).await;
 

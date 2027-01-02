@@ -1,22 +1,22 @@
-import type { Batch, BatchSettings, Stage, StageSettings } from '@/api/types';
+import type { Batch, ImageSettings, Stage, StageSettings } from '@/api/types';
 
 export const UPSCALES = [1, 1.5, 2] as const;
 
 export const stagesInUse = ({
   secondStage,
-}: Pick<BatchSettings, 'secondStage'>): Stage[] =>
+}: Pick<ImageSettings, 'secondStage'>): Stage[] =>
   secondStage.enabled ? ['first', 'second'] : ['first'];
 
 export const stageSettings = (
-  settings: BatchSettings,
+  settings: ImageSettings,
   stage: Stage
 ): StageSettings => (stage === 'first' ? settings : settings.secondStage);
 
 export const changeStage = (
-  { secondStage }: BatchSettings,
+  { secondStage }: ImageSettings,
   stage: Stage,
   changes: Partial<StageSettings>
-): Partial<BatchSettings> =>
+): Partial<ImageSettings> =>
   stage === 'first' ? changes : { secondStage: { ...secondStage, ...changes } };
 
 /** From 0 to 1, over the steps of every stage of the current image. */
@@ -36,7 +36,7 @@ export const sampledFraction = ({
 };
 
 export const formatSize = (
-  { height, width }: Pick<BatchSettings, 'height' | 'width'>,
+  { height, width }: Pick<ImageSettings, 'height' | 'width'>,
   upscale = 1
 ) => `${width * upscale} × ${height * upscale}`;
 
@@ -48,7 +48,7 @@ export const describeOversize = ({
   height,
   secondStage: { enabled, upscale },
   width,
-}: Pick<BatchSettings, 'height' | 'secondStage' | 'width'>) => {
+}: Pick<ImageSettings, 'height' | 'secondStage' | 'width'>) => {
   const maxPixels = LARGEST_FINAL_SIZE.width * LARGEST_FINAL_SIZE.height;
   if (!enabled || width * upscale * (height * upscale) <= maxPixels) {
     return null;

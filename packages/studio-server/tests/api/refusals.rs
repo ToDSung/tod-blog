@@ -66,7 +66,7 @@ async fn ac_27_missing_files_are_listed() {
     let studio = Studio::new();
     let api = Api::serve(&studio).await;
     let menu = studio.menu(&[(MIST, 1.0), (DUSK, 1.0)]);
-    let id = studio.direct_draft(|settings| settings.first_stage.menu_ids = vec![menu]);
+    let id = studio.direct_draft(|settings| settings.image.first_stage.menu_ids = vec![menu]);
     for lora in [MIST, DUSK] {
         fs::remove_file(studio.folder.path().join("loras").join(lora)).unwrap();
     }
@@ -153,8 +153,8 @@ async fn ac_50_excluded_lora_in_the_second_stage_is_refused() {
     let studio = Studio::new();
     let menu = studio.menu(&[(DUSK, 1.0)]);
     let id = studio.direct_draft(|settings| {
-        settings.second_stage.enabled = true;
-        settings.second_stage.stage.menu_ids = vec![menu];
+        settings.image.second_stage.enabled = true;
+        settings.image.second_stage.stage.menu_ids = vec![menu];
     });
     let studio = studio.restart_with(exclude_light);
     let api = Api::serve(&studio).await;
@@ -205,4 +205,28 @@ async fn ac_53_larger_final_size_is_refused() {
     prepared.restart_with(|_| {});
 
     assert_all_refused(&prepared, "2080 × 2560").await;
+}
+
+#[tokio::test]
+async fn ac_67_sets_that_cannot_be_combined_do_not_become_the_defaults() {
+    let studio = Studio::new();
+    let api = Api::serve(&studio).await;
+    let good = studio.direct_draft(|settings| settings.image.width = 512);
+    let wrong = studio.direct_draft(|settings| {
+        settings.image.second_stage.enabled = true;
+        settings.image.second_stage.stage.model_set_id = "other".to_string();
+    });
+    let save = async |id: &str| api.post(&format!("/batches/{id}/save-as-defaults")).await;
+    assert_eq!(save(&good).await, (204, Value::Null));
+
+    let answer = save(&wrong).await;
+
+    assert_eq!(answer.0, 400, "{answer:?}");
+    assert!(message(&answer).contains("不能和第一段"), "{answer:?}");
+    assert_eq!(save("missing").await.0, 404);
+    for studio in [&studio, &studio.restart()] {
+        let id = studio.queue.create_batch().unwrap();
+        let settings = studio.batch(&id).settings;
+        assert_eq!(settings.image, studio.batch(&good).settings.image);
+    }
 }

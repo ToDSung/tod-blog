@@ -21,7 +21,7 @@ async fn every_documented_endpoint_exists() {
     let studio = Studio::new();
     let api = Api::serve(&studio).await;
     let endpoints = documented_endpoints();
-    assert_eq!(endpoints.len(), 32);
+    assert_eq!(endpoints.len(), 33);
 
     for (method, path) in endpoints {
         let response = api.request(method.clone(), &path).send().await.unwrap();

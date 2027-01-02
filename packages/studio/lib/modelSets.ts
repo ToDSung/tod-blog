@@ -1,5 +1,5 @@
 import type {
-  BatchSettings,
+  ImageSettings,
   ModelSet,
   SecondStageSettings,
   Stage,
@@ -9,7 +9,7 @@ import { NUMBER_SETTINGS } from '@/lib/numbers';
 
 type Defaults = ModelSet['defaults'];
 
-type StageSets = Pick<BatchSettings, 'modelSetId' | 'secondStage'>;
+type StageSets = Pick<ImageSettings, 'modelSetId' | 'secondStage'>;
 
 /** The last change of a set or of the switch, shown where the user made it. */
 export interface SetsNote {

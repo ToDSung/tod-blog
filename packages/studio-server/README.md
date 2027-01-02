@@ -17,6 +17,7 @@
 | 確認提示詞 | 逐則修改、刪除、重新產生或新增，確認後才生圖 | `steps/confirm` | `batch/queue` |
 | 生圖與結果 | 進度、縮圖、放大、以左右鍵切換、詳細資料、和參考圖並排、下載、重畫、載回設定 | `steps/images` | `batch/queue`、`clients` |
 | 複製批次 | 複製任何狀態的批次，包含設定、參考圖與提示詞清單，不含圖片。複製後開啟複本的設定步驟 | `components/BatchList.tsx` | `batch/queue` |
+| 新批次的預設值 | 把批次的生圖設定與套用的選單存成預設值，之後新增的批次都使用它 | `steps/settings` | `batch/queue`、`store` |
 | 刪除與清除 | 刪除圖片與批次；`clear_on_exit` 在正常關閉時清除全部批次與圖片 | `steps/images`、`components/BatchList.tsx` | `exit.rs`、`store/clearing.rs`、`batch/queue/deletion.rs` |
 
 參考圖只用來讓 Qwen4 描述畫面，不會送進生圖。這一點與 `lora_exclude_dirs` 是安全限制，不可以放寬，理由見 spec 的 D13 與 D14。
@@ -87,7 +88,7 @@ cargo run --release
 
 按 Ctrl+C 停止 server，引擎也會一起結束。server 意外結束時，Windows 同樣會結束引擎。尚未完成的批次在下次啟動後顯示為「中斷」，可以從介面繼續。
 
-`clear_on_exit` 是 `true` 時，以 Ctrl+C 或關閉終端機視窗結束 server，會永久刪除全部的批次、圖片與參考圖，只保留 LoRA 選單與提示詞範本。要留下的圖片先從介面下載。關閉瀏覽器不會清除。
+`clear_on_exit` 是 `true` 時，以 Ctrl+C 或關閉終端機視窗結束 server，會永久刪除全部的批次、圖片與參考圖，只保留 LoRA 選單、提示詞範本與新批次的預設值。要留下的圖片先從介面下載。關閉瀏覽器不會清除。
 
 更新程式碼後，重新執行 `pnpm -F studio build` 與 `cargo run --release`。
 

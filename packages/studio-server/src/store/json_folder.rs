@@ -82,11 +82,7 @@ impl JsonFolder {
     }
 
     pub fn write(&self, id: &str, content: &impl Serialize) -> io::Result<()> {
-        let file = VersionedFile {
-            version: self.version,
-            content,
-        };
-        atomic_file::write(&self.path(id, "json"), &serde_json::to_vec_pretty(&file)?)
+        write_versioned(&self.path(id, "json"), self.version, content)
     }
 
     pub fn delete(&self, id: &str) -> io::Result<()> {
@@ -106,6 +102,15 @@ pub(super) fn is_id(text: &str) -> bool {
             .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
 }
 
+pub(super) fn write_versioned(
+    path: &Path,
+    version: u32,
+    content: &impl Serialize,
+) -> io::Result<()> {
+    let file = VersionedFile { version, content };
+    atomic_file::write(path, &serde_json::to_vec_pretty(&file)?)
+}
+
 /// Fails with a reason that the UI can show.
 fn read_item<T: DeserializeOwned>(path: &Path, version: u32) -> Result<(String, T), String> {
     let id = path
@@ -113,6 +118,11 @@ fn read_item<T: DeserializeOwned>(path: &Path, version: u32) -> Result<(String, 
         .and_then(|stem| stem.to_str())
         .filter(|stem| is_id(stem))
         .ok_or("檔名不是 server 產生的編號")?;
+    Ok((id.to_string(), read_versioned(path, version)?))
+}
+
+/// Fails with a reason that the UI can show.
+pub(super) fn read_versioned<T: DeserializeOwned>(path: &Path, version: u32) -> Result<T, String> {
     let json = fs::read(path).map_err(|error| {
         tracing::error!("cannot read {}: {error}", path.display());
         "檔案無法讀取"
@@ -130,5 +140,5 @@ fn read_item<T: DeserializeOwned>(path: &Path, version: u32) -> Result<(String, 
         return Err(format!("不支援版本 {}", found.version));
     }
     let file: VersionedFile<T> = serde_json::from_slice(&json).map_err(invalid)?;
-    Ok((id.to_string(), file.content))
+    Ok(file.content)
 }

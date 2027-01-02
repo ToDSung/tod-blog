@@ -1,5 +1,6 @@
 #[path = "../common/mod.rs"]
 mod common;
+mod defaults;
 mod deletion;
 mod edit;
 #[path = "../engine/support.rs"]

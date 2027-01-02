@@ -42,6 +42,8 @@ export interface StudioClient {
   regeneratePrompt: (batchId: string, promptId: string) => Promise<void>;
   renameBatch: (batchId: string, name: string) => Promise<void>;
   resumeBatch: (batchId: string) => Promise<void>;
+  /** New batches then start with the image settings of this one. */
+  saveAsDefaults: (batchId: string) => Promise<void>;
   saveBatch: (batchId: string, content: BatchContent) => Promise<void>;
   submitBatch: (batchId: string, work: Work) => Promise<void>;
 

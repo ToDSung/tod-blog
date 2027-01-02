@@ -40,10 +40,8 @@ impl BatchQueue {
             let image = data.images.get(image_id)?;
             let record = image.file.record.clone();
             let original = data.batches.get(&image.file.batch_id)?;
-            let settings = BatchSettings {
-                images_per_prompt: 1,
-                ..settings_of(&record, original)
-            };
+            let mut settings = settings_of(&record, original);
+            settings.image.images_per_prompt = 1;
             let applied_menus = original.applied_menus.clone();
             self.check_settings(&settings)?;
             self.check_recorded_loras(&record)?;
@@ -67,7 +65,7 @@ impl BatchQueue {
             let image = data.images.get(image_id)?;
             let original = data.batches.get(&image.file.batch_id)?;
             let mut settings = settings_of(&image.file.record, original);
-            data.remove_deleted_menus(&mut settings);
+            data.remove_deleted_menus(&mut settings.image);
             let deleted_menu_names = deleted_menu_names(data, original);
             Ok(Restored {
                 batch_id: data.batches.create(NewBatch::draft(settings))?,
@@ -81,7 +79,7 @@ impl BatchQueue {
         self.change(|data| {
             let original = data.batches.get(batch_id)?;
             let mut settings = original.settings.clone();
-            data.remove_deleted_menus(&mut settings);
+            data.remove_deleted_menus(&mut settings.image);
             let deleted_menu_names = deleted_menu_names(data, original);
 
             let keeps_prompts =
@@ -123,17 +121,17 @@ fn settings_of(record: &ImageRecord, original: &Batch) -> BatchSettings {
     settings.prompt_mode = PromptMode::Direct;
     settings.user_prompt = record.prompt.clone();
     settings.dynamic_prompts = false;
-    settings.negative_prompt = record.negative_prompt.clone();
-    settings.width = record.width;
-    settings.height = record.height;
-    settings.lora_seed = Seed::Fixed {
+    settings.image.negative_prompt = record.negative_prompt.clone();
+    settings.image.width = record.width;
+    settings.image.height = record.height;
+    settings.image.lora_seed = Seed::Fixed {
         value: record.lora_seed,
     };
-    settings.sampling_seed = Seed::Fixed {
+    settings.image.sampling_seed = Seed::Fixed {
         value: record.sampling_seed,
     };
-    take_over(&mut settings.first_stage, &record.first_stage);
-    let second_stage = &mut settings.second_stage;
+    take_over(&mut settings.image.first_stage, &record.first_stage);
+    let second_stage = &mut settings.image.second_stage;
     second_stage.enabled = record.second_stage.is_some();
     if let Some(second) = &record.second_stage {
         take_over(&mut second_stage.stage, &second.stage);

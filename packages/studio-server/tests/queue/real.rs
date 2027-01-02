@@ -97,7 +97,7 @@ impl RealStudio {
         let id = self.queue.create_batch().unwrap();
         let mut settings = self.batch(&id).settings;
         settings.user_prompt = "a mountain lake".to_string();
-        settings.images_per_prompt = 1;
+        settings.image.images_per_prompt = 1;
         change(&mut settings);
         let content = BatchContent {
             prompts: Vec::new(),
@@ -185,9 +185,9 @@ async fn ac_48_and_ac_49_workflow_has_the_stages_that_are_in_use() {
     for is_enabled in [true, false] {
         let id = studio.draft(|settings| {
             settings.prompt_mode = PromptMode::Direct;
-            settings.first_stage.menu_ids = vec![first_menu.clone()];
-            settings.second_stage.stage.menu_ids = vec![second_menu.clone()];
-            settings.second_stage.enabled = is_enabled;
+            settings.image.first_stage.menu_ids = vec![first_menu.clone()];
+            settings.image.second_stage.stage.menu_ids = vec![second_menu.clone()];
+            settings.image.second_stage.enabled = is_enabled;
         });
         studio.queue.submit_batch(&id, Work::Images).unwrap();
         studio.wait_for_status(&id, BatchStatus::Done).await;
@@ -224,8 +224,8 @@ async fn switch_over_http_is_refused_during_an_image_and_cancel_ends_the_job() {
     let studio = RealStudio::new();
     let id = studio.draft(|settings| {
         settings.prompt_mode = PromptMode::Direct;
-        settings.images_per_prompt = 100;
-        settings.first_stage.steps = 100;
+        settings.image.images_per_prompt = 100;
+        settings.image.first_stage.steps = 100;
     });
     studio.queue.rename_batch(&id, "quiet lakes").unwrap();
     studio.queue.submit_batch(&id, Work::Images).unwrap();

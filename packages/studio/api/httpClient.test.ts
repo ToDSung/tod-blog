@@ -180,6 +180,7 @@ describe('a write', () => {
     ['POST /batches/a%2Fb/cancel', c => c.cancelBatch('a/b')],
     ['POST /batches/a%2Fb/continue', c => c.continuePausedBatch('a/b')],
     ['POST /batches/a%2Fb/resume', c => c.resumeBatch('a/b')],
+    ['POST /batches/a%2Fb/save-as-defaults', c => c.saveAsDefaults('a/b')],
     ['DELETE /batches/a%2Fb', c => c.deleteBatch('a/b')],
     ['DELETE /images/a%2Fb', c => c.deleteImage('a/b')],
     ['PUT /batches/a%2Fb', c => c.saveBatch('a/b', batchContent), batchContent],

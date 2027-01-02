@@ -8,7 +8,8 @@ port = 4600
 # data_dir = 'X:\path\to\studio-data'
 
 # With true, Ctrl+C and closing the terminal window delete all batches, images and reference images
-# for good, not into the recycle bin. LoRA menus, prompt templates and logs stay. The default is false.
+# for good, not into the recycle bin. LoRA menus, prompt templates, the defaults
+# for new batches and logs stay. The default is false.
 clear_on_exit = false
 
 # The UI, which `pnpm -F studio build` writes here. Optional; without it, the server has only the API.

@@ -2,7 +2,6 @@ use serde::{Deserialize, Serialize};
 
 use super::seed::Seed;
 
-/// The first stage is always used, so its values stand next to the shared ones in the JSON.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BatchSettings {
@@ -15,6 +14,15 @@ pub struct BatchSettings {
     pub prompt_count: u32,
     pub dynamic_prompts: bool,
     pub dynamic_seed: Seed,
+    #[serde(flatten)]
+    pub image: ImageSettings,
+}
+
+/// How the images are drawn. The defaults for new batches have the same content.
+/// The first stage is always used, so its values stand next to the shared ones in the JSON.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImageSettings {
     #[serde(flatten)]
     pub first_stage: StageSettings,
     pub second_stage: SecondStageSettings,

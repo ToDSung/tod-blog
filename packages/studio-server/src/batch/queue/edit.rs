@@ -1,8 +1,10 @@
+use std::mem;
+
 use super::data::status_label;
 use super::{BatchQueue, QueueError, checks};
 use crate::batch::{
-    Batch, BatchContent, BatchSettings, BatchStatus, PromptMode, SecondStageSettings, Seed,
-    StageSettings, Upscale,
+    Batch, BatchContent, BatchSettings, BatchStatus, ImageSettings, PromptMode,
+    SecondStageSettings, Seed, StageSettings, Upscale,
 };
 use crate::config::{Config, ModelSet};
 use crate::store::NewBatch;
@@ -11,9 +13,40 @@ use crate::store::NewBatch;
 impl BatchQueue {
     /// Returns the id of the new batch.
     pub fn create_batch(&self) -> Result<String, QueueError> {
-        let settings = default_settings(&self.shared.config)
+        let mut settings = default_settings(&self.shared.config)
             .ok_or_else(|| QueueError::conflict("設定檔沒有模型組合，所以不能新增批次。"))?;
-        self.change(|data| Ok(data.batches.create(NewBatch::draft(settings))?))
+        self.change(|data| {
+            if let Some(saved) = data.new_batch_defaults.get() {
+                settings.image = self.usable_defaults(saved, settings.image);
+                data.remove_deleted_menus(&mut settings.image);
+            }
+            Ok(data.batches.create(NewBatch::draft(settings))?)
+        })
+    }
+
+    /// Possible in every status (FR-9.12).
+    pub fn save_as_defaults(&self, batch_id: &str) -> Result<(), QueueError> {
+        self.change(|data| {
+            let settings = data.batches.get(batch_id)?.settings.image.clone();
+            checks::check_image_settings(&settings, &self.shared.config)
+                .map_err(QueueError::invalid)?;
+            Ok(data.new_batch_defaults.save(settings)?)
+        })
+    }
+
+    /// Replaces a first stage whose model set is gone. The UI repairs the second one (FR-10.7).
+    fn usable_defaults(&self, saved: &ImageSettings, from_config: ImageSettings) -> ImageSettings {
+        let mut settings = saved.clone();
+        let first_stage = &mut settings.first_stage;
+        if checks::find_model_set(&first_stage.model_set_id, &self.shared.config).is_err() {
+            *first_stage = StageSettings {
+                menu_ids: mem::take(&mut first_stage.menu_ids),
+                ..from_config.first_stage
+            };
+            settings.width = from_config.width;
+            settings.height = from_config.height;
+        }
+        settings
     }
 
     /// Possible in every status.
@@ -35,7 +68,7 @@ impl BatchQueue {
             require_editable(&batch, "修改設定")?;
             checks::check_numbers(&content.settings).map_err(QueueError::invalid)?;
             batch.set_content(content);
-            data.remove_deleted_menus(&mut batch.settings);
+            data.remove_deleted_menus(&mut batch.settings.image);
             Ok(data.batches.save(batch)?)
         })
     }
@@ -69,19 +102,21 @@ fn default_settings(config: &Config) -> Option<BatchSettings> {
         prompt_count: 4,
         dynamic_prompts: false,
         dynamic_seed: Seed::Random,
-        first_stage: default_stage(first),
-        second_stage: SecondStageSettings {
-            enabled: other.is_some(),
-            stage: default_stage(other.unwrap_or(first)),
-            upscale: Upscale::Double,
-            denoise: 0.5,
+        image: ImageSettings {
+            first_stage: default_stage(first),
+            second_stage: SecondStageSettings {
+                enabled: other.is_some(),
+                stage: default_stage(other.unwrap_or(first)),
+                upscale: Upscale::Double,
+                denoise: 0.5,
+            },
+            lora_seed: Seed::Random,
+            negative_prompt: String::new(),
+            width: first.defaults.width,
+            height: first.defaults.height,
+            sampling_seed: Seed::Random,
+            images_per_prompt: 3,
         },
-        lora_seed: Seed::Random,
-        negative_prompt: String::new(),
-        width: first.defaults.width,
-        height: first.defaults.height,
-        sampling_seed: Seed::Random,
-        images_per_prompt: 3,
     })
 }
 

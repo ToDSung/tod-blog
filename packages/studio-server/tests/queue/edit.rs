@@ -10,7 +10,7 @@ async fn ac_41_edited_draft_is_the_same_after_a_restart() {
     let studio = Studio::new();
     let id = studio.direct_draft(|settings| {
         settings.user_prompt = "a valley in autumn".to_string();
-        settings.first_stage.steps = 9;
+        settings.image.first_stage.steps = 9;
     });
     let before = studio.batch(&id);
 
@@ -18,7 +18,7 @@ async fn ac_41_edited_draft_is_the_same_after_a_restart() {
 
     assert_eq!(studio.batch(&id), before);
     assert_eq!(before.status, BatchStatus::Draft);
-    assert_eq!(before.settings.first_stage.steps, 9);
+    assert_eq!(before.settings.image.first_stage.steps, 9);
 }
 
 #[tokio::test(start_paused = true)]
@@ -35,7 +35,7 @@ async fn ac_43_batch_in_the_queue_cannot_be_edited_or_deleted() {
         let before = studio.batch(id);
 
         let error = studio
-            .edit(id, |settings| settings.width = 512)
+            .edit(id, |settings| settings.image.width = 512)
             .unwrap_err();
 
         assert_eq!(error.kind, ErrorKind::Conflict);
@@ -53,15 +53,15 @@ async fn ac_44_deleted_menu_is_removed_from_the_drafts() {
     let studio = Studio::new();
     let [deleted, kept] = [MIST, INK].map(|lora| studio.menu(&[(lora, 1.0)]));
     let id = studio.direct_draft(|settings| {
-        settings.first_stage.menu_ids = vec![deleted.clone(), kept.clone()];
-        settings.second_stage.stage.menu_ids = vec![deleted.clone()];
+        settings.image.first_stage.menu_ids = vec![deleted.clone(), kept.clone()];
+        settings.image.second_stage.stage.menu_ids = vec![deleted.clone()];
     });
     let mut expected = studio.batch(&id).settings;
 
     studio.queue.delete_menu(&deleted).unwrap();
 
-    expected.first_stage.menu_ids = vec![kept];
-    expected.second_stage.stage.menu_ids = Vec::new();
+    expected.image.first_stage.menu_ids = vec![kept];
+    expected.image.second_stage.stage.menu_ids = Vec::new();
     assert_eq!(studio.batch(&id).settings, expected);
     assert_eq!(studio.restart().batch(&id).settings, expected);
 }
@@ -70,13 +70,14 @@ async fn ac_44_deleted_menu_is_removed_from_the_drafts() {
 async fn deleted_menu_stays_in_a_batch_that_has_a_copy() {
     let studio = Studio::new();
     let menu = studio.menu(&[(MIST, 1.0)]);
-    let id = studio.direct_draft(|settings| settings.first_stage.menu_ids = vec![menu.clone()]);
+    let id =
+        studio.direct_draft(|settings| settings.image.first_stage.menu_ids = vec![menu.clone()]);
     studio.drawn_image(&id).await;
 
     studio.queue.delete_menu(&menu).unwrap();
 
     let batch = studio.batch(&id);
-    assert_eq!(batch.settings.first_stage.menu_ids, [menu]);
+    assert_eq!(batch.settings.image.first_stage.menu_ids, [menu]);
     assert_eq!(batch.applied_menus.unwrap().first[0].items.len(), 1);
 }
 
@@ -95,7 +96,7 @@ async fn new_batch_uses_two_sets_that_can_be_combined() {
     let studio = studio.restart_with(|config| config.model_sets.truncate(1));
     let id = studio.queue.create_batch().unwrap();
     let settings = studio.batch(&id).settings;
-    assert!(!settings.second_stage.enabled);
+    assert!(!settings.image.second_stage.enabled);
 }
 
 #[tokio::test(start_paused = true)]
@@ -105,20 +106,20 @@ async fn numbers_outside_their_range_are_not_saved() {
     let before = studio.batch(&id);
 
     let error = studio
-        .edit(&id, |settings| settings.width = 777)
+        .edit(&id, |settings| settings.image.width = 777)
         .unwrap_err();
     assert_eq!(error.kind, ErrorKind::Invalid);
     assert!(error.message.starts_with("寬要是 256 到 2048"), "{error}");
 
     let error = studio.edit(&id, |settings| {
-        settings.second_stage.enabled = true;
-        settings.second_stage.denoise = 0.0;
+        settings.image.second_stage.enabled = true;
+        settings.image.second_stage.denoise = 0.0;
     });
     assert!(error.unwrap_err().message.contains("第二段的 denoise"));
     assert_eq!(studio.batch(&id), before);
     // A second stage that is off is kept as it is.
     studio
-        .edit(&id, |settings| settings.second_stage.denoise = 0.0)
+        .edit(&id, |settings| settings.image.second_stage.denoise = 0.0)
         .unwrap();
 }
 
@@ -140,14 +141,20 @@ async fn names_are_trimmed_and_not_blank() {
 async fn unreadable_menu_is_kept_and_stops_the_submission() {
     let studio = Studio::new();
     let menu = studio.menu(&[(MIST, 1.0)]);
-    let id = studio.direct_draft(|settings| settings.first_stage.menu_ids = vec![menu.clone()]);
+    let id =
+        studio.direct_draft(|settings| settings.image.first_stage.menu_ids = vec![menu.clone()]);
     let path = studio.data_dir().join(format!("lora-menus/{menu}.json"));
     fs::write(path, "broken").unwrap();
 
     let studio = studio.restart();
-    studio.edit(&id, |settings| settings.width = 512).unwrap();
+    studio
+        .edit(&id, |settings| settings.image.width = 512)
+        .unwrap();
 
-    assert_eq!(studio.batch(&id).settings.first_stage.menu_ids, [menu]);
+    assert_eq!(
+        studio.batch(&id).settings.image.first_stage.menu_ids,
+        [menu]
+    );
     let error = studio.queue.submit_batch(&id, Work::Images).unwrap_err();
     assert_eq!(error.kind, ErrorKind::Conflict);
     assert!(error.message.contains("lora-menus/"), "{error}");

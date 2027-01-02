@@ -4,12 +4,12 @@ use std::path::Path;
 
 use super::QueueError;
 use crate::batch::{
-    AppliedMenus, Batch, BatchSettings, BatchStatus, ImageState, PendingWork, Stage,
+    AppliedMenus, Batch, BatchStatus, ImageSettings, ImageState, PendingWork, Stage,
 };
 use crate::clients::Progress;
 use crate::engine::Engine;
 use crate::lora::{LoraMenu, MenuStore};
-use crate::store::{BatchStore, ImageStore, PromptTemplateStore};
+use crate::store::{BatchStore, ImageStore, NewBatchDefaults, PromptTemplateStore};
 
 /// The worker works on one batch at a time, and this is the permission to do so. Only the worker
 /// takes a turn, and not before it has left the last one, so an old turn never counts again.
@@ -25,6 +25,7 @@ pub struct Data {
     pub images: ImageStore,
     pub menus: MenuStore,
     pub templates: PromptTemplateStore,
+    pub new_batch_defaults: NewBatchDefaults,
     /// The result of the last scan.
     pub loras: BTreeSet<String>,
     /// Ids of the batches that hold or wait for an engine, first in line first.
@@ -57,6 +58,7 @@ impl Data {
             images,
             menus: MenuStore::open(data_dir)?,
             templates: PromptTemplateStore::open(data_dir)?,
+            new_batch_defaults: NewBatchDefaults::open(data_dir),
             loras,
             queue: Vec::new(),
             turn: None,
@@ -135,7 +137,7 @@ impl Data {
             || self.menus.unreadable_menus().any(|menu| menu.id == id)
     }
 
-    pub fn remove_deleted_menus(&self, settings: &mut BatchSettings) {
+    pub fn remove_deleted_menus(&self, settings: &mut ImageSettings) {
         let first = &mut settings.first_stage.menu_ids;
         first.retain(|id| self.has_menu(id));
         let second = &mut settings.second_stage.stage.menu_ids;
@@ -143,7 +145,7 @@ impl Data {
     }
 
     /// The menus of the stages in use, as they are now.
-    pub fn copy_menus(&self, settings: &BatchSettings) -> Result<AppliedMenus, QueueError> {
+    pub fn copy_menus(&self, settings: &ImageSettings) -> Result<AppliedMenus, QueueError> {
         let second = &settings.second_stage;
         Ok(AppliedMenus {
             first: self.menus_with(&settings.first_stage.menu_ids)?,

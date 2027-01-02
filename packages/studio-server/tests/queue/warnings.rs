@@ -13,7 +13,7 @@ const LOW_RAM: u64 = 1_000;
 /// A batch that was paused after its first image.
 async fn paused_batch(studio: &Studio) -> String {
     studio.clients.hold();
-    let id = studio.direct_draft(|settings| settings.images_per_prompt = 3);
+    let id = studio.direct_draft(|settings| settings.image.images_per_prompt = 3);
     studio.submit_images(&id);
     studio.wait_for_jobs(1).await;
     studio.sample(LOW_RAM);

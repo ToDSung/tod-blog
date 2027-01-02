@@ -40,7 +40,7 @@ impl BatchQueue {
                     regenerating_id: None,
                 },
                 Work::Images => {
-                    batch.applied_menus = Some(data.copy_menus(&batch.settings)?);
+                    batch.applied_menus = Some(data.copy_menus(&batch.settings.image)?);
                     PendingWork::Images
                 }
             };
@@ -115,7 +115,7 @@ impl BatchQueue {
             } else {
                 batch.applied_menus = None;
                 batch.redrawn_record = None;
-                data.remove_deleted_menus(&mut batch.settings);
+                data.remove_deleted_menus(&mut batch.settings.image);
                 batch.status = if batch.prompts.is_empty() {
                     BatchStatus::Draft
                 } else {
@@ -149,7 +149,7 @@ impl BatchQueue {
                 checks::check_all_items(menus, folders).map_err(QueueError::invalid)?;
                 checks::check_menu_numbers(menus).map_err(QueueError::invalid)?;
                 let loras = checks::enabled_loras(menus);
-                let has_two_stages = settings.second_stage.enabled;
+                let has_two_stages = settings.image.second_stage.enabled;
                 checks::check_loras(loras, has_two_stages, folders).map_err(QueueError::invalid)
             }
         }
