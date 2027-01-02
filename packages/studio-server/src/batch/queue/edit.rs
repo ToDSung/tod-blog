@@ -1,6 +1,6 @@
 use std::mem;
 
-use super::data::status_label;
+use super::data::{Data, status_label};
 use super::{BatchQueue, QueueError, checks};
 use crate::batch::{
     Batch, BatchContent, BatchSettings, BatchStatus, ImageSettings, PromptMode,
@@ -13,25 +13,35 @@ use crate::store::NewBatch;
 impl BatchQueue {
     /// Returns the id of the new batch.
     pub fn create_batch(&self) -> Result<String, QueueError> {
-        let mut settings = default_settings(&self.shared.config)
-            .ok_or_else(|| QueueError::conflict("設定檔沒有模型組合，所以不能新增批次。"))?;
         self.change(|data| {
-            if let Some(saved) = data.new_batch_defaults.get() {
-                settings.image = self.usable_defaults(saved, settings.image);
-                data.remove_deleted_menus(&mut settings.image);
-            }
+            let settings = self
+                .new_batch_settings(data)
+                .ok_or_else(|| QueueError::conflict("設定檔沒有模型組合，所以不能新增批次。"))?;
             Ok(data.batches.create(NewBatch::draft(settings))?)
         })
     }
 
-    /// Possible in every status (FR-9.12).
-    pub fn save_as_defaults(&self, batch_id: &str) -> Result<(), QueueError> {
-        self.change(|data| {
-            let settings = data.batches.get(batch_id)?.settings.image.clone();
-            checks::check_image_settings(&settings, &self.shared.config)
-                .map_err(QueueError::invalid)?;
-            Ok(data.new_batch_defaults.save(settings)?)
-        })
+    /// `None` without a model set.
+    fn new_batch_settings(&self, data: &Data) -> Option<BatchSettings> {
+        let mut settings = default_settings(&self.shared.config)?;
+        if let Some(remembered) = data.new_batch_defaults.get() {
+            settings.image = with_random_seeds(self.usable_defaults(remembered, settings.image));
+            data.remove_deleted_menus(&mut settings.image);
+        }
+        Some(settings)
+    }
+
+    /// Takes the base of a batch that was submitted (FR-9.12).
+    pub(super) fn remember_defaults(&self, data: &mut Data, base: ImageSettings) {
+        // A submission can succeed with an unusable base, when every drawn group has its own.
+        if checks::check_image_settings(&base, &self.shared.config).is_err() {
+            return;
+        }
+        let base = with_random_seeds(base);
+        let next = self.new_batch_settings(data);
+        if next.is_none_or(|next| next.image != base) {
+            data.new_batch_defaults.save(base);
+        }
     }
 
     /// Replaces a first stage whose model set is gone. The UI repairs the second one (FR-10.7).
@@ -154,6 +164,15 @@ fn default_settings(config: &Config) -> Option<BatchSettings> {
             images_per_prompt: 3,
         },
     })
+}
+
+/// A fixed seed, as a loaded batch has one, would draw about the same images in every new batch.
+fn with_random_seeds(settings: ImageSettings) -> ImageSettings {
+    ImageSettings {
+        lora_seed: Seed::Random,
+        sampling_seed: Seed::Random,
+        ..settings
+    }
 }
 
 fn default_stage(set: &ModelSet) -> StageSettings {

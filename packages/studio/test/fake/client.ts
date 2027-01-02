@@ -34,7 +34,7 @@ import {
   settingsOfPrompt,
   statusWork,
 } from '@/lib/batch';
-import { drawSame } from '@/lib/imageSettings';
+import { drawSame, imageSettingsOf } from '@/lib/imageSettings';
 import { ENGINE_LABEL, STAGE_LABEL, STATUS_LABEL } from '@/lib/labels';
 import { fittingSets } from '@/lib/modelSets';
 import { NUMBER_SETTINGS, describeProblem } from '@/lib/numbers';
@@ -121,7 +121,7 @@ export const createFakeClient = ({
   let engineAfterStop: Engine | null = null;
   let promptTicks = 0;
   let createdCount = 0;
-  let savedDefaults: BatchSettings | null = null;
+  let rememberedDefaults: ImageSettings | null = null;
   const redrawnRecords = new Map<string, ImageRecord>();
   /** By the id of the image, because the batch can change after it was drawn. */
   const drawnWith = new Map<
@@ -508,18 +508,24 @@ export const createFakeClient = ({
 
   const newSettings = (): BatchSettings => {
     const settings = defaultSettings(modelSets);
-    if (!savedDefaults) return settings;
-    return withoutDeletedMenus({
-      ...savedDefaults,
-      drawAfterPrompts: settings.drawAfterPrompts,
-      dynamicPrompts: settings.dynamicPrompts,
-      dynamicSeed: settings.dynamicSeed,
-      promptCount: settings.promptCount,
-      promptMode: settings.promptMode,
-      reference: settings.reference,
-      systemPrompt: settings.systemPrompt,
-      userPrompt: settings.userPrompt,
-    });
+    if (!rememberedDefaults) return settings;
+    return withoutDeletedMenus({ ...settings, ...rememberedDefaults });
+  };
+
+  const rememberDefaults = (settings: ImageSettings) => {
+    try {
+      rejectInvalidSettings(settings);
+      rejectUnusableSets(setsInUse(settings));
+      rejectOversize(settings);
+    } catch {
+      // As on the server, an unusable base does not fail the submission.
+      return;
+    }
+    rememberedDefaults = {
+      ...imageSettingsOf(settings),
+      loraSeed: { mode: 'random' },
+      samplingSeed: { mode: 'random' },
+    };
   };
 
   const enqueue = (
@@ -615,13 +621,6 @@ export const createFakeClient = ({
     },
 
     createBatch: async () => addBatch({ settings: newSettings() }),
-    saveAsDefaults: async batchId => {
-      const { settings } = findBatch(batchId);
-      rejectInvalidSettings(settings);
-      rejectUnusableSets(setsInUse(settings));
-      rejectOversize(settings);
-      savedDefaults = settings;
-    },
     duplicateBatch: async batchId => {
       const original = findBatch(batchId);
       const { name, prompts, settings } = original;
@@ -701,6 +700,7 @@ export const createFakeClient = ({
           },
           { work: 'prompts', regeneratingId: null }
         );
+        if (scope === 'everything') rememberDefaults(settings);
         return;
       }
       const round = startRound(batch, promptIds);
@@ -725,6 +725,7 @@ export const createFakeClient = ({
         },
         { work: 'images' }
       );
+      if (scope === 'everything') rememberDefaults(settings);
     },
     regeneratePrompt: async (batchId, promptId) => {
       const { prompts, settings, status } = findBatch(batchId);

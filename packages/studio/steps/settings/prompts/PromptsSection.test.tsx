@@ -682,3 +682,20 @@ describe('submitting', () => {
     ).toBeNull();
   });
 });
+
+describe('defaults for new batches', () => {
+  it('start a new batch with the settings of the submitted one', async () => {
+    const user = renderStudio('/?batch=lake-valley');
+    const width = () => screen.getByRole('spinbutton', { name: '寬' });
+    await user.tripleClick(width());
+    await user.keyboard('640');
+
+    await user.click(button('產生提示詞'));
+    await elapse(0);
+    await user.click(button('新批次'));
+    await elapse(0);
+
+    expect(window.location.search).toContain('batch-new');
+    expect(width()).toHaveValue(640);
+  });
+});

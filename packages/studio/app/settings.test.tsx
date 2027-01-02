@@ -149,9 +149,7 @@ describe('batch settings', () => {
       ...within(region).queryAllByRole('button'),
     ]);
     expect(fields.length).toBeGreaterThan(20);
-    expect(fields.filter(field => !field.matches(':disabled'))).toEqual([
-      button('存成新批次的預設值'),
-    ]);
+    expect(fields.filter(field => !field.matches(':disabled'))).toEqual([]);
     for (const name of ['產生提示詞', '重新產生整批', '開始生圖']) {
       expect(screen.queryByRole('button', { name })).toBeNull();
     }

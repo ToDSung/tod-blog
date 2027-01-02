@@ -16,7 +16,7 @@ pub use images::{ImageError, ImageFile, ImageStore, StoredImage};
 pub use json_folder::UnreadableFile;
 pub(crate) use json_folder::new_id;
 pub use local_time::{Date, LocalTime};
-pub use new_batch_defaults::{DefaultsNotSaved, NewBatchDefaults};
+pub use new_batch_defaults::NewBatchDefaults;
 pub use prompt_templates::{
     PromptKind, PromptTemplate, PromptTemplateContent, PromptTemplateError, PromptTemplateStore,
 };

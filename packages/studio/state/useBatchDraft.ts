@@ -13,7 +13,6 @@ export const useBatchDraft = (batch: Batch) => {
   const { draftStore } = useStudio();
   const { id, status } = batch;
   const getDraft = () => draftStore.getDraft(id);
-  const getDefaultsRequest = () => draftStore.getDefaultsRequest(id);
   const getSubmission = () => draftStore.getSubmission(id);
   const { edits, error } = useSyncExternalStore(
     draftStore.subscribe,
@@ -25,11 +24,6 @@ export const useBatchDraft = (batch: Batch) => {
     getSubmission,
     getSubmission
   );
-  const defaultsRequest = useSyncExternalStore(
-    draftStore.subscribe,
-    getDefaultsRequest,
-    getDefaultsRequest
-  );
 
   const scope = editScope(status, batch.settings);
 
@@ -37,14 +31,12 @@ export const useBatchDraft = (batch: Batch) => {
 
   return {
     ...applyEdits(batch, edits),
-    defaultsError: defaultsRequest.error,
     /** The settings of the batch, and everything else that is not in the prompts. */
     editable: scope === 'everything' && !submission.running,
     hasUnsavedEdits: edits !== null,
     /** The prompts and the settings of each one. */
     promptsEditable: scope !== 'nothing' && !submission.running,
     saveError: error,
-    savingDefaults: defaultsRequest.running,
     submitError: submission.error,
     change: (settings: Partial<BatchSettings>) =>
       draftStore.change(id, { settings }),
@@ -53,7 +45,6 @@ export const useBatchDraft = (batch: Batch) => {
     regenerate: (promptId: string) => draftStore.regenerate(id, promptId),
     /** Saves the edits of the menus too. */
     retrySave: () => draftStore.retrySave(id),
-    saveAsDefaults: () => draftStore.saveAsDefaults(id),
     scope,
     submit: (next: Submission) => draftStore.submit(id, next),
   };

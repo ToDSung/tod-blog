@@ -188,8 +188,6 @@ export const createHttpClient = (): StudioClient => {
     renameBatch: (batchId, name) =>
       write('PUT', `${batchPath(batchId)}/name`, { name }),
     resumeBatch: batchId => write('POST', `${batchPath(batchId)}/resume`),
-    saveAsDefaults: batchId =>
-      write('POST', `${batchPath(batchId)}/save-as-defaults`),
     saveBatch: (batchId, content) => write('PUT', batchPath(batchId), content),
     submitBatch: (batchId, submission) =>
       write('POST', `${batchPath(batchId)}/submit`, submission),

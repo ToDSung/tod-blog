@@ -1,4 +1,3 @@
-use std::fmt;
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -8,19 +7,7 @@ use crate::batch::ImageSettings;
 const FILE_NAME: &str = "new-batch.json";
 const FILE_VERSION: u32 = 1;
 
-/// The UI shows this text, so the cause and the full path go only to the log.
-#[derive(Debug, PartialEq)]
-pub struct DefaultsNotSaved;
-
-impl fmt::Display for DefaultsNotSaved {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "無法儲存新批次的預設值，原因寫在 server 的紀錄。")
-    }
-}
-
-impl std::error::Error for DefaultsNotSaved {}
-
-/// What the user saved for new batches, in `<data_dir>/new-batch.json`.
+/// The image settings that new batches start with, in `<data_dir>/new-batch.json`.
 pub struct NewBatchDefaults {
     path: PathBuf,
     settings: Option<ImageSettings>,
@@ -41,17 +28,16 @@ impl NewBatchDefaults {
         Self { path, settings }
     }
 
-    /// `None` until the user saves some.
+    /// `None` until the first `save`.
     pub fn get(&self) -> Option<&ImageSettings> {
         self.settings.as_ref()
     }
 
-    pub fn save(&mut self, settings: ImageSettings) -> Result<(), DefaultsNotSaved> {
-        write_versioned(&self.path, FILE_VERSION, &settings).map_err(|error| {
-            tracing::error!("{error}");
-            DefaultsNotSaved
-        })?;
-        self.settings = Some(settings);
-        Ok(())
+    /// A failed write only goes to the log, and the old settings stay.
+    pub fn save(&mut self, settings: ImageSettings) {
+        match write_versioned(&self.path, FILE_VERSION, &settings) {
+            Ok(()) => self.settings = Some(settings),
+            Err(error) => tracing::error!("{error}"),
+        }
     }
 }

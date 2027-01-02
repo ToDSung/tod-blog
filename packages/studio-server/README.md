@@ -17,7 +17,7 @@
 | 提示詞與設定 | 逐則修改、刪除、重新產生或新增，每一組可以跟隨基座或有獨立的生圖設定，確認後才生圖。畫完後可以調整設定，在同一個批次再畫 | `steps/confirm` | `batch/queue` |
 | 生圖與結果 | 進度、縮圖、放大、以左右鍵切換、詳細資料、和參考圖並排、下載、重畫、載回設定 | `steps/images` | `batch/queue`、`clients` |
 | 複製批次 | 複製任何狀態的批次，包含設定、參考圖、提示詞清單與各組的設定，不含圖片。複製後開啟複本的基座步驟 | `components/BatchList.tsx` | `batch/queue` |
-| 新批次的預設值 | 把批次的生圖設定與套用的選單存成預設值，之後新增的批次都使用它 | `steps/settings` | `batch/queue`、`store` |
+| 新批次的預設值 | 送出批次時，自動記住基座的生圖設定與套用的選單，之後新增的批次都使用它 | 無 | `batch/queue`、`store` |
 | 刪除與清除 | 刪除圖片與批次；`clear_on_exit` 在正常關閉時清除全部批次與圖片 | `steps/images`、`components/BatchList.tsx` | `exit.rs`、`store/clearing.rs`、`batch/queue/deletion.rs` |
 
 參考圖只用來讓 Qwen4 描述畫面，不會送進生圖。這一點與 `lora_exclude_dirs` 是安全限制，不可以放寬，理由見 spec 的 D13 與 D14。

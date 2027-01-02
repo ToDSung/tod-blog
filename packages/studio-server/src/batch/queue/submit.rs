@@ -30,7 +30,8 @@ impl BatchQueue {
     ) -> Result<(), QueueError> {
         self.change(|data| {
             let mut batch = data.batches.get(batch_id)?.clone();
-            let is_allowed = match edit_scope(&batch) {
+            let scope = edit_scope(&batch);
+            let is_allowed = match scope {
                 EditScope::Everything => true,
                 EditScope::Prompts => work == Work::Images,
                 EditScope::Nothing => false,
@@ -68,7 +69,12 @@ impl BatchQueue {
                 batch.applied_menus = Some(data.copy_menus(&drawn_groups(&batch))?);
             }
             self.check_batch(&batch, &pending)?;
-            self.enqueue(data, batch, pending)
+            let base = (scope == EditScope::Everything).then(|| batch.settings.image.clone());
+            self.enqueue(data, batch, pending)?;
+            if let Some(base) = base {
+                self.remember_defaults(data, base);
+            }
+            Ok(())
         })
     }
 

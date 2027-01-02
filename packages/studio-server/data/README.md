@@ -14,7 +14,7 @@ server 在需要時建立下列資料夾與檔案：
 | --- | --- |
 | `prompts/` | 系統提示詞與使用者提示詞的範本 |
 | `lora-menus/` | LoRA 選單，一份選單一個檔案 |
-| `new-batch.json` | 新批次的預設值，從介面儲存後才會出現 |
+| `new-batch.json` | 新批次的預設值，第一次送出修改過設定的批次後才會出現 |
 | `batches/` | 每個批次的設定與狀態 |
 | `images/` | 圖片，以及同名的 JSON 紀錄 |
 | `references/` | 參考圖 |

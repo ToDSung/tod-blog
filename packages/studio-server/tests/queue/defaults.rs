@@ -1,7 +1,9 @@
 use std::fs;
 
-use studio_server::batch::queue::ErrorKind;
-use studio_server::batch::{BatchSettings, BatchStatus, ImageSettings, Upscale};
+use studio_server::batch::queue::{ErrorKind, Work};
+use studio_server::batch::{
+    BatchContent, BatchSettings, BatchStatus, ImageSettings, PromptMode, Seed, Upscale,
+};
 use studio_server::store::{clear, mark_for_clearing};
 
 use crate::support::{DUSK, INK, MIST, Studio, fixed};
@@ -48,18 +50,47 @@ fn new_settings(studio: &Studio) -> BatchSettings {
     studio.batch(&id).settings
 }
 
-fn saved_image_settings(studio: &Studio) -> ImageSettings {
+/// Cancels before the worker runs, so that no job is left over.
+fn submit(studio: &Studio, id: &str, work: Work) {
+    studio.queue.submit_batch(id, work, None).unwrap();
+    studio.queue.cancel_batch(id).unwrap();
+}
+
+/// What a new batch gets after this batch was submitted.
+fn expected_of(studio: &Studio, id: &str) -> ImageSettings {
+    ImageSettings {
+        lora_seed: Seed::Random,
+        sampling_seed: Seed::Random,
+        ..studio.batch(id).settings.image
+    }
+}
+
+fn remembered_settings(studio: &Studio) -> ImageSettings {
     let id = changed_batch(studio);
-    studio.queue.save_as_defaults(&id).unwrap();
-    studio.batch(&id).settings.image
+    submit(studio, &id, Work::Images);
+    expected_of(studio, &id)
+}
+
+/// A new batch whose base no submission has changed.
+fn unchanged_direct_batch(studio: &Studio) -> String {
+    let id = studio.queue.create_batch().unwrap();
+    studio
+        .edit(&id, |settings| {
+            settings.prompt_mode = PromptMode::Direct;
+            settings.user_prompt = "a mountain lake".to_string();
+        })
+        .unwrap();
+    id
 }
 
 #[tokio::test(start_paused = true)]
-async fn ac_64_new_batch_has_the_saved_image_settings_after_a_restart() {
+async fn ac_64_submitting_for_prompts_remembers_the_base() {
     let studio = Studio::new();
     let from_config = new_settings(&studio);
-    let saved = saved_image_settings(&studio);
+    let id = changed_batch(&studio);
 
+    submit(&studio, &id, Work::Prompts);
+    let expected = expected_of(&studio, &id);
     let studio = studio.restart();
     let id = studio.queue.create_batch().unwrap();
 
@@ -69,29 +100,91 @@ async fn ac_64_new_batch_has_the_saved_image_settings_after_a_restart() {
     assert_eq!(
         batch.settings,
         BatchSettings {
-            image: saved,
+            image: expected,
             ..from_config
         }
     );
 }
 
 #[tokio::test(start_paused = true)]
+async fn ac_64_drawing_directly_remembers_the_base() {
+    let studio = Studio::new();
+    let from_config = new_settings(&studio);
+    let id = studio.direct_draft(|settings| settings.image.width = 512);
+
+    submit(&studio, &id, Work::Images);
+    let expected = expected_of(&studio, &id);
+    let studio = studio.restart();
+
+    assert_eq!(
+        new_settings(&studio),
+        BatchSettings {
+            image: expected,
+            ..from_config
+        }
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn fixed_seeds_are_not_remembered() {
+    let studio = Studio::new();
+    let id = unchanged_direct_batch(&studio);
+    studio
+        .edit(&id, |settings| {
+            settings.image.lora_seed = fixed(2);
+            settings.image.sampling_seed = fixed(3);
+        })
+        .unwrap();
+
+    submit(&studio, &id, Work::Images);
+
+    assert!(!studio.data_dir().join("new-batch.json").exists());
+}
+
+#[tokio::test(start_paused = true)]
+async fn fixed_seeds_of_an_existing_file_are_random_in_a_new_batch() {
+    let studio = Studio::new();
+    remembered_settings(&studio);
+    studio.replace_in_files(
+        "",
+        "\"samplingSeed\": {\n    \"mode\": \"random\"\n  }",
+        "\"samplingSeed\": { \"mode\": \"fixed\", \"value\": \"3\" }",
+    );
+    let text = fs::read_to_string(studio.data_dir().join("new-batch.json")).unwrap();
+    assert!(text.contains("fixed"), "{text}");
+
+    let studio = studio.restart();
+
+    assert_eq!(new_settings(&studio).image.sampling_seed, Seed::Random);
+}
+
+#[tokio::test(start_paused = true)]
+async fn no_file_is_written_when_nothing_differs() {
+    let studio = Studio::new();
+    let id = unchanged_direct_batch(&studio);
+
+    submit(&studio, &id, Work::Images);
+
+    assert!(!studio.data_dir().join("new-batch.json").exists());
+}
+
+#[tokio::test(start_paused = true)]
 async fn ac_65_clearing_the_data_keeps_the_defaults() {
     let studio = Studio::new();
-    let saved = saved_image_settings(&studio);
+    let remembered = remembered_settings(&studio);
 
     mark_for_clearing(&studio.data_dir()).unwrap();
     clear(&studio.data_dir(), true).unwrap();
     let studio = studio.restart();
 
     assert!(studio.queue.snapshot().batches.is_empty());
-    assert_eq!(new_settings(&studio).image, saved);
+    assert_eq!(new_settings(&studio).image, remembered);
 }
 
 #[tokio::test(start_paused = true)]
 async fn ac_66_deleted_menu_is_not_in_a_new_batch() {
     let studio = Studio::new();
-    let mut expected = saved_image_settings(&studio);
+    let mut expected = remembered_settings(&studio);
     let deleted = expected.second_stage.stage.menu_ids.remove(0);
 
     studio.queue.delete_menu(&deleted).unwrap();
@@ -102,7 +195,7 @@ async fn ac_66_deleted_menu_is_not_in_a_new_batch() {
 #[tokio::test(start_paused = true)]
 async fn ac_66_removed_model_set_is_replaced_by_the_first_one() {
     let studio = Studio::new();
-    let mut expected = saved_image_settings(&studio);
+    let mut expected = remembered_settings(&studio);
 
     let studio = studio.restart_with(|config| {
         config.model_sets.retain(|set| set.id != "two");
@@ -120,36 +213,67 @@ async fn ac_66_removed_model_set_is_replaced_by_the_first_one() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn defaults_can_be_saved_while_the_batch_is_drawn() {
+async fn ac_67_refused_submission_keeps_the_defaults() {
     let studio = Studio::new();
-    let menu = studio.menu(&[(INK, 1.0)]);
-    let id = studio.direct_draft(|settings| settings.image.first_stage.menu_ids = vec![menu]);
-    studio.clients.hold();
-    studio.submit_images(&id);
-    studio.wait_for_jobs(1).await;
+    let remembered = remembered_settings(&studio);
+    let missing = studio.menu(&[(INK, 1.0)]);
+    fs::remove_file(studio.folder.path().join("loras").join(INK)).unwrap();
+    let id = studio.direct_draft(|settings| settings.image.first_stage.menu_ids = vec![missing]);
 
-    studio.queue.save_as_defaults(&id).unwrap();
+    let error = studio
+        .queue
+        .submit_batch(&id, Work::Images, None)
+        .unwrap_err();
 
-    let settings = studio.batch(&id).settings.image;
-    assert_eq!(new_settings(&studio).image, settings);
+    assert_eq!(error.kind, ErrorKind::Invalid, "{error}");
+    assert_eq!(new_settings(&studio).image, remembered);
 }
 
 #[tokio::test(start_paused = true)]
-async fn numbers_outside_their_range_do_not_become_the_defaults() {
+async fn ac_67_another_round_of_a_done_batch_keeps_the_defaults() {
     let studio = Studio::new();
+    let done = studio.review_batch(&["a lake"]);
+    studio.drawn_image(&done).await;
+    let remembered = remembered_settings(&studio);
+
+    studio.drawn_image(&done).await;
+
+    assert_eq!(new_settings(&studio).image, remembered);
+}
+
+#[tokio::test(start_paused = true)]
+async fn unusable_base_is_not_remembered_when_each_prompt_has_its_own_settings() {
+    let studio = Studio::new();
+    let id = studio.review_batch(&["a lake"]);
+    let remembered = new_settings(&studio).image;
+    let batch = studio.batch(&id);
+    let (mut settings, mut prompts) = (batch.settings, batch.prompts);
+    prompts[0].settings = Some(settings.image.clone());
+    settings.image.second_stage.enabled = true;
+    settings.image.second_stage.stage.model_set_id = "other".to_string();
+    let content = BatchContent { prompts, settings };
+    studio.queue.save_batch(&id, content).unwrap();
+
+    submit(&studio, &id, Work::Images);
+
+    assert_eq!(new_settings(&studio).image, remembered);
+}
+
+#[tokio::test(start_paused = true)]
+async fn failed_write_does_not_fail_the_submission() {
+    let studio = Studio::new();
+    let from_config = new_settings(&studio);
+    fs::create_dir(studio.data_dir().join("new-batch.json")).unwrap();
     let id = studio.direct_draft(|settings| settings.image.width = 512);
-    studio.replace_in_files("batches", "\"width\": 512", "\"width\": 777");
-    let studio = studio.restart();
 
-    let error = studio.queue.save_as_defaults(&id).unwrap_err();
+    studio.submit_images(&id);
 
-    assert_eq!(error.kind, ErrorKind::Invalid);
-    assert!(error.message.starts_with("寬要是 256 到 2048"), "{error}");
-    assert!(!studio.data_dir().join("new-batch.json").exists());
+    assert!(matches!(studio.status(&id), BatchStatus::Queued { .. }));
+    assert_eq!(new_settings(&studio), from_config);
 }
 
 #[tokio::test(start_paused = true)]
-async fn unreadable_defaults_stay_until_the_user_saves_again() {
+async fn unreadable_defaults_stay_until_a_submission_differs() {
     let studio = Studio::new();
     let from_config = new_settings(&studio);
     let path = studio.data_dir().join("new-batch.json");
@@ -158,9 +282,11 @@ async fn unreadable_defaults_stay_until_the_user_saves_again() {
         let studio = studio.restart();
 
         assert_eq!(new_settings(&studio), from_config);
+        let unchanged = unchanged_direct_batch(&studio);
+        submit(&studio, &unchanged, Work::Images);
         assert_eq!(fs::read_to_string(&path).unwrap(), broken);
 
-        let saved = saved_image_settings(&studio);
-        assert_eq!(new_settings(&studio.restart()).image, saved);
+        let remembered = remembered_settings(&studio);
+        assert_eq!(new_settings(&studio.restart()).image, remembered);
     }
 }

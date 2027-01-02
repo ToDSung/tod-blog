@@ -191,7 +191,6 @@ async fn draw_until_the_first_image(origin: &str) {
     settings["reference"] = reference;
     let content = json!({ "prompts": [], "settings": settings });
     send(request(Method::PUT, &path).json(&content)).await;
-    send(request(Method::POST, &format!("{path}/save-as-defaults"))).await;
     let work = json!({ "work": "images" });
     send(request(Method::POST, &format!("{path}/submit")).json(&work)).await;
 

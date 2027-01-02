@@ -1,7 +1,7 @@
 use std::fmt;
 
 use crate::lora::MenuError;
-use crate::store::{BatchError, DefaultsNotSaved, ImageError, PromptTemplateError, ReferenceError};
+use crate::store::{BatchError, ImageError, PromptTemplateError, ReferenceError};
 
 /// Decides the HTTP status.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -63,12 +63,6 @@ impl From<BatchError> for QueueError {
             BatchError::NotSaved { .. } | BatchError::NotDeleted { .. } => ErrorKind::Storage,
         };
         Self::new(kind, error.to_string())
-    }
-}
-
-impl From<DefaultsNotSaved> for QueueError {
-    fn from(error: DefaultsNotSaved) -> Self {
-        Self::storage(error.to_string())
     }
 }
 

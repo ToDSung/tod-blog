@@ -208,30 +208,6 @@ async fn ac_53_larger_final_size_is_refused() {
 }
 
 #[tokio::test]
-async fn ac_67_sets_that_cannot_be_combined_do_not_become_the_defaults() {
-    let studio = Studio::new();
-    let api = Api::serve(&studio).await;
-    let good = studio.direct_draft(|settings| settings.image.width = 512);
-    let wrong = studio.direct_draft(|settings| {
-        settings.image.second_stage.enabled = true;
-        settings.image.second_stage.stage.model_set_id = "other".to_string();
-    });
-    let save = async |id: &str| api.post(&format!("/batches/{id}/save-as-defaults")).await;
-    assert_eq!(save(&good).await, (204, Value::Null));
-
-    let answer = save(&wrong).await;
-
-    assert_eq!(answer.0, 400, "{answer:?}");
-    assert!(message(&answer).contains("不能和第一段"), "{answer:?}");
-    assert_eq!(save("missing").await.0, 404);
-    for studio in [&studio, &studio.restart()] {
-        let id = studio.queue.create_batch().unwrap();
-        let settings = studio.batch(&id).settings;
-        assert_eq!(settings.image, studio.batch(&good).settings.image);
-    }
-}
-
-#[tokio::test]
 async fn submission_draws_only_the_named_prompts() {
     let studio = Studio::new();
     let api = Api::serve(&studio).await;
