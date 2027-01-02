@@ -4,6 +4,7 @@ use std::{fs, io};
 use serde::{Deserialize, Serialize};
 
 use super::data::Data;
+use super::edit::with_random_seeds;
 use super::groups::uses_menu;
 use super::{BatchQueue, QueueError};
 use crate::batch::{
@@ -76,6 +77,7 @@ impl BatchQueue {
             let deleted_menu_names =
                 deleted_menu_names(data, &[&settings.image], &image.applied_menus);
             data.remove_deleted_menus(&mut settings.image);
+            settings.image = with_random_seeds(settings.image);
             Ok(Restored {
                 batch_id: data.batches.create(NewBatch::draft(settings))?,
                 deleted_menu_names,

@@ -939,13 +939,15 @@ export const createFakeClient = ({
     restoreSettings: async imageId => {
       const { batch, drawn, record } = findImage(imageId);
       const batchId = addBatch({
-        settings: withoutDeletedMenus(
-          settingsOfRecord(
+        settings: withoutDeletedMenus({
+          ...settingsOfRecord(
             record,
             { ...batch.settings, ...drawn.settings },
             modelSets
-          )
-        ),
+          ),
+          loraSeed: { mode: 'random' },
+          samplingSeed: { mode: 'random' },
+        }),
       });
       return { batchId, deletedMenuNames: deletedMenuNames(drawn.menus) };
     },

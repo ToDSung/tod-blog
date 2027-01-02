@@ -166,8 +166,8 @@ fn default_settings(config: &Config) -> Option<BatchSettings> {
     })
 }
 
-/// A fixed seed, as a loaded batch has one, would draw about the same images in every new batch.
-fn with_random_seeds(settings: ImageSettings) -> ImageSettings {
+/// A fixed seed would draw about the same images in every new batch.
+pub(super) fn with_random_seeds(settings: ImageSettings) -> ImageSettings {
     ImageSettings {
         lora_seed: Seed::Random,
         sampling_seed: Seed::Random,

@@ -1,17 +1,19 @@
 use studio_server::batch::queue::ErrorKind;
 use studio_server::batch::{BatchContent, BatchStatus, PromptMode, Seed};
 
-use crate::support::{DUSK, INK, MIST, Studio, menu_content};
+use crate::support::{DUSK, INK, MIST, Studio, fixed, menu_content};
 
 const PICTURE: &[u8] = b"\x89PNG\r\n\x1a\n a lake";
 
 /// Two stages with a menu for each, and two images.
-async fn drawn_batch(studio: &Studio) -> (String, [String; 2]) {
+async fn drawn_batch(studio: &Studio, seed: Seed) -> (String, [String; 2]) {
     let menus = [MIST, DUSK].map(|lora| studio.menu(&[(lora, 0.7)]));
     let id = studio.direct_draft(|settings| {
         settings.user_prompt = "a {lake|valley}".to_string();
         settings.dynamic_prompts = true;
         settings.image.images_per_prompt = 2;
+        settings.image.sampling_seed = seed;
+        settings.image.lora_seed = seed;
         settings.image.first_stage.menu_ids = vec![menus[0].clone()];
         settings.image.first_stage.steps = 7;
         settings.image.second_stage.enabled = true;
@@ -25,7 +27,7 @@ async fn drawn_batch(studio: &Studio) -> (String, [String; 2]) {
 #[tokio::test(start_paused = true)]
 async fn ac_36_redraw_uses_the_record_and_not_the_changed_menu() {
     let studio = Studio::new();
-    let (original, menus) = drawn_batch(&studio).await;
+    let (original, menus) = drawn_batch(&studio, Seed::Random).await;
     let image = studio.batch(&original).images[1].clone();
     for menu in &menus {
         let content = menu_content(&[(INK, 1.0)]);
@@ -47,7 +49,7 @@ async fn ac_36_redraw_uses_the_record_and_not_the_changed_menu() {
 #[tokio::test(start_paused = true)]
 async fn cancelled_redraw_becomes_a_draft_with_the_settings_of_the_image() {
     let studio = Studio::new();
-    let (original, _) = drawn_batch(&studio).await;
+    let (original, _) = drawn_batch(&studio, Seed::Random).await;
     let image = studio.batch(&original).images[0].clone();
     studio.clients.hold();
     let id = studio.queue.redraw_image(&image.id).unwrap();
@@ -63,8 +65,14 @@ async fn cancelled_redraw_becomes_a_draft_with_the_settings_of_the_image() {
 
 #[tokio::test(start_paused = true)]
 async fn restored_settings_are_a_draft_as_fr_9_8_says() {
+    for seed in [Seed::Random, fixed(7)] {
+        check_restored_settings(seed).await;
+    }
+}
+
+async fn check_restored_settings(original_seed: Seed) {
     let studio = Studio::new();
-    let (original, menus) = drawn_batch(&studio).await;
+    let (original, menus) = drawn_batch(&studio, original_seed).await;
     let image = studio.batch(&original).images[1].clone();
     studio
         .queue
@@ -82,12 +90,8 @@ async fn restored_settings_are_a_draft_as_fr_9_8_says() {
     assert_eq!(settings.prompt_mode, PromptMode::Direct);
     assert_eq!(settings.user_prompt, record.prompt);
     assert!(!settings.dynamic_prompts);
-    let (sampling, lora) = (record.sampling_seed, record.lora_seed);
-    assert_eq!(
-        settings.image.sampling_seed,
-        Seed::Fixed { value: sampling }
-    );
-    assert_eq!(settings.image.lora_seed, Seed::Fixed { value: lora });
+    assert_eq!(settings.image.sampling_seed, Seed::Random);
+    assert_eq!(settings.image.lora_seed, Seed::Random);
     assert_eq!(settings.image.images_per_prompt, 2);
     assert_eq!(settings.image.first_stage.steps, 7);
     assert_eq!(settings.image.first_stage.menu_ids, [menus[0].clone()]);
@@ -100,7 +104,6 @@ async fn restored_settings_are_a_draft_as_fr_9_8_says() {
     studio.submit_images(&restored.batch_id);
     studio.wait_until_done(&restored.batch_id).await;
     let first = &studio.batch(&restored.batch_id).images[0].record;
-    assert_eq!(first.sampling_seed, sampling);
     assert_eq!(first.first_stage.loras, record.first_stage.loras);
 }
 

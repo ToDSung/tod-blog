@@ -613,7 +613,7 @@ PNG 圖片，`Content-Type` 是 `image/png`。未完成的圖片回傳 404。回
 
 ### `POST /api/images/{imageId}/restore`
 
-以畫這張圖時的設定建立編輯中的新批次，包含原批次的參考圖。`deletedMenuNames` 是這張圖套用過，但已經刪除的選單。沒有請求內容。
+以畫這張圖時的設定建立編輯中的新批次，包含原批次的參考圖。`loraSeed` 與 `samplingSeed` 都是隨機。`deletedMenuNames` 是這張圖套用過，但已經刪除的選單。沒有請求內容。
 
 回應：
 
