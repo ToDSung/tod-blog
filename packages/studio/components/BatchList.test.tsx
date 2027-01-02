@@ -21,6 +21,7 @@ const copyBatch = async (
   user: ReturnType<typeof renderStudio>,
   name: string
 ) => {
+  vi.setSystemTime(new Date(2026, 6, 15, 9, 5));
   await user.click(button(`「${name}」的操作`));
   await user.click(screen.getByRole('menuitem', { name: '複製' }));
   await elapse(0);
@@ -204,7 +205,7 @@ describe('BatchList', () => {
 
     await copyBatch(user, '海岸晨光');
 
-    expect(selectedBatch(/^海岸晨光 複本/)).toBeVisible();
+    expect(selectedBatch(/^7\/15\s09:05/)).toBeVisible();
     expect(currentStep()).toBe('基座');
     await user.click(button('提示詞與設定'));
     expect(currentStep()).toBe('提示詞與設定');
@@ -217,7 +218,7 @@ describe('BatchList', () => {
 
     await copyBatch(user, '湖泊與山谷');
 
-    expect(selectedBatch(/^湖泊與山谷 複本/)).toBeVisible();
+    expect(selectedBatch(/^7\/15\s09:05/)).toBeVisible();
     expect(currentStep()).toBe('基座');
     expect(button('提示詞與設定')).toBeDisabled();
     expect(screen.queryByText(/已刪除的選單/)).toBeNull();
@@ -231,7 +232,7 @@ describe('BatchList', () => {
 
     await copyBatch(user, '湖泊與山谷');
 
-    expect(selectedBatch(/^湖泊與山谷 複本/)).toBeVisible();
+    expect(selectedBatch(/^7\/15\s09:05/)).toBeVisible();
     expect(width()).toHaveValue(640);
   });
 

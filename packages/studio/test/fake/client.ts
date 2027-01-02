@@ -623,11 +623,10 @@ export const createFakeClient = ({
     createBatch: async () => addBatch({ settings: newSettings() }),
     duplicateBatch: async batchId => {
       const original = findBatch(batchId);
-      const { name, prompts, settings } = original;
+      const { prompts, settings } = original;
       const keepsPrompts =
         settings.promptMode === 'generate' && prompts.length > 0;
       const copyId = addBatch({
-        name: `${name} 複本`,
         prompts: keepsPrompts ? withUsableMenus(prompts) : [],
         settings: withoutDeletedMenus(settings),
         status: { kind: keepsPrompts ? 'review' : 'draft' },

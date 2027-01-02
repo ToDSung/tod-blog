@@ -150,7 +150,8 @@ async fn ac_62_copy_keeps_the_prompts_and_names_the_deleted_menu() {
     // The name from the copy in the batch, because the menu is gone.
     assert_eq!(copied.deleted_menu_names, ["新選單"]);
     let copy = studio.batch(&copied.batch_id);
-    assert_eq!(copy.name, "lakes 複本");
+    let time = &copy.created_at[11..16];
+    assert_eq!(copy.name.split_once(' ').unwrap().1, time);
     assert_eq!(copy.status, BatchStatus::Review);
     own.second_stage.stage.menu_ids.clear();
     let mut prompts = original.prompts.clone();

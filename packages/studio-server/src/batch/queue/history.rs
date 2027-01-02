@@ -103,7 +103,6 @@ impl BatchQueue {
                 data.remove_deleted_menus(settings);
             }
             let copy = NewBatch {
-                name: Some(format!("{} 複本", original.name)),
                 status: if original.prompts.is_empty() {
                     BatchStatus::Draft
                 } else {

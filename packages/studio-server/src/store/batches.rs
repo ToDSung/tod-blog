@@ -37,10 +37,8 @@ impl fmt::Display for BatchError {
 
 impl std::error::Error for BatchError {}
 
-/// The store adds the id and the time.
+/// The store adds the id, the time and the name.
 pub struct NewBatch {
-    /// `None` takes the default name, which is the time.
-    pub name: Option<String>,
     pub settings: BatchSettings,
     pub status: BatchStatus,
     pub prompts: Vec<Prompt>,
@@ -53,7 +51,6 @@ pub struct NewBatch {
 impl NewBatch {
     pub fn draft(settings: BatchSettings) -> Self {
         Self {
-            name: None,
             settings,
             status: BatchStatus::Draft,
             prompts: Vec::new(),
@@ -109,12 +106,10 @@ impl BatchStore {
         let (now, millisecond) = LocalTime::now_with_millisecond();
         let batch = Batch {
             id: new_id(),
-            name: new.name.unwrap_or_else(|| {
-                format!(
-                    "{}/{} {:02}:{:02}",
-                    now.date.month, now.date.day, now.hour, now.minute
-                )
-            }),
+            name: format!(
+                "{}/{} {:02}:{:02}",
+                now.date.month, now.date.day, now.hour, now.minute
+            ),
             created_at: now.to_string_with(millisecond),
             status: new.status,
             settings: new.settings,
